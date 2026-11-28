@@ -15,7 +15,7 @@
 - [ ] Documentation mise à jour
 - [ ] Migration de base : non / oui (réversible : oui / non)
 - [ ] Nouvelle dépendance critique : inscrite dans `docs/dependencies.md`
-- [ ] Si le code est écrit par un agent : relu par un autre agent ; CI verte
+- [ ] Relu avant fusion ; CI verte
 
 ## Admission d'une source (si la PR ajoute une source)
 
