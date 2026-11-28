@@ -354,7 +354,9 @@ class FakeSuwayomi:
             return None
         if path == "/api/graphql" and self.auth_mode == "ui_login":
             return None  # GraphQL answers 200 with an error (aboutServer stays public)
-        return self._text(self.denied_status, "Unauthorized")
+        refused = self._text(self.denied_status, "Unauthorized")
+        refused.headers["www-authenticate"] = "Basic"  # both versions send the challenge
+        return refused
 
     # -- REST -------------------------------------------------------------------------------
     def _chapter(self, chapter_id: int) -> dict[str, Any] | None:

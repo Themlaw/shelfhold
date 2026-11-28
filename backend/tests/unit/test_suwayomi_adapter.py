@@ -160,8 +160,8 @@ def test_csrf_mismatch_classified_version_not_auth() -> None:
 
 @pytest.mark.req("EF-SRC-008")
 def test_wrong_basic_auth_404_classified_as_auth_expired() -> None:
-    # A newer Suwayomi answers 404 (not 401) for bad basic-auth credentials: it must still read
-    # as "identifiants refusés", never as "source changed" or "serveur introuvable".
+    # v2.4.2373 answers bad basic-auth credentials with 404 and its `WWW-Authenticate` challenge:
+    # it still reads as refused credentials, never as a changed source.
     server = FakeSuwayomi(auth_mode="basic_auth", denied_status=404)
     service = SuwayomiService(BASE_URL)
     wrong = AuthInjectingFetcher(
