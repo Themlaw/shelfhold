@@ -72,13 +72,13 @@ describe('ApproveSheet', () => {
     const onapproved = vi.fn();
     render(ApproveSheet, { item: item(), onapproved });
     const group = await screen.findByRole('group', { name: 'Âge pour cette demande' });
-    expect(approveButton()).toBeDisabled();
+    expect(screen.getByText('Choisissez un âge pour pouvoir approuver.')).toBeInTheDocument();
+    expect(approveButton()).not.toHaveAttribute('aria-disabled');
     const user = userEvent.setup();
-    // a click on a disabled button asks the server for nothing
+    // a click without a chosen age asks the server for nothing
     await user.click(approveButton());
     expect(posted).toEqual([]);
     await user.click(within(group).getByRole('radio', { name: '13+' }));
-    expect(approveButton()).toBeEnabled();
     await user.click(approveButton());
     await vi.waitFor(() => expect(onapproved).toHaveBeenCalledOnce());
     expect(posted).toEqual([
@@ -102,7 +102,7 @@ describe('ApproveSheet', () => {
     answer(preview());
     render(ApproveSheet, { item: item(), onapproved: vi.fn() });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('radio', { name: 'X' }));
+    await user.click(await screen.findByRole('radio', { name: 'X (adultes)' }));
     await user.click(approveButton());
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]?.body).toMatchObject({ age: 18, x: true });
@@ -113,7 +113,7 @@ describe('ApproveSheet', () => {
     answer(preview({ decided_age: 12 }));
     render(ApproveSheet, { item: item(), onapproved: vi.fn() });
     expect(await screen.findByRole('radio', { name: '12+' })).toBeChecked();
-    expect(approveButton()).toBeEnabled();
+    expect(approveButton()).not.toHaveAttribute("aria-disabled");
   });
 
   // req: EF-USR-010, EF-USR-006
@@ -123,7 +123,7 @@ describe('ApproveSheet', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: '16+' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/dépasse ce que l’enfant peut voir/);
-    expect(approveButton()).toBeEnabled();
+    expect(approveButton()).not.toHaveAttribute("aria-disabled");
   });
 
   // req: EF-USR-010, EF-USR-014
@@ -136,7 +136,7 @@ describe('ApproveSheet', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       /source n’est pas marquée « famille »/
     );
-    expect(approveButton()).toBeEnabled();
+    expect(approveButton()).not.toHaveAttribute("aria-disabled");
   });
 
   // req: EF-USR-010, EF-USR-014
@@ -166,7 +166,8 @@ describe('ApproveSheet', () => {
   it('shows the size summary, and says when more will follow', async () => {
     answer(preview({ needs_age: false, units: 1, size_bytes: 1000, units_minimum: true }));
     render(ApproveSheet, { item: item({ needs_age: false }), onapproved: vi.fn() });
-    expect(await screen.findByText(/1\svolume,\s1\s000\soctets/)).toBeInTheDocument();
+    expect(await screen.findByText(/1\svolume,/)).toBeInTheDocument();
+    expect(document.body.textContent ?? '').not.toMatch(/\d[\d\s\u202f,.]{6,}\s*octets/i);
     expect(screen.getByText(/d’autres suivront|d'autres suivront/)).toBeInTheDocument();
   });
 
@@ -175,7 +176,7 @@ describe('ApproveSheet', () => {
     answer(preview({ needs_age: false, units: 150, confirmation_required: true }));
     render(ApproveSheet, { item: item({ needs_age: false }), onapproved: vi.fn() });
     const confirm = await screen.findByRole('checkbox', { name: /la taille/ });
-    expect(approveButton()).toBeDisabled();
+    expect(approveButton()).toHaveAttribute('aria-disabled', 'true');
     const user = userEvent.setup();
     await user.click(confirm);
     await user.click(approveButton());
@@ -241,5 +242,13 @@ describe('ApproveSheet', () => {
     render(ApproveSheet, { item: item(), onapproved: vi.fn() });
     expect(await screen.findByRole('alert')).toHaveTextContent('Interdit');
     expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
+  });
+
+  // req: EF-USR-010
+  it('shows large sizes as human units, never as raw bytes', async () => {
+    answer(preview({ needs_age: false, units: 3, size_bytes: 48_234_000 }));
+    render(ApproveSheet, { item: item({ needs_age: false }), onapproved: vi.fn() });
+    await screen.findByText(/3\svolumes/);
+    expect(document.body.textContent ?? '').not.toMatch(/\d[\d\s\u202f,.]{6,}\s*octets/i);
   });
 });

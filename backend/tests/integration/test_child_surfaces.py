@@ -64,6 +64,12 @@ PUBLIC = (
     "GET /robots.txt",
     "GET /login",
     "GET /login/passkey.js",
+    # the files the pages written by the server link: a style sheet and scripts, no data
+    "GET /pages/paper-ink.css",
+    "GET /pages/appearance.js",
+    "GET /pages/login.js",
+    "GET /pages/confirm.js",
+    "GET /lite/style.css",
     "POST /api/v1/auth/login",
     "GET /api/v1/setup/status",  # ENF-UX-001: a new instance says it waits for its first account
     "POST /api/v1/setup/admin",  # ...and makes it, behind the secret of the compose
@@ -221,6 +227,8 @@ OPEN = {
     # every surface; a hidden series, though a pull reports it, is exactly absent
     # (`test_m5_l14_continue_reading.py`)
     "GET /api/reader/continue": "continue_reading",
+    # API-1: her progress on one Edition; a hidden Edition is the 404 of an absent one
+    "GET /api/reader/editions/{edition_id}/progress": "continue_reading",
     "GET /api/reader/{carrier_type}/{carrier_id}/publication": "reader",
     # M5 L07: where the reader is, its history, and the choice between two places: hers only, on a
     # carrier she may see; the rest is the answer for an absent one (`test_m5_l07_positions.py`)
@@ -238,6 +246,9 @@ OPEN = {
     "POST /api/reader/read-marks/{unit_id}/undo": "reader",
     # M4 L23: the official links of an Edition she may see; a hidden one is an absent one
     "GET /api/v1/editions/{edition_id}/support-author": "support_author",
+    # the Units of an Edition she may see, with her own read state; a hidden Edition is an absent
+    # one (`test_edition_views_api.py`)
+    "GET /api/v1/editions/{edition_id}/units": "edition_units",
     # M4 L18a: the collections and reading lists, made of the Works she may see and a list of her
     # own; another profile's list is an absent one (`test_m4_l18a_collections.py`)
     "GET /api/v1/collections": "collections",
@@ -329,6 +340,9 @@ CLOSED = (
     "POST /api/v1/editions/{edition_id}/gaps/ack",  # M3 L43: the sheet's doors, all the admin's
     "GET /api/v1/editions/{edition_id}/sheet",
     "GET /api/v1/editions/{edition_id}/bundle",  # M4 L49b: the slice of a block, the admin's
+    # what was exported of an Edition and the profiles register: the admin's
+    "GET /api/v1/editions/{edition_id}/exports",
+    "GET /api/v1/profiles/overview",
     "POST /api/v1/editions/{edition_id}/bundle-slice",
     "POST /api/v1/editions/{edition_id}/bindings/order",
     "POST /api/v1/editions/{edition_id}/upstream-status",
@@ -571,7 +585,7 @@ SURFACES = (
     "search", "search_pages", "search_key", "federated", "me_state_get", "me_state_put",
     "me_state_list", "me_title", "activity", "notification", "works_since", "sse", "thumbnail",
     "content", "reader", "continue_reading", "work_redirect", "opds", "support_author",
-    "collections", "relations", "selections",
+    "collections", "relations", "selections", "edition_units",
     "lite",
 )  # fmt: skip
 METHODS = ("get", "post", "put", "patch", "delete")
@@ -1106,6 +1120,28 @@ def _surface_support_author(world: World) -> None:
     assert shown.status_code == 200 and shown.json()["pause_suggestions"] == []
 
 
+def _surface_edition_units(world: World) -> None:
+    """The Units of an Edition she may not see are those of an absent one, by id and by title."""
+    from tests.integration.test_schema_catalog import add_unit
+
+    hidden = ("above", "twelve", "adult_edition", "misfiled", "mixed_new", "reserved")
+    with world.seed.engine.begin() as connection:
+        for key in hidden:
+            add_unit(connection, world.seed.editions[key], "0.5", title=f"Hidden unit {key}")
+        add_unit(connection, world.seed.editions["ok"], "0.5", title="Open unit")
+    absent = world.kid.get(f"/api/v1/editions/{MISSING}/units")
+    assert absent.status_code == 404
+    for key in hidden:
+        answer = world.kid.get(f"/api/v1/editions/{world.seed.editions[key]}/units")
+        assert _shape(answer) == _shape(absent), key
+        assert "Hidden unit" not in answer.text
+        world.clean(answer.text)
+    shown = world.kid.get(f"/api/v1/editions/{world.seed.editions['ok']}/units")
+    assert shown.status_code == 200
+    assert [i["title"] for i in shown.json()["items"]] == ["Open unit"]
+    world.clean(shown.text)
+
+
 def _surface_collections(world: World) -> None:
     """M4 L18a: the lists she is shown hold only Works she may see (the attacks are in
     `test_m4_l18a_collections`)."""
@@ -1497,6 +1533,14 @@ def _surface_continue_reading(world: World) -> None:
         world.clean(got.text)
     final = {i["work_id"] for i in world.kid.get(home).json()["items"]}
     assert final == {seed.works["ok"]}  # the control: what is hers is there
+    # API-1: the progress of one Edition is hers and filtered; a hidden one is an absent one
+    absent = world.kid.get(f"/api/reader/editions/{ULID}/progress")
+    for key in ("twelve", "above", "adult_edition", "misfiled", "reserved", "mixed_new"):
+        got = world.kid.get(f"/api/reader/editions/{seed.editions[key]}/progress")
+        assert _shape(got) == _shape(absent), key
+        world.clean(got.text)
+    mine = world.kid.get(f"/api/reader/editions/{seed.editions['ok']}/progress")
+    assert mine.status_code == 200 and mine.json()["progress"]["device"] == "server:kavita"
 
 
 def _surface_opds(world: World) -> None:

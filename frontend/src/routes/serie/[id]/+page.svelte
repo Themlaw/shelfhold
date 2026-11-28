@@ -24,13 +24,26 @@
   } from '#lib/api/types.gen.ts';
   import Bindings from '#lib/components/Bindings.svelte';
   import Gaps from '#lib/components/Gaps.svelte';
-  import ProblemCard from '#lib/components/ProblemCard.svelte';
+  import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
-  import { formatDateTime, t, type MessageKey } from '#lib/i18n/index.ts';
+  import { coverKind } from '#lib/ui/atoms/cover.ts';
+  import { formatDate, formatDateTime, formatNumber, formatPartialDate, formatPercent, t, uiLanguage, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import { needsReauth, problemOf } from '#lib/triage.ts';
+  import Badge from '#lib/ui/atoms/Badge.svelte';
+  import Button from '#lib/ui/atoms/Button.svelte';
+  import Cover from '#lib/ui/atoms/Cover.svelte';
+  import Input from '#lib/ui/atoms/Input.svelte';
+  import Select from '#lib/ui/atoms/Select.svelte';
+  import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
+  import Tabs from '#lib/ui/molecules/Tabs.svelte';
+  import Alert from '#lib/ui/molecules/Alert.svelte';
+  import Field from '#lib/ui/molecules/Field.svelte';
+  import { roleOf } from '#lib/nav.ts';
   import BundleSlices from './BundleSlices.svelte';
+  import Chapters from './Chapters.svelte';
+  import Exports from './Exports.svelte';
   import OfflineButton from './OfflineButton.svelte';
   import ReadButton from './ReadButton.svelte';
   import ReadMarks from './ReadMarks.svelte';
@@ -47,12 +60,24 @@
     unknown: 'sheet.status.unknown'
   };
 
+  /** The name of a language in the interface language; the code itself when it is not a valid tag. */
+  function languageName(code: string): string {
+    try {
+      return new Intl.DisplayNames([uiLanguage()], { type: 'language' }).of(code) ?? code;
+    } catch {
+      return code;
+    }
+  }
+
   const editionId = $derived(page.params.id ?? '');
+  // the exports are the admin's: the other roles do not see the tab, and the route is not asked
+  const canExports = $derived(roleOf((page.data as { user?: { role?: unknown } } | undefined)?.user?.role) === 'admin');
   let sheet = $state<SheetOut | null>(null);
   let readScope = $state<'full' | 'excerpt' | null>(null); // what the read button found: a copy is kept only for a full read
   let problem = $state<ProblemView | null>(null);
   let actionProblem = $state<ProblemView | null>(null);
   let message = $state('');
+  let tab = $state('sources');
   let status = $state<Status>('unknown');
   let fieldKey = $state('');
   let fieldValue = $state('');
@@ -66,6 +91,23 @@
   const edits = $derived<SheetFieldOut[]>(sheet?.fields ?? []);
   const merge = $derived(sheet?.merges[0] ?? null);
   const selected = $derived(edits.find((f) => `${f.on}|${f.field}|${f.lang}` === fieldKey) ?? null);
+
+  // The facts of the edition the server knows: what it does not know is not written.
+  const facts = $derived.by(() => {
+    if (!sheet) return [];
+    const list: { label: string; value: string }[] = [];
+    if (sheet.unit_count > 0) list.push({ label: t('sheet.fact.units'), value: formatNumber(sheet.unit_count) });
+    if (sheet.shelf_name) list.push({ label: t('sheet.fact.shelf'), value: sheet.shelf_name });
+    if (sheet.first_published) list.push({ label: t('sheet.fact.published'), value: formatPartialDate(sheet.first_published) });
+    if (sheet.published_on) list.push({ label: t('sheet.fact.edition_published'), value: formatPartialDate(sheet.published_on) });
+    list.push({
+      label: t('sheet.fact.added'),
+      value: sheet.added_source
+        ? t('sheet.added_from', { date: formatDate(sheet.added_at, { dateStyle: 'medium' }), source: sheet.added_source })
+        : formatDate(sheet.added_at, { dateStyle: 'medium' })
+    });
+    return list;
+  });
 
   async function load(): Promise<void> {
     const { data, error } = await editionSheet({ path: { edition_id: editionId } });
@@ -210,211 +252,354 @@
 </script>
 
 <svelte:head>
-  <title>{t('sheet.title')}</title>
+  <title>{sheet ? `${sheet.title} · ${t('sheet.title')}` : t('sheet.title')}</title>
 </svelte:head>
 
-<main>
-  <h1>{t('sheet.title')}</h1>
-
+<main class="page sheet">
   {#if problem}
-    <ProblemCard {problem} />
+    <div class="running-head"><span>{t('sheet.title')}</span></div>
+    <h1 class="visually-hidden">{t('sheet.title')}</h1>
+    <ProblemAlert {problem} kind={refusalOf(problem)} />
   {:else if !sheet}
-    <p>{t('sheet.loading')}</p>
+    <div class="running-head"><span>{t('sheet.title')}</span></div>
+    <h1 class="visually-hidden">{t('sheet.title')}</h1>
+    <div class="page-head" role="status" aria-busy="true">
+      <span class="visually-hidden">{t('sheet.loading')}</span>
+      <div class="sheet__cover"><Skeleton shape="cover" /></div>
+      <div class="page-head__text sheet__skeleton">
+        <Skeleton />
+        <Skeleton short />
+        <Skeleton shape="block" />
+      </div>
+    </div>
   {:else}
-    <header>
-      {#if sheet.cover_hash}
-        <img
-          src={`/api/v1/thumbnails/${sheet.cover_hash}/320`}
-          width="160"
-          height="240"
-          alt={sheet.title}
-        />
-      {/if}
-      <h2>{sheet.title}</h2>
-      <ReadButton unitId={sheet.first_unit_id} bind:scope={readScope} />
-      {#if readScope === 'full'}<OfflineButton unitId={sheet.first_unit_id} />{/if}
-    </header>
-
-    {#if message}<p role="status">{message}</p>{/if}
-    {#if actionProblem}<ProblemCard problem={actionProblem} level={3} />{/if}
-    {#if reauthMethods}
-      <ReauthPrompt methods={reauthMethods} ondone={afterReauth} oncancel={cancelReauth} />
-    {/if}
-
-    {#if sheet.can.check}
-      <button type="button" onclick={checkNow}>{t('sheet.check')}</button>
-    {/if}
-
-    <Bindings
-      bindings={sheet.bindings}
-      editionId={sheet.edition_id}
-      canReorder={sheet.can.reorder}
-      onreload={load}
-    />
-    {#if sheet.bindings.some((b) => !b.active)}
-      <p>
+    <div class="running-head">
+      <nav aria-label={t('sheet.title')}>
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
-        <a href={`/serie/${sheet.edition_id}/migrer`}>{t('migrate.title')}</a>
-      </p>
-    {/if}
-
-    <BundleSlices editionId={sheet.edition_id} />
-    <ReadMarks editionId={sheet.edition_id} />
-    <RelatedWorks workId={sheet.work_id} canEdit />
-    <SupportAuthor editionId={sheet.edition_id} />
-
-    {#if sheet.can.acknowledge_gap}
-      <Gaps gaps={sheet.gaps} editionId={sheet.edition_id} />
-    {/if}
-
-    {#if sheet.can.set_upstream_status}
-      <section aria-labelledby="status-title">
-        <h2 id="status-title">{t('sheet.status.title')}</h2>
-        <select bind:value={status} aria-label={t('sheet.status.title')}>
-          {#each STATUSES as value (value)}
-            <option {value}>{t(STATUS_LABELS[value])}</option>
-          {/each}
-        </select>
-        <button type="button" onclick={saveStatus}>{t('sheet.status.save')}</button>
-        {#if sheet.upstream_status_by === 'manual'}
-          <span class="muted">{t('sheet.status.manual')}</span>
+        <a href="/bibliotheque">{t('nav.library')}</a><span class="crumb-sep" aria-hidden="true">›</span><span
+          aria-current="page">{sheet.title}</span
+        >
+      </nav>
+    </div>
+    <div class="page-head sheet__head">
+      <div class="sheet__cover">
+        <Cover
+          title={sheet.title}
+          seed={sheet.work_id}
+          src={sheet.cover_hash ? `/api/v1/thumbnails/${sheet.cover_hash}/320` : null}
+          size="fill"
+        />
+      </div>
+      <div class="page-head__text">
+        <h1 class="page-title page-title--work sheet__title">{sheet.title}</h1>
+        {#if sheet.authors.length > 0}
+          <p class="sheet__by"><span class="visually-hidden">{t('sheet.authors')} : </span>{sheet.authors.join(', ')}</p>
         {/if}
-      </section>
-    {/if}
-
-    {#if sheet.can.prefer_team}
-      <section aria-labelledby="teams-title">
-        <h2 id="teams-title">{t('sheet.teams.title')}</h2>
-        <ul>
-          {#each sheet.teams as team (team.id)}
-            <li>
-              <span>{team.label}</span>
-              {#if team.preferred}
-                <span class="badge">{t('sheet.teams.preferred')}</span>
-              {:else}
-                <button type="button" onclick={() => prefer(team.id)}
-                  >{t('sheet.teams.prefer', { team: team.label })}</button
-                >
-              {/if}
-            </li>
-          {/each}
-        </ul>
-        <p class="muted">{t('sheet.teams.note')}</p>
-      </section>
-      <!-- the second step: replace what is already served (a reserved action, a fresh session) -->
-      <SwitchReport {editionId} />
-    {/if}
-
-    {#if sheet.can.edit_field && edits.length > 0}
-      <section aria-labelledby="fields-title">
-        <h2 id="fields-title">{t('sheet.fields.title')}</h2>
-        <label>
-          {t('sheet.fields.field')}
-          <select
-            bind:value={fieldKey}
-            onchange={() => (fieldValue = selected?.value ?? '')}
-          >
-            {#each edits as f (`${f.on}|${f.field}|${f.lang}`)}
-              <option value={`${f.on}|${f.field}|${f.lang}`}>
-                {f.field} ({f.lang}, {t(f.on === 'work' ? 'sheet.fields.on_work' : 'sheet.fields.on_edition')})
-              </option>
-            {/each}
-          </select>
-        </label>
-        {#if selected?.locked}
-          <span class="badge">{selected.manual ? t('sheet.fields.locked') : ''}</span>
-        {/if}
-        <label>
-          {t('sheet.fields.value')}
-          <input bind:value={fieldValue} />
-        </label>
-        <button type="button" disabled={!selected} onclick={lockField}>{t('sheet.fields.lock')}</button>
-      </section>
-    {/if}
-
-    {#if sheet.can.separate && merge}
-      <section aria-labelledby="separate-title">
-        <h2 id="separate-title">{t('sheet.separate.title')}</h2>
-        <p>{t('sheet.separate.explain')}</p>
-        <p class="muted">
-          {t('sheet.separate.until', { date: formatDateTime(merge.undoable_until) })}
+        <p class="sheet__meta">
+          <Badge>{t(`library.kind_${coverKind(sheet.kind)}` as MessageKey)}</Badge>
+          <Badge>{languageName(sheet.lang)}</Badge>
+          {#if sheet.upstream_status !== 'unknown'}
+            <Badge>{t(STATUS_LABELS[sheet.upstream_status])}</Badge>
+          {/if}
+          {#if sheet.followed}<Badge>{t('sheet.followed')}</Badge>{/if}
         </p>
-        {#if confirmingSeparate}
-          <button type="button" onclick={() => separate(merge.merge_id)}
-            >{t('sheet.separate.confirm')}</button
-          >
-          <button type="button" onclick={() => (confirmingSeparate = false)}
-            >{t('sheet.separate.cancel')}</button
-          >
-        {:else}
-          <button type="button" onclick={() => (confirmingSeparate = true)}
-            >{t('sheet.separate.ask')}</button
-          >
+        <div class="btn-row sheet__actions">
+          <ReadButton unitId={sheet.first_unit_id} progress={sheet.progress} bind:scope={readScope} />
+          {#if sheet.can.check}
+            <Button variant="secondary" size="lg" onclick={checkNow}>{t('sheet.check')}</Button>
+          {/if}
+        </div>
+        {#if sheet.progress?.percent != null}
+          <p class="hint sheet__progress">{t('sheet.progress', { percent: formatPercent(sheet.progress.percent) })}</p>
         {/if}
-      </section>
-    {/if}
-
-    {#if separated}
-      <section aria-labelledby="plan-title">
-        <h2 id="plan-title">{t('sheet.separate.plan')}</h2>
-        <p>{t('sheet.separate.moves', { count: separated.series_plan.moves.length })}</p>
-        <p>{t('sheet.separate.blockers', { count: separated.series_plan.blockers.length })}</p>
-      </section>
-    {/if}
-
-    {#if sheet.can.confirm_attach && sheet.attach}
-      <section aria-labelledby="attach-title">
-        <h2 id="attach-title">{t('sheet.attach.title')}</h2>
-        {#if plan}
-          <p>{t('sheet.attach.withdrawals', { count: plan.withdrawals.length })}</p>
-          <button type="button" onclick={() => confirmAttach(plan!.attach_id, plan!.token)}
-            >{t('sheet.attach.confirm')}</button
-          >
-        {:else}
-          <button type="button" onclick={() => planAttach(sheet!.attach!.attach_id)}
-            >{t('sheet.attach.plan')}</button
-          >
+        {#if sheet.summary}<p class="sheet__summary">{sheet.summary}</p>{/if}
+        {#if facts.length > 0}
+          <dl class="sheet__facts" aria-label={t('sheet.facts')}>
+            {#each facts as fact (fact.label)}
+              <div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+            {/each}
+          </dl>
         {/if}
-      </section>
-    {/if}
+        {#if !sheet.first_unit_id}
+          <p class="hint sheet__empty">
+            {t('sheet.no_unit')}
+            {sheet.can.check ? t('sheet.no_unit_check') : t('sheet.no_unit_sources')}
+          </p>
+        {/if}
+        {#if readScope === 'full'}
+          <div class="sheet__offline"><OfflineButton unitId={sheet.first_unit_id} /></div>
+        {/if}
+      </div>
+    </div>
+
+    <div class="stack">
+      {#if message}<Alert tone="success" title={message} live="polite" />{/if}
+      {#if actionProblem}<ProblemAlert problem={actionProblem} level={3} />{/if}
+      {#if reauthMethods}
+        <ReauthPrompt methods={reauthMethods} ondone={afterReauth} oncancel={cancelReauth} />
+      {/if}
+    </div>
+
+    <Tabs
+      bind:value={tab}
+      label={t('sheet.tabs.label')}
+      items={[
+        { value: 'sources', label: t('sheet.tab.sources') },
+        { value: 'chapters', label: t('sheet.tab.chapters') },
+        {
+          value: 'reading',
+          label: t('sheet.tab.reading'),
+          short: t('sheet.tab.reading_short')
+        },
+        ...(canExports ? [{ value: 'exports', label: t('sheet.tab.exports') }] : []),
+        { value: 'manage', label: t('sheet.tab.manage') }
+      ]}
+    >
+      {#snippet panel(item)}
+        {#if item.value === 'sources'}
+          <Bindings
+            bindings={sheet!.bindings}
+            editionId={sheet!.edition_id}
+            canReorder={sheet!.can.reorder}
+            onreload={load}
+          />
+          {#if sheet!.bindings.some((b) => !b.active)}
+            <p class="section">
+              <Button href={`/serie/${sheet!.edition_id}/migrer`} variant="secondary">{t('migrate.title')}</Button>
+            </p>
+          {/if}
+          {#if sheet!.can.acknowledge_gap}
+            <Gaps gaps={sheet!.gaps} editionId={sheet!.edition_id} />
+          {/if}
+        {:else if item.value === 'chapters'}
+          <Chapters editionId={sheet!.edition_id} />
+        {:else if item.value === 'exports'}
+          <Exports editionId={sheet!.edition_id} />
+        {:else if item.value === 'reading'}
+          <BundleSlices editionId={sheet!.edition_id} />
+          <ReadMarks editionId={sheet!.edition_id} />
+          <SupportAuthor editionId={sheet!.edition_id} />
+        {:else}
+          {@render manage(sheet!)}
+        {/if}
+      {/snippet}
+    </Tabs>
   {/if}
 </main>
 
+{#snippet manage(sheet: SheetOut)}
+  <RelatedWorks workId={sheet.work_id} canEdit />
+
+  {#if sheet.can.set_upstream_status}
+    <section class="section" aria-labelledby="status-title">
+      <div class="section-head"><h2 id="status-title">{t('sheet.status.title')}</h2></div>
+      <div class="btn-row">
+        <Select
+          bind:value={status}
+          aria-label={t('sheet.status.title')}
+          inline
+          options={STATUSES.map((value) => ({ value, label: t(STATUS_LABELS[value]) }))}
+        />
+        <Button variant="secondary" onclick={saveStatus}>{t('sheet.status.save')}</Button>
+        {#if sheet.upstream_status_by === 'manual'}
+          <Badge>{t('sheet.status.manual')}</Badge>
+        {/if}
+      </div>
+    </section>
+  {/if}
+
+  {#if sheet.can.prefer_team}
+    <section class="section" aria-labelledby="teams-title">
+      <div class="section-head"><h2 id="teams-title">{t('sheet.teams.title')}</h2></div>
+      <ul class="entries">
+        {#each sheet.teams as team (team.id)}
+          <li class="sheet__row">
+            <span class="sheet__row-text">{team.label}</span>
+            {#if team.preferred}
+              <Badge tone="accent">{t('sheet.teams.preferred')}</Badge>
+            {:else}
+              <Button variant="secondary" size="sm" onclick={() => prefer(team.id)}
+                >{t('sheet.teams.prefer', { team: team.label })}</Button
+              >
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <p class="hint">{t('sheet.teams.note')}</p>
+    </section>
+    <!-- the second step: replace what is already served (a reserved action, a fresh session) -->
+    <SwitchReport {editionId} />
+  {/if}
+
+  {#if sheet.can.edit_field && edits.length > 0}
+    <section class="section" aria-labelledby="fields-title">
+      <div class="section-head"><h2 id="fields-title">{t('sheet.fields.title')}</h2></div>
+      <div class="stack sheet__form">
+        <Field label={t('sheet.fields.field')}>
+          {#snippet children(control)}
+            <Select
+              {...control}
+              bind:value={fieldKey}
+              onchange={() => (fieldValue = selected?.value ?? '')}
+              options={edits.map((f) => ({
+                value: `${f.on}|${f.field}|${f.lang}`,
+                label: `${f.field} (${f.lang}, ${t(f.on === 'work' ? 'sheet.fields.on_work' : 'sheet.fields.on_edition')})`
+              }))}
+            />
+          {/snippet}
+        </Field>
+        {#if selected?.locked && selected.manual}
+          <Badge icon="lock">{t('sheet.fields.locked')}</Badge>
+        {/if}
+        <Field label={t('sheet.fields.value')}>
+          {#snippet children(control)}
+            <Input {...control} bind:value={fieldValue} />
+          {/snippet}
+        </Field>
+        <Button variant="primary" disabled={!selected} onclick={lockField}>{t('sheet.fields.lock')}</Button>
+      </div>
+    </section>
+  {/if}
+
+  {#if sheet.can.separate && merge}
+    <section class="section" aria-labelledby="separate-title">
+      <div class="section-head"><h2 id="separate-title">{t('sheet.separate.title')}</h2></div>
+      <p>{t('sheet.separate.explain')}</p>
+      <p class="hint">
+        {t('sheet.separate.until', { date: formatDateTime(merge.undoable_until) })}
+      </p>
+      <div class="btn-row">
+        {#if confirmingSeparate}
+          <Button variant="danger" onclick={() => separate(merge.merge_id)}
+            >{t('sheet.separate.confirm')}</Button
+          >
+          <Button variant="ghost" onclick={() => (confirmingSeparate = false)}
+            >{t('sheet.separate.cancel')}</Button
+          >
+        {:else}
+          <Button variant="secondary" onclick={() => (confirmingSeparate = true)}
+            >{t('sheet.separate.ask')}</Button
+          >
+        {/if}
+      </div>
+    </section>
+  {/if}
+
+  {#if separated}
+    <section class="section" aria-labelledby="plan-title">
+      <div class="section-head"><h2 id="plan-title">{t('sheet.separate.plan')}</h2></div>
+      <p>{t('sheet.separate.moves', { count: separated.series_plan.moves.length })}</p>
+      <p>{t('sheet.separate.blockers', { count: separated.series_plan.blockers.length })}</p>
+    </section>
+  {/if}
+
+  {#if sheet.can.confirm_attach && sheet.attach}
+    <section class="section" aria-labelledby="attach-title">
+      <div class="section-head"><h2 id="attach-title">{t('sheet.attach.title')}</h2></div>
+      {#if plan}
+        <p>{t('sheet.attach.withdrawals', { count: plan.withdrawals.length })}</p>
+        <Button variant="primary" onclick={() => confirmAttach(plan!.attach_id, plan!.token)}
+          >{t('sheet.attach.confirm')}</Button
+        >
+      {:else}
+        <Button variant="secondary" onclick={() => planAttach(sheet!.attach!.attach_id)}
+          >{t('sheet.attach.plan')}</Button
+        >
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
 <style>
-  main {
-    max-width: 48rem;
-    margin: 0 auto;
-    padding: 1rem;
+  .sheet__head,
+  .sheet__skeleton {
+    align-items: start;
   }
-  header {
-    display: flex;
-    gap: 1rem;
+  .sheet__cover {
+    flex: 0 0 auto;
+    width: min(100%, 14rem);
+  }
+  .sheet__title {
+    overflow-wrap: anywhere;
+  }
+  .sheet__actions {
+    margin-top: var(--space-5);
+  }
+  /* the way back is a link on its own: a 44 px target (ENF-A11Y-004) */
+  .running-head a {
+    display: inline-flex;
     align-items: center;
+    min-block-size: var(--target);
+    min-inline-size: var(--target);
   }
-  img {
-    border-radius: var(--radius-cover);
+  .crumb-sep {
+    margin-inline: var(--space-2);
   }
-  section {
-    margin-top: 1.5rem;
-  }
-  ul {
-    list-style: none;
-    padding: 0;
-  }
-  li {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  button {
-    min-height: 2.75rem;
-  }
-  .muted {
+  .sheet__by {
+    margin: var(--space-2) 0 0;
+    font: italic var(--step-1) / 1.3 var(--font-text);
     color: var(--color-muted);
   }
-  .badge {
-    padding: 0.125rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid var(--color-rule);
+  .sheet__progress {
+    margin-top: var(--space-2);
+  }
+  .sheet__summary {
+    max-width: var(--measure);
+    margin: var(--space-4) 0 0;
+  }
+  .sheet__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-3) var(--space-5);
+    max-width: 44rem;
+    margin: var(--space-5) 0 0;
+    padding-top: var(--space-3);
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+  .sheet__facts dt {
+    color: var(--color-muted);
+    font-size: var(--step--1);
+  }
+  .sheet__facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .sheet__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 0;
+  }
+  .sheet__empty {
+    max-width: var(--measure);
+    margin-top: var(--space-3);
+  }
+  .sheet__offline {
+    margin-top: var(--space-3);
+  }
+  .sheet__skeleton {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .sheet__form {
+    max-width: var(--form-max);
+  }
+  .sheet__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--target);
+    padding: var(--space-2) 0;
+  }
+  .sheet__row-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 40rem) {
+    .sheet__cover {
+      width: min(60%, 11rem);
+    }
   }
 </style>

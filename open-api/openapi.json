@@ -425,6 +425,24 @@
         "title": "AdoptedLibraryIn",
         "type": "object"
       },
+      "AgeStepOut": {
+        "properties": {
+          "ceiling": {
+            "title": "Ceiling",
+            "type": "integer"
+          },
+          "works": {
+            "title": "Works",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ceiling",
+          "works"
+        ],
+        "title": "AgeStepOut",
+        "type": "object"
+      },
       "AllowanceIn": {
         "additionalProperties": false,
         "properties": {
@@ -2099,6 +2117,29 @@
             ],
             "title": "Carrier Type"
           },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read At"
+          },
           "number": {
             "title": "Number",
             "type": "string"
@@ -2113,6 +2154,17 @@
               }
             ],
             "title": "Open Url"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
           },
           "state": {
             "enum": [
@@ -2161,7 +2213,10 @@
           "approximate",
           "carrier_type",
           "carrier_id",
-          "open_url"
+          "open_url",
+          "percent",
+          "device",
+          "last_read_at"
         ],
         "title": "ContinueItemOut",
         "type": "object"
@@ -2999,6 +3054,44 @@
         "title": "Done",
         "type": "object"
       },
+      "EditionExportsOut": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/ExportBlockOut"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/ExportDestinationOut"
+            },
+            "title": "Destinations",
+            "type": "array"
+          },
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "items": {
+            "$ref": "#/components/schemas/ExportItemsOut"
+          },
+          "kepub_items": {
+            "title": "Kepub Items",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "edition_id",
+          "items",
+          "destinations",
+          "kepub_items",
+          "blocks"
+        ],
+        "title": "EditionExportsOut",
+        "type": "object"
+      },
       "EditionLineOut": {
         "properties": {
           "edition_id": {
@@ -3197,6 +3290,105 @@
         "title": "EditionOut",
         "type": "object"
       },
+      "EditionProgressAnswer": {
+        "properties": {
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionProgressOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "edition_id",
+          "progress"
+        ],
+        "title": "EditionProgressAnswer",
+        "type": "object"
+      },
+      "EditionProgressOut": {
+        "description": "What a profile has read of an Edition: the Unit touched last, where in it, on which device,\nand when (« Reprendre au chapitre N »).",
+        "properties": {
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
+          "last_read_at": {
+            "format": "date-time",
+            "title": "Last Read At",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "read_count": {
+            "title": "Read Count",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "in_progress",
+              "read"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unit_id": {
+            "title": "Unit Id",
+            "type": "string"
+          },
+          "unit_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Title"
+          }
+        },
+        "required": [
+          "unit_id",
+          "number",
+          "unit_title",
+          "state",
+          "percent",
+          "device",
+          "last_read_at",
+          "read_count"
+        ],
+        "title": "EditionProgressOut",
+        "type": "object"
+      },
       "EditionShelfIn": {
         "properties": {
           "shelf_id": {
@@ -3241,6 +3433,115 @@
           "provenance"
         ],
         "title": "EditionSuggestionOut",
+        "type": "object"
+      },
+      "EditionUnitOut": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "read_state": {
+            "enum": [
+              "unread",
+              "in_progress",
+              "read"
+            ],
+            "title": "Read State",
+            "type": "string"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "track": {
+            "title": "Track",
+            "type": "string"
+          },
+          "volume_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Id"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "kind",
+          "track",
+          "volume_id",
+          "added_at",
+          "read_state",
+          "readable"
+        ],
+        "title": "EditionUnitOut",
+        "type": "object"
+      },
+      "EditionUnitsOut": {
+        "properties": {
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionUnitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "edition_id",
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "EditionUnitsOut",
         "type": "object"
       },
       "EditionsOut": {
@@ -3349,6 +3650,124 @@
         "title": "EstimateOut",
         "type": "object"
       },
+      "ExportBlockOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "part_index": {
+            "title": "Part Index",
+            "type": "integer"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id",
+          "username",
+          "part_index",
+          "number",
+          "size",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "ExportBlockOut",
+        "type": "object"
+      },
+      "ExportDestinationOut": {
+        "properties": {
+          "destination_id": {
+            "title": "Destination Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "exported": {
+            "title": "Exported",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "last_exported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Exported At"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "shelf_name": {
+            "title": "Shelf Name",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination_id",
+          "target_id",
+          "target_name",
+          "target_kind",
+          "shelf_name",
+          "enabled",
+          "exported",
+          "pending",
+          "failed",
+          "last_exported_at"
+        ],
+        "title": "ExportDestinationOut",
+        "type": "object"
+      },
       "ExportItemOut": {
         "properties": {
           "closed": {
@@ -3416,6 +3835,39 @@
           "kept_problem"
         ],
         "title": "ExportItemOut",
+        "type": "object"
+      },
+      "ExportItemsOut": {
+        "properties": {
+          "adopted": {
+            "title": "Adopted",
+            "type": "integer"
+          },
+          "bundle": {
+            "title": "Bundle",
+            "type": "integer"
+          },
+          "opds_bundle": {
+            "title": "Opds Bundle",
+            "type": "integer"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unit",
+          "volume",
+          "bundle",
+          "adopted",
+          "opds_bundle"
+        ],
+        "title": "ExportItemsOut",
         "type": "object"
       },
       "ExternalIdOut": {
@@ -5033,6 +5485,35 @@
           "languages"
         ],
         "title": "LanguagesOut",
+        "type": "object"
+      },
+      "LastReadOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_id": {
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "work_id",
+          "edition_id",
+          "title"
+        ],
+        "title": "LastReadOut",
         "type": "object"
       },
       "LinkIn": {
@@ -7298,6 +7779,49 @@
         "title": "Problem",
         "type": "object"
       },
+      "ProfileDeviceOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "last_seen_at"
+        ],
+        "title": "ProfileDeviceOut",
+        "type": "object"
+      },
       "ProfileIn": {
         "additionalProperties": false,
         "properties": {
@@ -7424,6 +7948,65 @@
         "title": "ProfileOut",
         "type": "object"
       },
+      "ProfileOverviewOut": {
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileDeviceOut"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "last_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastReadOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_age_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Age Rating"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "works": {
+            "title": "Works",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profile_id",
+          "username",
+          "role",
+          "max_age_rating",
+          "works",
+          "last_read",
+          "devices"
+        ],
+        "title": "ProfileOverviewOut",
+        "type": "object"
+      },
       "ProfilePatch": {
         "additionalProperties": false,
         "properties": {
@@ -7529,6 +8112,35 @@
           "profiles"
         ],
         "title": "ProfilesOut",
+        "type": "object"
+      },
+      "ProfilesOverviewOut": {
+        "properties": {
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileOverviewOut"
+            },
+            "title": "Profiles",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AgeStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total_works": {
+            "title": "Total Works",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_works",
+          "steps",
+          "profiles"
+        ],
+        "title": "ProfilesOverviewOut",
         "type": "object"
       },
       "ProgressIn": {
@@ -10737,6 +11349,22 @@
       },
       "SheetOut": {
         "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Source"
+          },
           "attach": {
             "anyOf": [
               {
@@ -10746,6 +11374,24 @@
                 "type": "null"
               }
             ]
+          },
+          "author_death_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Death Year"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
           },
           "bindings": {
             "items": {
@@ -10779,6 +11425,17 @@
             "title": "Fields",
             "type": "array"
           },
+          "first_published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published"
+          },
           "first_unit_id": {
             "anyOf": [
               {
@@ -10801,6 +11458,10 @@
             "title": "Gaps",
             "type": "array"
           },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
           "lang": {
             "title": "Lang",
             "type": "string"
@@ -10811,6 +11472,27 @@
             },
             "title": "Merges",
             "type": "array"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditionProgressOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published On"
           },
           "relations": {
             "items": {
@@ -10830,6 +11512,28 @@
             ],
             "title": "Shelf Id"
           },
+          "shelf_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf Name"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
           "teams": {
             "items": {
               "$ref": "#/components/schemas/SheetTeamOut"
@@ -10840,6 +11544,10 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unit_count": {
+            "title": "Unit Count",
+            "type": "integer"
           },
           "upstream_status": {
             "enum": [
@@ -10873,6 +11581,7 @@
           "title",
           "lang",
           "shelf_id",
+          "shelf_name",
           "cover_hash",
           "upstream_status",
           "upstream_status_by",
@@ -10885,6 +11594,16 @@
           "attach",
           "relations",
           "first_unit_id",
+          "kind",
+          "authors",
+          "first_published",
+          "published_on",
+          "author_death_year",
+          "summary",
+          "unit_count",
+          "added_at",
+          "added_source",
+          "progress",
           "can"
         ],
         "title": "SheetOut",
@@ -13717,6 +14436,17 @@
       },
       "WorkItemOut": {
         "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
           "cover_hash": {
             "anyOf": [
               {
@@ -13742,6 +14472,17 @@
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "read_unit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Unit Id"
           },
           "title": {
             "title": "Title",
@@ -14938,6 +15679,72 @@
           }
         },
         "summary": "Continue Reading",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/reader/editions/{edition_id}/progress": {
+      "get": {
+        "description": "What the profile has read of an Edition (« Reprendre au chapitre N »): her own reading\nalone. An Edition she may not see, or that does not exist, is one and the same 404.",
+        "operationId": "reader_edition_progress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "title": "Edition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionProgressAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "404": {
+            "description": "not-found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Edition Progress",
         "tags": [
           "reader"
         ]
@@ -20469,6 +21276,71 @@
         ]
       }
     },
+    "/api/v1/editions/{edition_id}/exports": {
+      "get": {
+        "operationId": "edition_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "title": "Edition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionExportsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "404": {
+            "description": "not-found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Exports",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/editions/{edition_id}/external-ids/renumber": {
       "post": {
         "operationId": "renumber_id",
@@ -21908,6 +22780,95 @@
         "summary": "Team Switch Apply",
         "tags": [
           "teams"
+        ]
+      }
+    },
+    "/api/v1/editions/{edition_id}/units": {
+      "get": {
+        "operationId": "edition_units",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "title": "Edition Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionUnitsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "404": {
+            "description": "not-found"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Units",
+        "tags": [
+          "catalog"
         ]
       }
     },
@@ -25846,6 +26807,95 @@
         "summary": "Create Profile",
         "tags": [
           "profiles"
+        ]
+      }
+    },
+    "/api/v1/profiles/overview": {
+      "get": {
+        "operationId": "profiles_overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ceiling",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ceiling"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 26,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilesOverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "catalog"
         ]
       }
     },
@@ -34234,6 +35284,23 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
             "name": "since",
             "required": false,
             "schema": {
@@ -37224,6 +38291,10 @@
     "/api/v1/problems/kavita.scan-abandoned": {
       "code": "kavita.scan_abandoned",
       "status": 409
+    },
+    "/api/v1/problems/key-scope-read-only-conflict": {
+      "code": "key_scope_read_only_conflict",
+      "status": 422
     },
     "/api/v1/problems/kosync-registration-disabled": {
       "code": "kosync_registration_disabled",

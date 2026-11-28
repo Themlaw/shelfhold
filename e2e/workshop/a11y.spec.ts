@@ -70,7 +70,8 @@ test('test_keyboard_navigation_workshop', async ({ page }) => {
       Array.from(
         document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary')
       )
-        .filter((el) => el.getClientRects().length > 0 && el.tabIndex < 0)
+        // the tabs of a tablist keep one stop and move with the arrow keys (roving tabindex, WAI-ARIA)
+        .filter((el) => el.getClientRects().length > 0 && el.tabIndex < 0 && el.getAttribute('role') !== 'tab')
         .map((el) => el.tagName + (el.getAttribute('name') ? `[${el.getAttribute('name')}]` : ''))
     );
     expect(unreachable, `${path}: controls out of the tab order`).toEqual([]);
@@ -219,16 +220,19 @@ test('test_main_action_stays_in_reach_on_a_long_form', async ({ page }) => {
   await signInAs(page, 'admin');
   await page.goto('/reglages/profils');
   await settle(page);
+  // one editor at a time: the creation form opens from the head of the page
+  await page.getByRole('button', { name: 'Nouveau profil' }).click();
   const create = page.locator('form > button[type="submit"]').first();
   await expect(create).toBeVisible();
-  // pad the page so the form extends below the fold, then check the button is still on screen
-  await page.evaluate(() => {
-    const form = document.querySelector('form');
+  // pad the form that holds the button so it extends below the fold, then check the button is still on screen
+  await create.evaluate((button) => {
+    const form = button.closest('form');
     const pad = document.createElement('div');
     pad.style.height = '3000px';
-    form?.insertBefore(pad, form.querySelector('button[type="submit"]'));
+    form?.insertBefore(pad, button);
+    // the action cannot leave its form: put the form's top at the top of the screen, where it must stay in reach
+    form?.scrollIntoView({ block: 'start' });
   });
-  await page.evaluate(() => window.scrollTo(0, 0));
   const box = await create.boundingBox();
   const height = page.viewportSize()?.height ?? 780;
   expect(box && box.y + box.height <= height, 'the main action is inside the first screen').toBe(true);

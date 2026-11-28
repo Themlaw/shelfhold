@@ -149,7 +149,7 @@ describe('AddSheet', () => {
     expect(within(dialog).getByText('Alpha texts')).toBeInTheDocument();
 
     // the count and the size of the default mode, as the server counted them
-    await waitFor(() => expect(summary()).toHaveTextContent(/1\s000\sunités,\s62\s914\s560\soctets/));
+    await waitFor(() => expect(summary()).toHaveTextContent(/1\s000\sunités,\s60\sMo/));
     expect(estimates).toHaveLength(1);
     expect(estimates[0]!.url.searchParams.get('mode')).toBe('all');
     expect(estimates[0]!.url.searchParams.has('from_number')).toBe(false);
@@ -184,17 +184,17 @@ describe('AddSheet', () => {
     await waitFor(() => expect(summary()).toHaveTextContent(/1\s000\sunités/));
 
     await user.click(screen.getByRole('radio', { name: 'Nouveaux seulement' }));
-    await waitFor(() => expect(summary()).toHaveTextContent(/4\sunités,\s1\s048\s576\soctets/));
+    await waitFor(() => expect(summary()).toHaveTextContent(/4\sunités,\s1\sMo/));
     expect(estimates.at(-1)!.url.searchParams.get('mode')).toBe('new_only');
     expect(estimates.at(-1)!.url.searchParams.has('from_number')).toBe(false);
 
     // the number is asked only for its own mode, and the sheet waits for it
     await user.click(screen.getByRole('radio', { name: 'À partir du numéro' }));
     const number = await screen.findByRole('textbox', { name: 'Numéro de départ' });
-    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAttribute('aria-disabled', 'true');
     const before = estimates.length;
     await user.type(number, '12');
-    await waitFor(() => expect(summary()).toHaveTextContent(/38\sunités,\s7\s340\s032\soctets/));
+    await waitFor(() => expect(summary()).toHaveTextContent(/38\sunités,\s7\sMo/));
     expect(estimates.at(-1)!.url.searchParams.get('mode')).toBe('from_number');
     expect(estimates.at(-1)!.url.searchParams.get('from_number')).toBe('12');
     expect(estimates.length).toBeGreaterThan(before);
@@ -228,10 +228,10 @@ describe('AddSheet', () => {
     await waitFor(() => expect(summary()).toHaveTextContent(/1\s000\sunités/));
     await user.click(screen.getByRole('radio', { name: 'À partir du numéro' }));
     await user.type(await screen.findByRole('textbox', { name: 'Numéro de départ' }), '25');
-    await waitFor(() => expect(summary()).toHaveTextContent(/7\sunités,\s7\s000\s000\soctets/));
+    await waitFor(() => expect(summary()).toHaveTextContent(/7\sunités,\s6,7\sMo/));
     release();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(summary()).toHaveTextContent(/7\sunités,\s7\s000\s000\soctets/);
+    expect(summary()).toHaveTextContent(/7\sunités,\s6,7\sMo/);
     expect(summary()).not.toHaveTextContent('99');
   });
 
@@ -313,7 +313,7 @@ describe('AddSheet', () => {
     open();
     const user = userEvent.setup();
     await waitFor(() => expect(summary()).toHaveTextContent(/120\sunités/));
-    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAttribute('aria-disabled', 'true');
     await user.click(screen.getByRole('checkbox', { name: 'Je confirme la taille' }));
     expect(addButton()).toBeEnabled();
     await user.click(addButton());
@@ -365,9 +365,9 @@ describe('AddSheet', () => {
 
     // the refusal says the three figures the server gave, and offers the action
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/64\s424\s509\s440/); // 60 GiB, what is asked
-    expect(alert).toHaveTextContent(/42\s949\s672\s960/); // 40 GiB, what is free
-    expect(alert).toHaveTextContent(/10\s737\s418\s240/); // 10 GiB, the reserve kept
+    expect(alert).toHaveTextContent(/Demandé\s:\s60\sGo/); // 60 GiB, what is asked
+    expect(alert).toHaveTextContent(/Libre\s:\s40\sGo/); // 40 GiB, what is free
+    expect(alert).toHaveTextContent(/Réserve gardée\s:\s10\sGo/); // 10 GiB, the reserve kept
     expect(within(alert).getByRole('button', { name: 'Vider la corbeille' })).toBeEnabled();
     // nothing was added, nothing was emptied by itself
     expect(follows).toEqual([]);
@@ -392,9 +392,9 @@ describe('AddSheet', () => {
     // a reserved action: the word is typed, and anything else sends nothing
     const word = screen.getByRole('textbox', { name: /empty-trash/ });
     const confirm = screen.getByRole('button', { name: 'Vider maintenant' });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
     await user.type(word, 'empty-tras');
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
     await user.click(confirm);
     expect(trashes).toEqual([]);
     await user.type(word, 'h');
@@ -430,8 +430,8 @@ describe('AddSheet', () => {
     await user.type(screen.getByRole('textbox', { name: /empty-trash/ }), 'empty-trash');
     await user.click(screen.getByRole('button', { name: 'Vider maintenant' }));
     await waitFor(() => expect(spaceChecks).toHaveLength(2));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/48\s318\s382\s080/)); // 45 GiB
-    expect(screen.getByRole('alert')).not.toHaveTextContent(/42\s949\s672\s960/);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Libre\s:\s45\sGo/)); // 45 GiB
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/Libre\s:\s40\sGo/);
     expect(follows).toEqual([]);
   });
 
@@ -498,7 +498,7 @@ describe('AddSheet', () => {
     });
     open();
     expect(await screen.findByRole('status')).toHaveTextContent('Calcul de la taille');
-    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByTestId('add-summary')).toBeNull();
     release();
     await waitFor(() => expect(summary()).toHaveTextContent(/1\s000\sunités/));
@@ -518,7 +518,7 @@ describe('AddSheet', () => {
     open();
     const user = userEvent.setup();
     expect(await screen.findByRole('alert')).toHaveTextContent('Titre source.unavailable');
-    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByTestId('add-summary')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Réessayer' }));
     await waitFor(() => expect(summary()).toHaveTextContent(/1\s000\sunités/));
@@ -531,7 +531,7 @@ describe('AddSheet', () => {
     serve({ shelves: () => problem(500, 'internal') });
     open();
     expect(await screen.findByRole('alert')).toHaveTextContent('Titre internal');
-    expect(addButton()).toBeDisabled();
+    expect(addButton()).toHaveAttribute('aria-disabled', 'true');
     expect(follows).toEqual([]);
   });
 
@@ -542,7 +542,7 @@ describe('AddSheet', () => {
     const dialog = await sheet();
     await waitFor(() => expect(summary()).toHaveTextContent(/unités/));
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     for (const control of within(dialog).getAllByRole('radio')) {
       expect(control).toHaveAccessibleName();
     }
@@ -570,7 +570,7 @@ describe('AddSheet', () => {
     try {
       setUiLanguage('en');
       open();
-      await waitFor(() => expect(summary()).toHaveTextContent(/1,000 units, 62,914,560 bytes/));
+      await waitFor(() => expect(summary()).toHaveTextContent(/1,000 units, 60 MB/));
       const dialog = screen.getByRole('dialog', { name: /^Add to my library/ });
       expect(within(dialog).getByRole('group', { name: 'What to add' })).toBeInTheDocument();
       expect(within(dialog).getByRole('radio', { name: 'All' })).toBeChecked();
@@ -580,7 +580,7 @@ describe('AddSheet', () => {
       await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Add to my library' }));
       const alert = await screen.findByRole('alert');
       expect(within(alert).getByRole('button', { name: 'Empty the trash' })).toBeInTheDocument();
-      expect(document.body.textContent).not.toMatch(/Ajouter|Étagère|Tout\b|Vider|unités|octets/);
+      expect(document.body.textContent).not.toMatch(/Ajouter|Étagère|Tout\b|Vider|unités|octets|Mo\b|Go\b/);
     } finally {
       setUiLanguage('fr');
     }

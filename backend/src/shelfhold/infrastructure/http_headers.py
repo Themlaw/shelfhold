@@ -31,7 +31,6 @@ WORKER_CSP = "default-src 'none'; connect-src 'self'"
 ROBOTS_TXT = "User-agent: *\nDisallow: /\n"
 BEARER_CHALLENGE = 'Bearer realm="api"'
 BASIC_CHALLENGE = 'Basic realm="Shelfhold", charset="UTF-8"'  # the e-reader's OPDS (L46)
-_INLINE = {"script-src": "script", "style-src": "style"}
 
 _FRAME_ANCESTORS_DIRECTIVE = re.compile(r"frame-ancestors[^;]*", re.IGNORECASE)
 
@@ -73,6 +72,28 @@ def apply_security_headers(headers: HeaderBag) -> None:
     headers["Content-Security-Policy"] = with_frame_ancestors(csp)
 
 
+NO_STORE = "no-store"
+REVALIDATE_PRIVATE = "private, no-cache"
+API_PREFIX = "/api/v1/"
+
+
+def apply_api_cache_default(headers: HeaderBag, path: str, status: int) -> None:
+    """A JSON answer of the API that carries data (2xx) is kept in no cache (a shared one or the
+    browser's) unless its route set its own `Cache-Control`. One with an `ETag` its client
+    revalidates with is `private, no-cache`: kept by the browser alone, asked again each time,
+    never by a shared cache for a request a cookie authenticated. A problem document carries none,
+    and stays as it was: Chromium never ends a `no-store` request whose body the page did not read,
+    and the SPA reads no refused body."""
+    if not path.startswith(API_PREFIX) or not 200 <= status < 300:
+        return
+    media_type = headers.get("Content-Type", "").split(";")[0].strip().lower()
+    if not (media_type == "application/json" or media_type.endswith("+json")):
+        return
+    if headers.get("Cache-Control", ""):
+        return
+    headers["Cache-Control"] = REVALIDATE_PRIVATE if headers.get("ETag", "") else NO_STORE
+
+
 def attachment_disposition(filename: str) -> str:
     """`Content-Disposition: attachment` with an ASCII fallback and an RFC 5987 name."""
     safe = (
@@ -85,23 +106,18 @@ def source_hash(text: str) -> str:
     return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "'"
 
 
-def hash_csp(html: str) -> str:
-    """CSP of a served page: nothing by default, its inline scripts and styles by hash only
-    (ENF-SEC-004, no `unsafe-inline`); `frame-ancestors` is added by the middleware."""
-    directives = ["default-src 'none'"]
-    page = _Page(html)
-    for directive, element in _INLINE.items():
-        hashes = sorted({source_hash(body) for body in page.inline[element]})
-        if hashes:
-            directives.append(f"{directive} {' '.join(hashes)}")
-    directives += ["connect-src 'self'", "form-action 'self'", "base-uri 'none'"]
+def page_csp(*, scripts: bool = False, images: bool = False) -> str:
+    """The policy of a page the server writes itself, which links its own files (style sheet,
+    fonts, scripts): styles and fonts from this origin, scripts only when the page has some (still
+    this origin), covers only when asked, no inline code and no other host. `frame-ancestors` is
+    added by the middleware."""
+    directives = ["default-src 'none'", "style-src 'self'", "font-src 'self'"]
+    if scripts:
+        directives += ["script-src 'self'", "connect-src 'self'"]
+    if images:
+        directives.append("img-src 'self'")
+    directives += ["form-action 'self'", "base-uri 'none'"]
     return "; ".join(directives)
-
-
-def allow_own_scripts(csp: str) -> str:
-    """The same CSP, with `'self'` in `script-src`: a script file of the page's own origin (the
-    passkey sign-in). Hashes stay; `unsafe-inline` never appears."""
-    return csp.replace("script-src ", "script-src 'self' ", 1)
 
 
 class _Page(HTMLParser):

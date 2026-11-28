@@ -39,10 +39,12 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
+let overview: Record<string, unknown> = { total_works: 0, steps: [], profiles: [] };
 const list = (items: unknown[]) =>
   server.use(
     http.get(`${BASE}/api/v1/profiles`, () => HttpResponse.json({ items })),
-    http.get(`${BASE}/api/v1/profiles/:id/source-policies`, () => HttpResponse.json({ items: [] }))
+    http.get(`${BASE}/api/v1/profiles/:id/source-policies`, () => HttpResponse.json({ items: [] })),
+    http.get(`${BASE}/api/v1/profiles/overview`, () => HttpResponse.json(overview))
   );
 
 describe('Profils', () => {
@@ -58,9 +60,11 @@ describe('Profils', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    expect(await screen.findByText(/admin — admin/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'admin' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Nouveau profil' }));
     await user.type(screen.getByLabelText('Nom'), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
+    expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).type).toBe('password');
     await user.selectOptions(screen.getByLabelText('Rôle'), 'child');
     await user.type(screen.getByLabelText('Âge maximal'), '10');
     await user.click(screen.getByRole('button', { name: 'Créer' }));
@@ -69,7 +73,6 @@ describe('Profils', () => {
       username: 'Lea', password: NEW_PW, role: 'child', max_age_rating: 10,
       can_rate: false
     });
-    expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).type).toBe('password');
   });
 
   // req: EF-USR-022
@@ -87,6 +90,7 @@ describe('Profils', () => {
     );
     render(Page);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
     await user.type(await screen.findByLabelText('Nom'), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     await user.click(screen.getByRole('button', { name: 'Créer' }));
@@ -101,7 +105,7 @@ describe('Profils', () => {
   it('shows nothing of the management to a member: the server refused the list', async () => {
     server.use(http.get(`${BASE}/api/v1/profiles`, forbidden));
     render(Page);
-    expect((await screen.findByRole('alert')).textContent).toMatch(/réservés à l'administrateur/);
+    expect(await screen.findByText(/réservés à l'administrateur/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Créer' })).toBeNull();
     expect(screen.queryByLabelText('Nom')).toBeNull();
   });
@@ -118,7 +122,8 @@ describe('Profils', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    const li = (await screen.findByText(/Lea — member/)).closest('li')!;
+    await user.click(await screen.findByRole('button', { name: 'Lea' }));
+    const li = await screen.findByTestId('profile-editor');
     await user.selectOptions(within(li).getByLabelText('Visibilité'), 'household');
     await screen.findByText('Enregistré.');
     expect(put).toEqual({ url: '/api/v1/profiles/p2/visibility', body: { visibility: 'household' } });
@@ -136,11 +141,11 @@ describe('Profils', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    const li = (await screen.findByText(/Max — child/)).closest('li')!;
-    const age = within(li).getByLabelText('Âge maximal') as HTMLInputElement;
-    await user.clear(age);
-    await user.type(age, '12');
-    await user.tab();
+    await user.click(await screen.findByRole('button', { name: 'Max' }));
+    const li = await screen.findByTestId('profile-editor');
+    // the rule of ages: a ceiling of 7 has a mark of its own, and 12+ is one click away
+    expect(within(li).getByRole('radio', { name: '7+' })).toBeChecked();
+    await user.click(within(li).getByRole('radio', { name: '12+' }));
     await screen.findByText('Enregistré.');
     expect(patched).toEqual({ max_age_rating: 12 });
   });
@@ -160,8 +165,11 @@ describe('Profils', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    const li = (await screen.findByText(/Max — child/)).closest('li')!;
-    await user.selectOptions(await within(li).findByLabelText(/Politique : gutenberg/), 'forbidden');
+    await user.click(await screen.findByRole('button', { name: 'Max' }));
+    const li = await screen.findByTestId('profile-editor');
+    expect(await within(li).findByText('Politique : gutenberg')).toBeTruthy();
+    expect(within(li).getByRole('radio', { name: 'Demander' })).toBeChecked();
+    await user.click(within(li).getByRole('radio', { name: 'Interdit' }));
     await screen.findByText('Enregistré.');
     expect(put).toEqual({ policy: 'forbidden' });
   });
@@ -178,9 +186,63 @@ describe('Profils', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    const li = (await screen.findByText(/Lea — member/)).closest('li')!;
+    await user.click(await screen.findByRole('button', { name: 'Lea' }));
+    const li = await screen.findByTestId('profile-editor');
     await user.click(within(li).getByRole('button', { name: 'Supprimer' }));
+    await user.click(await screen.findByRole('button', { name: 'Supprimer le profil' }));
     await screen.findByText('Profil supprimé.');
     expect(deleted).toBe(true);
+  });
+
+  // req: EF-USR-001
+  it('keeps one editor open at a time and one danger zone, for the chosen profile', async () => {
+    list([profile('p1', 'admin', 'admin'), profile('p2', 'Lea', 'member'), profile('p3', 'Max', 'child', { max_age_rating: 7 })]);
+    render(Page);
+    const user = userEvent.setup();
+    const editor = await screen.findByTestId('profile-editor');
+    expect(within(editor).getByRole('heading', { name: 'admin' })).toBeTruthy();
+    expect(screen.getAllByText('Zone dangereuse')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Max' }));
+    expect(within(screen.getByTestId('profile-editor')).getByRole('heading', { name: 'Max' })).toBeTruthy();
+    expect(screen.getAllByTestId('profile-editor')).toHaveLength(1);
+    expect(screen.getAllByText('Zone dangereuse')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Nouveau profil' }));
+    expect(screen.queryByTestId('profile-editor')).toBeNull();
+    expect(screen.getByLabelText('Nom')).toBeTruthy();
+  });
+
+  // req: EF-USR-001
+  it('prints the works per mark of the age rule, and the last reading and e-readers of each profile', async () => {
+    overview = {
+      total_works: 120,
+      steps: [{ ceiling: 0, works: 4 }, { ceiling: 10, works: 30 }, { ceiling: 12, works: 55 }, { ceiling: 13, works: 70 }, { ceiling: 16, works: 90 }, { ceiling: 18, works: 110 }],
+      profiles: [
+        { profile_id: 'p1', username: 'admin', role: 'admin', max_age_rating: null, works: 120, last_read: { at: '2026-11-20T10:00:00Z', work_id: 'w1', edition_id: 'e1', title: 'Une série d’essai' }, devices: [{ id: 'd1', label: 'Liseuse du salon', kind: 'kobo', last_seen_at: null }] },
+        { profile_id: 'p2', username: 'Lea', role: 'child', max_age_rating: 10, works: 30, last_read: null, devices: [] }
+      ]
+    };
+    list([profile('p1', 'admin', 'admin'), profile('p2', 'Lea', 'child', { max_age_rating: 10 })]);
+    render(Page);
+    const user = userEvent.setup();
+    const register = await screen.findByRole('table');
+    expect(await within(register).findByText('Une série d’essai')).toBeTruthy();
+    expect(within(register).getByText('Liseuse du salon')).toBeTruthy();
+    // a profile that read nothing and has no e-reader: nothing is written for it
+    const lea = within(register).getByRole('button', { name: 'Lea' }).closest('tr') as HTMLElement;
+    expect(within(lea).queryByText('Une série d’essai')).toBeNull();
+    await user.click(within(register).getByRole('button', { name: 'Lea' }));
+    const scale = await screen.findByRole('group', { name: 'Âge maximal' });
+    expect(within(scale).getByText('30')).toBeTruthy();
+    expect(within(scale).getByText('120')).toBeTruthy();
+  });
+
+  // req: EF-USR-001
+  it('keeps the screen when the overview cannot be read: no figure, no error', async () => {
+    list([profile('p1', 'Lea', 'child', { max_age_rating: 10 })]);
+    server.use(http.get(`${BASE}/api/v1/profiles/overview`, () => HttpResponse.json({ title: 'x', status: 500, code: 'internal' }, { status: 500 })));
+    render(Page);
+    const scale = await screen.findByRole('group', { name: 'Âge maximal' });
+    expect(within(scale).getAllByRole('radio').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

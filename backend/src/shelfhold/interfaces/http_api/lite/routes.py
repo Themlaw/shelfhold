@@ -61,6 +61,7 @@ from shelfhold.interfaces.http_api.lite.session import (
     same_origin,
     set_cookie,
 )
+from shelfhold.interfaces.http_api.page_assets import lite_style, serve_asset
 from shelfhold.interfaces.http_api.path_safety import safe_filename
 from shelfhold.interfaces.http_api.problems import ProblemError
 from shelfhold.interfaces.http_api.ratelimit import client_ip_of
@@ -104,9 +105,24 @@ def _ulid(who: Reader, raw: str) -> str:
     return raw
 
 
-def _row(href: str, label: str, cover: str | None = None) -> str:
+def _kind_label(page: Page, kind: str) -> str:
+    """The kind of a work in words ("" for a kind this page has no word for); each key is written
+    out so that the catalog check finds it."""
+    if kind == "book":
+        return t("lite.kind_book", page)
+    if kind == "manga":
+        return t("lite.kind_manga", page)
+    if kind == "webtoon":
+        return t("lite.kind_webtoon", page)
+    if kind == "comic":
+        return t("lite.kind_comic", page)
+    return ""
+
+
+def _row(href: str, label: str, cover: str | None = None, meta: str = "") -> str:
     image = fragment("thumb", src=cover) if cover else ""
-    return fragment("row", href=href, label=label, html_image=image)
+    line = fragment("row_meta", text=meta) if meta else ""
+    return fragment("row", href=href, label=label, html_image=image, html_meta=line)
 
 
 async def _closing(chunks: Any) -> AsyncIterator[bytes]:
@@ -136,15 +152,49 @@ def build_lite_router(
         return reader_scope(connection, who.principal.user_id)
 
     def _pager(
-        page: Page, make: Callable[[int], str], offset: int, *, has_next: bool
-    ) -> dict[str, str]:
-        previous = next_ = ""
+        page: Page,
+        make: Callable[[int], str],
+        offset: int,
+        *,
+        has_next: bool,
+        total: int | None = None,
+    ) -> str:
+        """One line, always: « previous · page n · next », the absent side drawn dashed so that
+        the line keeps its shape. Nothing at all on a list that fits one page."""
+        if offset == 0 and not has_next:
+            return ""
+        previous_label, next_label = t("lite.prev_button", page), t("lite.next_button", page)
         if offset > 0:
-            href = make(max(0, offset - PAGE))
-            previous = fragment("link", href=href, label=t("lite.previous", page))
+            previous = fragment(
+                "pager_link_previous",
+                href=make(max(0, offset - PAGE)),
+                aria=t("lite.previous", page),
+                label=previous_label,
+            )
+        else:
+            previous = fragment("pager_off_previous", label=previous_label)
         if has_next:
-            next_ = fragment("link", href=make(offset + PAGE), label=t("lite.next", page))
-        return {"html_previous": previous, "html_next": next_}
+            following = fragment(
+                "pager_link_next",
+                href=make(offset + PAGE),
+                aria=t("lite.next", page),
+                label=next_label,
+            )
+        else:
+            following = fragment("pager_off_next", label=next_label)
+        number = offset // PAGE + 1
+        count = (  # "of N" only when the total is already known (no extra request for it)
+            t("lite.page_of", page, number=number, pages=max(number, -(-total // PAGE)))
+            if total is not None
+            else t("lite.page_n", page, number=number)
+        )
+        return fragment(
+            "pager",
+            aria=t("lite.pages", page),
+            count=count,
+            html_previous=previous,
+            html_following=following,
+        )
 
     def _listing(
         who: Reader,
@@ -156,27 +206,49 @@ def build_lite_router(
         has_next: bool = False,
         lead: str = "",
         query: str = "",
+        current: str = "",
+        none: str = "",
+        total: int | None = None,
     ) -> Response:
+        """`total`: how many there are in all, when the caller knows it without asking more;
+        `none`: what a list with nothing in it says (the generic sentence when blank); the way
+        out is the home page, so a reader is never left on a dead end."""
         page = who.page
-        empty = "" if rows else fragment("paragraph", text=t("lite.empty", page))
-        pager = _pager(page, make, offset, has_next=has_next) if make else {
-            "html_previous": "", "html_next": "",
-        }  # fmt: skip
-        body = render_fragment(
-            "list",
-            html_lead=lead, html_rows="".join(rows), html_empty=empty, **pager,
+        empty = (
+            ""
+            if rows
+            else fragment(
+                "empty", text=none or t("lite.empty", page), href=page.paths.home(),
+                label=t("lite.home", page),
+            )
         )  # fmt: skip
-        return page_response(page, title=title, body=body, query=query)
+        pager = _pager(page, make, offset, has_next=has_next, total=total) if make else ""
+        if total and rows and make and total > len(rows):
+            lead += fragment(
+                "note",
+                text=t("lite.range", page, first=offset + 1, last=offset + len(rows), total=total),
+            )
+        body = render_fragment(
+            "list", html_lead=lead, html_rows="".join(rows), html_empty=empty, html_pager=pager
+        )
+        return page_response(page, title=title, body=body, query=query, current=current)
 
     def _work_rows(who: Reader, works: list[VisibleWork]) -> list[str]:
-        paths, rows = who.page.paths, []
+        page, paths, rows = who.page, who.page.paths, []
         for work in works:
+            kind = _kind_label(page, work.kind)
+            meta = (
+                t("lite.meta", page, author=work.author, kind=kind)
+                if work.author and kind
+                else work.author or kind
+            )
             digest = cover_hash(work.cover_ref) if work.cover_ref else None
             rows.append(
                 _row(
                     paths.work(work.work_id),
                     work.title,
                     paths.cover(digest, COVER) if digest else None,
+                    meta,
                 )
             )
         return rows
@@ -190,17 +262,21 @@ def build_lite_router(
         recent: bool = False,
         shelf_id: str | None = None,
         series_id: str | None = None,
+        current: str = "",
     ) -> Response:
         with get_engine().connect() as connection:
+            scope = _scope(connection, who)
             found = list_visible_works(
                 connection,
-                _scope(connection, who),
+                scope,
                 limit=PAGE + 1,
                 offset=offset,
                 recent=recent,
                 shelf_id=shelf_id,
                 series_id=series_id,
             )
+            # the one count the lists of the app also make, with the same filters
+            total = count_visible_works(connection, scope, shelf_id=shelf_id, series_id=series_id)
         return _listing(
             who,
             title=title,
@@ -208,7 +284,14 @@ def build_lite_router(
             make=make,
             offset=offset,
             has_next=len(found) > PAGE,
+            current=current,
+            total=total,
         )
+
+    @router.get("/style.css", include_in_schema=False)
+    def stylesheet(request: Request) -> Response:
+        """The one style sheet of `/lite`: public (the sign-in page needs it), a file."""
+        return serve_asset(request, lite_style(), "text/css")
 
     @router.get("", response_class=HTMLResponse)
     def home(who: Who) -> Response:
@@ -220,7 +303,10 @@ def build_lite_router(
             (paths.recent(), t("lite.recent", page)),
         )
         return _listing(
-            who, title=t("lite.root_title", page), rows=[_row(h, label) for h, label in doors]
+            who,
+            title=t("lite.root_title", page),
+            rows=[_row(h, label) for h, label in doors],
+            current="home",
         )
 
     # -- signing in and out ------------------------------------------------------------------
@@ -234,7 +320,9 @@ def build_lite_router(
             action=page.paths.sign_in(),
             csrf=csrf,
             identifier=t("lite.identifier", page),
+            identifier_hint=t("lite.identifier_hint", page),
             secret=t("lite.secret", page),
+            secret_hint=t("lite.secret_hint", page),
             submit=t("lite.sign_in_submit", page),
         )
         return page_response(page, title=t("lite.sign_in_title", page), body=body, status=status)
@@ -270,6 +358,8 @@ def build_lite_router(
                 href=page.paths.sign_in(),
                 label=t("lite.retry", page),
                 headers={"Retry-After": str(throttled.retry_after_s)},
+                retry_after_s=throttled.retry_after_s,
+                error=True,
             )
         if cookie is None:  # one answer for every failure; the form comes back with its own token
             return _form(request, csrf=csrf, error=True, status=401)
@@ -305,7 +395,7 @@ def build_lite_router(
             listed = _listed_shelves(connection, _scope(connection, who), who.principal.user_id)
         paths = who.page.paths
         rows = [_row(paths.shelf(shelf_id), name) for shelf_id, name in listed]
-        return _listing(who, title=t("lite.shelves", who.page), rows=rows)
+        return _listing(who, title=t("lite.shelves", who.page), rows=rows, current="shelves")
 
     @router.get("/shelves/{shelf_id}", response_class=HTMLResponse)
     def shelf(shelf_id: str, who: Who, offset: Offset = 0) -> Response:
@@ -317,7 +407,7 @@ def build_lite_router(
             raise absent(who)
         return _works(
             who, title=name, make=lambda o: who.page.paths.shelf(shelf_id, o), offset=offset,
-            shelf_id=shelf_id,
+            shelf_id=shelf_id, current="shelves",
         )  # fmt: skip
 
     @router.get("/series", response_class=HTMLResponse)
@@ -331,7 +421,7 @@ def build_lite_router(
         ]
         return _listing(
             who, title=t("lite.series", who.page), rows=rows, make=paths.series_list, offset=offset,
-            has_next=offset + PAGE < len(every),
+            has_next=offset + PAGE < len(every), current="series", total=len(every),
         )  # fmt: skip
 
     @router.get("/series/{series_id}", response_class=HTMLResponse)
@@ -343,7 +433,7 @@ def build_lite_router(
             raise absent(who)
         return _works(
             who, title=title, make=lambda o: who.page.paths.series(series_id, o), offset=offset,
-            series_id=series_id,
+            series_id=series_id, current="series",
         )  # fmt: skip
 
     @router.get("/works", response_class=HTMLResponse)
@@ -360,6 +450,7 @@ def build_lite_router(
             make=who.page.paths.recent,
             offset=offset,
             recent=True,
+            current="recent",
         )
 
     @router.get("/search", response_class=HTMLResponse)
@@ -376,10 +467,13 @@ def build_lite_router(
                 )
             works_found = [VisibleWork(h.work_id, h.title, h.kind) for h in found.hits]
             total = found.total
+        page = who.page
+        # an empty box and a search that found nothing are two different sentences
+        none = t("lite.search_none", page, query=words) if words else t("lite.search_prompt", page)
         return _listing(
-            who, title=t("lite.results", who.page), rows=_work_rows(who, works_found),
-            make=lambda o: who.page.paths.search(words, o), offset=offset,
-            has_next=offset + PAGE < total, query=words,
+            who, title=t("lite.results", page), rows=_work_rows(who, works_found),
+            make=lambda o: page.paths.search(words, o), offset=offset,
+            has_next=offset + PAGE < total, query=words, none=none, total=total,
         )  # fmt: skip
 
     @router.get("/works/{work_id}", response_class=HTMLResponse)
@@ -408,13 +502,23 @@ def build_lite_router(
             heading = t("lite.edition_in", page, lang=edition.lang) if len(editions) > 1 else ""
             block = fragment("heading", text=heading) if heading else ""
             if digest:
-                block += fragment("cover", src=paths.cover(digest, COVER))
+                block += fragment(
+                    "cover",
+                    src=paths.cover(digest, COVER),
+                    alt=t("lite.cover_of", page, title=title),
+                )
             for offer in offers:  # a block over the cap is several: "(1 sur 3)", ...
                 offered = True
                 notice = offer.notice or (
                     t("lite.excluded", page, count=offer.excluded) if offer.excluded else ""
                 )
-                name = safe_filename(offer.filename).rsplit(".", 1)[0]
+                # a person's title for the block: the title of the work, and which part of how
+                # many when it is several (never the name of the file)
+                name = (
+                    t("lite.part_of", page, title=title, part=offer.part, parts=len(offers))
+                    if len(offers) > 1
+                    else title
+                )
                 label = (
                     t("lite.download_sized", page, mb=f"{offer.size / 1_000_000:.1f}")
                     if offer.size is not None
@@ -505,6 +609,7 @@ def build_lite_router(
                 status=410,
                 href=page.paths.home(),
                 label=t("lite.home", page),
+                error=True,
             )
         except BundleBusyError as busy:
             return message(
@@ -515,6 +620,8 @@ def build_lite_router(
                 href=page.paths.home(),
                 label=t("lite.home", page),
                 headers={"Retry-After": str(busy.retry_after_s)},
+                retry_after_s=busy.retry_after_s,
+                error=True,
             )
 
     @router.get("/kepub/{item_id}")
@@ -538,6 +645,8 @@ def build_lite_router(
                 href=page.paths.home(),
                 label=t("lite.home", page),
                 headers={"Retry-After": str(busy.retry_after_s)},
+                retry_after_s=busy.retry_after_s,
+                error=True,
             )
         return kepub_response(found, HEADERS)
 

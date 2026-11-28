@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from '$app/state';
 import { client } from '#lib/api/client.gen.ts';
 import { t } from '#lib/i18n/index.ts';
 import Page from './+page.svelte';
 
-vi.mock('$app/state', () => ({ page: { params: { id: 'ED1' } } }));
+vi.mock('$app/state', () => ({ page: { params: { id: 'ED1' }, data: {} as Record<string, unknown> } }));
 
 const BASE = 'http://shelfhold.test';
 const API = `${BASE}/api/v1/editions/ED1`;
@@ -15,6 +16,10 @@ const API = `${BASE}/api/v1/editions/ED1`;
 const server = setupServer(
   http.get(`${API}/support-author`, () =>
     HttpResponse.json({ edition_id: 'ED1', links: [], pause_suggestions: [] })
+  ),
+  // « Œuvres liées » sits in the Gestion tab (RelatedWorks.test.ts): none here
+  http.get(`${BASE}/api/v1/works/WK1/relations`, () =>
+    HttpResponse.json({ work_id: 'WK1', count: 0, items: [] })
   )
 );
 
@@ -62,6 +67,17 @@ const sheet = (over: Record<string, unknown> = {}) => ({
   merges: [],
   attach: null,
   can: CAN,
+  authors: [],
+  kind: 'manga',
+  first_published: null,
+  published_on: null,
+  summary: null,
+  unit_count: 0,
+  shelf_name: null,
+  added_at: '2026-11-10T09:30:00Z',
+  added_source: null,
+  progress: null,
+  first_unit_id: null,
   ...over
 });
 const problem = (status: number, code: string, title: string, extra: Record<string, unknown> = {}) =>
@@ -81,6 +97,7 @@ beforeEach(() => {
   document.cookie = 'csrf=tok123';
   current = sheet();
   bodies = [];
+  page.data = {};
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -153,7 +170,7 @@ describe('Series sheet', () => {
     current = sheet({ can: { ...CAN, check: false } });
     server.use(serve());
     render(Page);
-    await screen.findByText('Une série', { selector: 'h2' });
+    await screen.findByRole('heading', { level: 1, name: 'Une série' });
     expect(screen.queryByRole('button', { name: t('sheet.check') })).toBeNull();
   });
 
@@ -201,6 +218,7 @@ describe('Series sheet', () => {
       })
     );
     render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
     const input = await screen.findByLabelText('Valeur');
     await user.type(input, 'Titre à la main');
     await user.click(screen.getByRole('button', { name: 'Enregistrer et verrouiller' }));
@@ -221,6 +239,7 @@ describe('Series sheet', () => {
       })
     );
     render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
     await user.selectOptions(await screen.findByRole('combobox', { name: t('sheet.status.title') }), 'finished');
     await user.click(screen.getByRole('button', { name: 'Régler' }));
     expect(await screen.findByText('Réglé à la main')).toBeInTheDocument();
@@ -238,6 +257,7 @@ describe('Series sheet', () => {
       })
     );
     const first = render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
     expect(screen.queryByRole('button', { name: 'Préférer Équipe un' })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Préférer Équipe deux' }));
     await waitFor(() => expect(bodies[0]).toEqual({ team_id: 'T2' }));
@@ -273,6 +293,7 @@ describe('Series sheet', () => {
       })
     );
     render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
     await user.click(await screen.findByRole('button', { name: 'Séparer' }));
     expect(calls).toBe(0); // one click is only a question
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
@@ -305,6 +326,7 @@ describe('Series sheet', () => {
       })
     );
     render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
     await user.click(await screen.findByRole('button', { name: 'Séparer' }));
     await user.click(screen.getByRole('button', { name: 'Confirmer la séparation' }));
     expect(await screen.findByText('Confirmez votre identité')).toBeInTheDocument();
@@ -334,17 +356,32 @@ describe('Series sheet', () => {
       })
     );
     render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
     await user.click(await screen.findByRole('button', { name: 'Voir le plan' }));
     expect(await screen.findByText('1 retrait d\'étagère')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirmer le rattachement' }));
     await waitFor(() => expect(bodies[0]).toEqual({ confirm: '3-abcdef12' }));
   });
 
+  // req: EF-BIB-020
+  it('shows the header with the language name, or the raw code when it is not a language tag', async () => {
+    server.use(serve());
+    current = sheet({ lang: 'fr', upstream_status: 'finished' });
+    const first = render(Page);
+    expect(await screen.findByText('français')).toBeInTheDocument();
+    expect(screen.getAllByText('Terminée').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 1, name: 'Une série' })).toBeInTheDocument();
+    first.unmount();
+    current = sheet({ lang: 'fr_FR!' });
+    render(Page);
+    expect(await screen.findByText('fr_FR!')).toBeInTheDocument();
+  });
+
   // req: EF-USR-006
   it('shows the problem and nothing of the sheet to someone the server refuses', async () => {
     server.use(http.get(`${API}/sheet`, () => problem(403, 'forbidden', 'Accès refusé')));
     render(Page);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Accès refusé');
+    expect(await screen.findByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeInTheDocument();
     expect(screen.queryByText('Trous')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -355,5 +392,61 @@ describe('Series sheet', () => {
     const { container } = render(Page);
     await screen.findByText('src-A');
     expect(container.querySelector('img')?.getAttribute('src')).toBe(`/api/v1/thumbnails/${'a'.repeat(64)}/320`);
+  });
+
+  // req: EF-INT-007
+  it('draws the Exports tab for the administrator only, and never asks the route of anyone else', async () => {
+    let asked = 0;
+    server.use(
+      serve(),
+      http.get(`${API}/exports`, () => {
+        asked += 1;
+        return HttpResponse.json({
+          edition_id: 'ED1', items: { unit: 0, volume: 0, bundle: 0, adopted: 0, opds_bundle: 0 },
+          kepub_items: 0, destinations: [], blocks: []
+        });
+      })
+    );
+    page.data = { user: { role: 'member' } };
+    const first = render(Page);
+    await screen.findByRole('tab', { name: 'Chapitres' });
+    expect(screen.queryByRole('tab', { name: 'Exports' })).toBeNull();
+    expect(asked).toBe(0);
+    first.unmount();
+
+    page.data = { user: { role: 'admin' } };
+    render(Page);
+    expect(await screen.findByRole('tab', { name: 'Exports' })).toBeInTheDocument();
+  });
+
+  // req: EF-BIB-005
+  it('completes the header with what the server knows, and writes nothing for what it does not', async () => {
+    current = sheet({
+      authors: ['Auteur Un', 'Auteur Deux'],
+      summary: 'Un résumé d’essai.',
+      unit_count: 12,
+      shelf_name: 'Étagère d’essai',
+      first_published: '1870',
+      published_on: '2019-05',
+      added_source: 'src-A'
+    });
+    server.use(serve());
+    const first = render(Page);
+    expect(await screen.findByText('Auteur Un, Auteur Deux')).toBeInTheDocument();
+    expect(screen.getByText('Un résumé d’essai.')).toBeInTheDocument();
+    const facts = screen.getByLabelText('Détails de l’édition');
+    expect(facts).toHaveTextContent('Chapitres12');
+    expect(facts).toHaveTextContent('Étagère d’essai');
+    expect(facts).toHaveTextContent('1870');
+    expect(facts).toHaveTextContent('mai 2019');
+    expect(facts).toHaveTextContent('via src-A');
+    first.unmount();
+
+    current = sheet();
+    render(Page);
+    await screen.findByRole('heading', { level: 1, name: 'Une série' });
+    expect(screen.queryByText('Étagère')).toBeNull();
+    expect(screen.queryByText('Première publication')).toBeNull();
+    expect(screen.queryByText('Cette édition')).toBeNull();
   });
 });
