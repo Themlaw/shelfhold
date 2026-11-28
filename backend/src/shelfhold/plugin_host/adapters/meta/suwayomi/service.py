@@ -198,6 +198,10 @@ class SuwayomiService:
             if b"csrf" in response.body.lower():
                 raise ServiceVersionMismatch("CSRF mismatch: not an authentication problem")
             raise cls._refused(f)
+        # v2.4.2373 answers a basic-auth refusal with 404 and its `WWW-Authenticate` challenge
+        # where v2.4.2366 answered 401: the challenge, not the status, says credentials are at stake
+        if status == 404 and any(k.lower() == "www-authenticate" for k in response.headers):
+            raise cls._refused(f)
         if status == 429:
             raise RateLimited("rate limited by the server")
         if status >= 500:

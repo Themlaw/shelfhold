@@ -158,6 +158,24 @@ def test_csrf_mismatch_classified_version_not_auth() -> None:
     assert failure_class_of(unauthorised.value) == "auth"
 
 
+@pytest.mark.req("EF-SRC-008")
+def test_wrong_basic_auth_404_classified_as_auth_expired() -> None:
+    # v2.4.2373 answers bad basic-auth credentials with 404 and its `WWW-Authenticate` challenge:
+    # it still reads as refused credentials, never as a changed source.
+    server = FakeSuwayomi(auth_mode="basic_auth", denied_status=404)
+    service = SuwayomiService(BASE_URL)
+    wrong = AuthInjectingFetcher(
+        FakeSuwayomiFetcher(server),
+        AuthBasic(),
+        {"username": USER, "password": "changed"},
+        origin=BASE_URL,
+    )
+    with pytest.raises(AuthExpired) as refused:
+        run(service.semantic_health(wrong))
+    assert refused.value.code == "source.auth_expired"
+    assert failure_class_of(refused.value) == "auth"
+
+
 # --- EF-SRC-031: ui_login detected; refused in M1a, driven by the JWT AuthFlow since M1b ------
 @pytest.mark.req("EF-SRC-031", "EF-SRC-008")
 @pytest.mark.parametrize("m1b", [False, True], ids=["m1a_basic_credentials", "m1b_jwt_accepted"])

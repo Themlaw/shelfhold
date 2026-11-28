@@ -116,6 +116,7 @@ class FakeSuwayomi:
     auth_mode: str = "basic_auth"  # "basic_auth" | "ui_login" | "none"
     version: str = "v2.4.2366"
     csrf_always: bool = False  # every POST is answered 401 "CSRF mismatch"
+    denied_status: int = 401  # status returned for an unauthorised request (basic_auth)
     state: dict[str, Any] = field(default_factory=lambda: json.loads(STATE.read_text("utf-8")))
     requests: list[RecordedRequest] = field(default_factory=list)
     violations: list[str] = field(default_factory=list)
@@ -353,7 +354,9 @@ class FakeSuwayomi:
             return None
         if path == "/api/graphql" and self.auth_mode == "ui_login":
             return None  # GraphQL answers 200 with an error (aboutServer stays public)
-        return self._text(401, "Unauthorized")
+        refused = self._text(self.denied_status, "Unauthorized")
+        refused.headers["www-authenticate"] = "Basic"  # both versions send the challenge
+        return refused
 
     # -- REST -------------------------------------------------------------------------------
     def _chapter(self, chapter_id: int) -> dict[str, Any] | None:
