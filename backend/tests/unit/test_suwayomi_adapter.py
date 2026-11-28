@@ -175,6 +175,7 @@ def test_wrong_basic_auth_404_classified_as_auth_expired() -> None:
     assert refused.value.code == "source.auth_expired"
     assert failure_class_of(refused.value) == "auth"
 
+
 # --- EF-SRC-031: ui_login detected; refused in M1a, driven by the JWT AuthFlow since M1b ------
 @pytest.mark.req("EF-SRC-031", "EF-SRC-008")
 @pytest.mark.parametrize("m1b", [False, True], ids=["m1a_basic_credentials", "m1b_jwt_accepted"])

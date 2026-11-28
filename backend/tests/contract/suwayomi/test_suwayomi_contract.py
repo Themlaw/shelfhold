@@ -240,8 +240,11 @@ def test_library_and_category_mutations(bench: Bench) -> None:
 @pytest.mark.req("EF-SRC-008")
 def test_wrong_credentials_are_rejected(bench: Bench) -> None:
     if bench.mode == "basic_auth":
-        assert bench.request("GET", "/api/v1/settings/about", password="changed").status == 401
-        assert bench.graphql("{ aboutServer { version } }", password="changed").status == 401
+        # v2.4.2373 answers a wrong password with 404 where v2.4.2366 answered 401; the adapter
+        # reads both as refused credentials on an authenticated request
+        refused = (401, 404)
+        assert bench.request("GET", "/api/v1/settings/about", password="changed").status in refused
+        assert bench.graphql("{ aboutServer { version } }", password="changed").status in refused
         assert bench.request("GET", "/api/v1/settings/about", authenticated=False).status == 401
     else:
         assert bench.request("GET", "/api/v1/settings/about", authenticated=False).status == 401
