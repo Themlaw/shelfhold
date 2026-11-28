@@ -2,7 +2,7 @@
 
 Source : [`docs/spec/03-roadmap-tdd.md`](docs/spec/03-roadmap-tdd.md) (jalons détaillés, tests écrits d'abord, matrice de traçabilité). Statut actuel : **M6 clos dans le dépôt, contradicteur de jalon fait (`v1.3.0` à paraître ; l'étiquette et la première publication du SDK sur PyPI sont au porteur) ; M5 clos dans le dépôt (candidate `v1.2.0-rc.1` publiée ; `v1.2.0` attend les essais sur appareil réel du porteur et le contradicteur de jalon)** ; M4 livré en `v1.1.0` ; V1 close (M0 à M3 livrés), `v1.0.0-rc.1` puis `v1.0.0` ; le test d'utilisabilité ([guide](docs/governance/test-utilisabilite.md)) conditionne l'annonce publique, plus le tag. Aucune version 0.3 à 0.5 n'a été publiée : la 1.0.0 regroupe M1b, M2 et M3.
 
-Le développement est mené par des agents (voir [AI_POLICY.md](AI_POLICY.md)) : les estimations en heures-homme de la spécification ne s'appliquent pas telles quelles. L'effort est converti en « effort agent » et **suivi dans `docs/governance/velocite.md`**.
+Les estimations en heures-homme de la spécification ne s'appliquent pas telles quelles. L'effort est converti en effort estimé et **suivi dans `docs/governance/velocite.md`**.
 
 **Pas de promotion publique avant 1.0.** Règle de coupe : un jalon qui dépasse 150 % de sa boîte d'effort voit ses éléments « coupables » reportés. Les portes de décision P0–P3 sont dans `docs/governance/portes.md`.
 
@@ -27,7 +27,7 @@ Hors planning (« plus tard ») : indicateurs de valeur de la page Santé, migra
 
 - **V1 close.** Les 104 exigences de M3 sont couvertes (`tools/traceability.py --milestone M3`) ; M2 et M3 bloquent la CI comme M0, M1a et M1b.
 - **Coupes.** Aucun des six éléments coupables de M3 n'a été coupé (ADR-0035, amendement M3). Reportés en M4 : ENF-GOV-004 (second registre, accord écrit du porteur du 2026-11-14, `v1.0.0` signée sur GHCR seul), le client WebSocket de l'événement d'arrivée de Kavita (EF-EXP-034 : polling seul), l'écran de suppression à trois niveaux et l'écran « Même œuvre ? » (à confirmer par le porteur), les indicateurs de valeur de la page Santé, le sélecteur de thèmes. Détail dans `docs/decisions/M3.md`.
-- **Coupables de M4 (D-P2).** Au-delà de 353 h d'effort agent (150 % de la boîte de 235 h), seuls ces trois éléments glissent à M5, sans débat : les thèmes B, C et D avec le sélecteur (~10 h), le plugin ComicVine (~3 h) et le transport WebSocket des événements de Kavita (~4 h, EF-EXP-034). Les thèmes A ne sont jamais coupés ; aucun coupable ne touche à la sécurité, au contrôle parental ni à l'intégrité.
+- **Coupables de M4 (D-P2).** Au-delà de 353 h d'effort (150 % de la boîte de 235 h), seuls ces trois éléments glissent à M5, sans débat : les thèmes B, C et D avec le sélecteur (~10 h), le plugin ComicVine (~3 h) et le transport WebSocket des événements de Kavita (~4 h, EF-EXP-034). Les thèmes A ne sont jamais coupés ; aucun coupable ne touche à la sécurité, au contrôle parental ni à l'intégrité.
 - **Coupables de M5.** Les trois éléments reportés de M4 (thèmes B, C et D avec le sélecteur, plugin ComicVine, transport WebSocket des événements de Kavita, EF-EXP-034) sont les coupables de M5 ; aucun nouveau coupable n'est ajouté. Aucun ne touche à la sécurité, au contrôle parental ni à l'intégrité.
 - **Avant l'annonce.** Test d'utilisabilité (D3) et vérifications sur appareils par le porteur, avis du juriste (D4, porte P3) : aucune promotion publique avant.
 

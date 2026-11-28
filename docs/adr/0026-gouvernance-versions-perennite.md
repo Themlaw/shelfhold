@@ -87,7 +87,7 @@ Haute pour les documents. Moyenne pour la politique de tags, car la changer apr�
 - **Revue de chevauchement Kavita** à chaque jalon (ENF-GOV-003, voir ADR-0020).
 - **Continuité en cas de retrait** (ADR-0029) : le successeur désigné reçoit aussi l'accès au second registre et au miroir.
 - **Charge et financement** (N11) : politique de support et de triage dans `CONTRIBUTING.md` et `GOVERNANCE.md` ; aucun don avant un hôte fiscal (Open Collective Europe ou association loi 1901) ; fonctions payantes = Jamais.
-- **Réputation** (N12) : `AI_POLICY.md` visible depuis le README ; démos uniquement sur contenus libres ; première release taguée tôt (délais d'ancienneté des annuaires).
+- **Réputation** (N12) : `CONTRIBUTING.md` visible depuis le README ; démos uniquement sur contenus libres ; première release taguée tôt (délais d'ancienneté des annuaires).
 
 ## Amendement passe 3 (2026-11-02)
 - **Version de Python et ABI des plugins** (GAP-3-30, ENF-OPS-018) : politique « Python N+1 un an avant la fin de vie de N » ; à la montée de version de l'image, les plugins tiers d'ABI incompatible (roues `cp313`) sont marqués « ABI incompatible » et une réinstallation guidée est proposée.
@@ -97,7 +97,7 @@ Haute pour les documents. Moyenne pour la politique de tags, car la changer apr�
 Budget de temps (D1, R1) : `ROADMAP.md` porte l'hypothèse d'heures par semaine, l'estimation et la boîte de temps par jalon, la vélocité et la règle de coupe (ADR-0035) ; **aucune promotion publique avant 1.0**. Versions : `0.2` = M1a, `0.3` = M1b, `0.4` = M2. Dépréciation de l'API par en-têtes `Deprecation`/`Sunset` (ADR-0006). DCO et clause entrante (ADR-0036).
 
 ## Amendement passe 5 (2026-11-03)
-T3, T7 (E14, E15). **Statut public** du projet en tête du README (`actif`, `maintenance seule`, `archivé`) et message type « pause annoncée » ; **règle d'arrêt** et **règle de passation** écrites dans `docs/governance/portes.md` (ADR-0038) : vélocité sous 50 % de l'hypothèse pendant 3 mois, ou deux portes en échec → maintenance seule (correctifs de sécurité 12 mois) puis archivage selon cet ADR ; un contributeur régulier (≥ 5 PR fusionnées en 6 mois) se voit proposer le rôle de co-mainteneur. `AI_POLICY.md` couvre aussi le code assisté par IA du mainteneur. Liste de veille élargie (Uchiyomi, Tranga, Mangarr, BookOrbit).
+T3, T7 (E14, E15). **Statut public** du projet en tête du README (`actif`, `maintenance seule`, `archivé`) et message type « pause annoncée » ; **règle d'arrêt** et **règle de passation** écrites dans `docs/governance/portes.md` (ADR-0038) : vélocité sous 50 % de l'hypothèse pendant 3 mois, ou deux portes en échec → maintenance seule (correctifs de sécurité 12 mois) puis archivage selon cet ADR ; un contributeur régulier (≥ 5 PR fusionnées en 6 mois) se voit proposer le rôle de co-mainteneur. `CONTRIBUTING.md` couvre aussi le code assisté du mainteneur. Liste de veille élargie (Uchiyomi, Tranga, Mangarr, BookOrbit).
 
 ## Exigences liées
 ENF-GOV-001, ENF-SEC-011, ENF-OPS-002, ENF-OPS-008, ENF-LEG-004, ENF-DOC-001, EF-USR-011, EF-INT-016, EF-INT-018, ENF-OPS-018, ENF-GOV-005, ENF-LEG-010, ENF-GOV-006, ENF-GOV-003.

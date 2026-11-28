@@ -12,7 +12,7 @@ It is a workshop, not a reader, and not a sharing or hosting service.
 - Keeps one canonical copy per unit (book, volume, chapter), with open backup and export.
 - Serves an OPDS catalogue and a kosync server for e-readers such as KOReader, including a whole series as a single download, and relays reading progress to and from Kavita.
 - Works headless (configuration file and environment variables) or through its web interface.
-- Stays local: no telemetry, no central service, no embedded AI model.
+- Stays local: no telemetry, no central service, no embedded model.
 
 ## What it does not do
 
@@ -56,7 +56,7 @@ The image is multi-stage (Python 3.13 slim, base images pinned by digest), runs 
 
 ## How it is built
 
-Most of the code is written by AI agents driven by the maintainer, under mandatory test-driven development and cross-review. Read [AI_POLICY.md](AI_POLICY.md).
+Development follows mandatory test-driven development and cross-review before merge. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 

@@ -98,7 +98,7 @@ Commit épinglé : `78914aef4466eb960965702401634c2cb348e9b1`
 Une mise à jour de foliate-js est un changement de code non fiable dans le lecteur : elle est lente
 et relue.
 
-- **Qui** : le porteur du dépôt, seul. Jamais une fusion automatique, jamais un agent sans relecture
+- **Qui** : le porteur du dépôt, seul. Jamais une fusion automatique, jamais une mise à jour sans relecture
   d'un second regard. Une PR de Dependabot est une proposition, pas une autorisation.
 - **Comment** : (1) choisir un **commit** de `main` du dépôt officiel, vérifié par GitHub, vieux d'au
   moins 14 jours ; (2) `git -C frontend/vendor/foliate-js fetch origin` puis

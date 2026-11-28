@@ -31,7 +31,7 @@ Source : ENF-GOV-002, ENF-GOV-003 ; [GOVERNANCE.md](https://github.com/Themlaw/s
 
 ## Vélocité
 
-[velocite.md](velocite.md) relu : le relevé de M0 est vide, aucune mesure d'effort agent n'a encore été consignée ; à renseigner à la clôture de M0, avec la projection de M1a (ENF-GOV-005).
+[velocite.md](velocite.md) relu : le relevé de M0 est vide, aucune mesure d'effort n'a encore été consignée ; à renseigner à la clôture de M0, avec la projection de M1a (ENF-GOV-005).
 
 ## Décision
 

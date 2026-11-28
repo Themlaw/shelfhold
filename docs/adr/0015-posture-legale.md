@@ -64,7 +64,7 @@ Option A.
 3. **Crochet générique.** Le dossier d'import (et, plus tard, une commande externe générique) est documenté comme un mécanisme général, sans exemple visant un magasin ou un outil.
 4. **Index officiel.** L'index signé des modules (M6) ne liste **aucun module de retrait de DRM** ; un module de ce type publié par un tiers n'est ni référencé, ni lié, ni discuté dans les espaces du projet (EF-SRC-017).
 5. **lncrawl** (A19) : adaptateur vers **l'instance de l'utilisateur** uniquement ; Shelfhold n'active ni ne liste aucun crawler, et le compose de référence ne contient pas de profil lncrawl (EF-SRC-010).
-6. **Gutenberg** : catalogues RDF/CSV officiels, miroirs ou Gutendex, jamais le site web ; agent utilisateur identifiable ; **aucun canari contre gutenberg.org** (EF-SRC-007, ENF-LEG-003).
+6. **Gutenberg** : catalogues RDF/CSV officiels, miroirs ou Gutendex, jamais le site web ; User-Agent identifiable ; **aucun canari contre gutenberg.org** (EF-SRC-007, ENF-LEG-003).
 7. **Conditions des sources et fournisseurs** tracées dans le manifest (`terms_url`, robots.txt, limites, attribution) ; aucun scraper d'une base protégée par le droit sui generis sans accord écrit (ENF-LEG-003, ENF-LEG-005).
 8. **Fixtures et cassettes synthétiques ou du domaine public uniquement** (A18, ENF-LEG-002).
 9. **Lint `denylist-names`** (liste privée stockée en secret CI) sur la documentation, le README, les sources et les gabarits d'issues ; gabarits demandant de retirer les URL des logs ; mention « marques de leurs titulaires, sans affiliation » (ENF-LEG-004).

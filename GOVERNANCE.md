@@ -2,7 +2,7 @@
 
 ## Mainteneur
 
-Le projet est maintenu par un mainteneur unique, le compte GitHub **Themlaw** (compte personnel, sans organisation). Le dépôt est sous AGPL-3.0-or-later ([LICENSE](LICENSE)). Les décisions structurantes sont consignées en ADR ([`docs/adr/`](docs/adr/README.md)). Le développement est mené par des agents d'IA orchestrés par le mainteneur : voir [AI_POLICY.md](AI_POLICY.md).
+Le projet est maintenu par un mainteneur unique, le compte GitHub **Themlaw** (compte personnel, sans organisation). Le dépôt est sous AGPL-3.0-or-later ([LICENSE](LICENSE)). Les décisions structurantes sont consignées en ADR ([`docs/adr/`](docs/adr/README.md)). Les règles de contribution figurent dans [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Facteur bus
 

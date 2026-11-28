@@ -12,7 +12,7 @@ structure de la page (repères et titres). `test_key_screens_snapshot_per_theme`
 exécution. Les PNG sont déposés en artefacts, jamais comparés (leur rendu dépend des polices de la
 machine).
 
-La référence ne se refait **jamais** automatiquement, et jamais en CI (AGENTS.md) : le test refuse
+La référence ne se refait **jamais** automatiquement, et jamais en CI (voir CONTRIBUTING.md) : le test refuse
 si `CI` est défini. Quand un écran ou un thème change à dessein, sur une machine avec Docker :
 
 ```sh

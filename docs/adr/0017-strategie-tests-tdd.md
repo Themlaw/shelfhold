@@ -9,13 +9,13 @@ decision-makers: mainteneur
 > **Amendée le 2026-11-02 (passe 1).** En cas de divergence, la section « Amendement passe 1 » prévaut sur le texte d'origine, conservé pour l'historique.
 
 ## Contexte et problème
-Les sites cassent chaque semaine, les formats de sortie doivent être exacts (Kavita, EPUBCheck, XSD ComicInfo), le mainteneur est seul et s'appuie sur des assistants IA, qui ont tendance à écrire des tests qui n'affirment rien. Les extensions keiyoushi sont pour la plupart non testées : c'est un écueil à éviter.
+Les sites cassent chaque semaine, les formats de sortie doivent être exacts (Kavita, EPUBCheck, XSD ComicInfo), le mainteneur est seul et s'appuie sur des outils d'aide, qui ont tendance à écrire des tests qui n'affirment rien. Les extensions keiyoushi sont pour la plupart non testées : c'est un écueil à éviter.
 
 ## Facteurs de décision
 - Tests rapides et déterministes en PR (aucun réseau).
 - Détection précoce des sites cassés, sans bloquer les PR.
 - Exactitude des sorties face aux serveurs réels.
-- Honnêteté du TDD avec l'IA.
+- Honnêteté du TDD.
 
 ## Options considérées
 ### A. Pyramide dédiée
@@ -32,14 +32,14 @@ Les sites cassent chaque semaine, les formats de sortie doivent être exacts (Ka
 ## Décision
 Option A (D26).
 - **Règles TDD** : test rouge écrit et commité d'abord (si possible dans un commit séparé), puis vert, puis refactor.
-- **Règles IA** (AGENTS.md / AI_POLICY.md) : jamais modifier un test pour le faire passer sans le dire ; un humain comprend chaque changement.
+- **Règles de contribution** (CONTRIBUTING.md) : jamais modifier un test pour le faire passer sans le dire ; un humain comprend chaque changement.
 - **Mises à jour de snapshots interdites en CI**.
 - **Avertissement** (contournable par label) si une PR touche `backend/src` sans toucher `tests/`.
 - **Couverture** : gate diff ≥ 90 %, plancher global ≥ 80 % avec branches.
 - **Canaris** : ils ouvrent ou mettent à jour une issue `source-broken` par source, sans jamais bloquer une PR.
 
 ## Conséquences
-- Positives : régressions de format détectées en PR ; casse de site détectée la nuit ; tests IA vides repérés par mutation testing.
+- Positives : régressions de format détectées en PR ; casse de site détectée la nuit ; tests vides repérés par mutation testing.
 - Négatives : coût initial en M0/M1 ; cassettes à rafraîchir et à nettoyer (cookies, jetons scrubbés).
 
 ## Risque principal
@@ -67,7 +67,7 @@ ENF-QUAL-001, ENF-QUAL-003, ENF-QUAL-004, ENF-QUAL-005, ENF-COMP-001, ENF-LEG-00
 - https://github.com/w3c/epubcheck
 - https://github.com/anansi-project/comicinfo
 - https://github.com/keiyoushi/extensions-source
-- https://github.com/home-assistant/core/blob/dev/AI_POLICY.md
+- https://github.com/home-assistant/core/blob/dev/CONTRIBUTING.md
 - https://github.com/mealie-recipes/mealie
 - https://github.com/koreader/koreader/blob/master/frontend/util.lua
 - https://github.com/gotson/komga/commit/a5462b0650fd573a7ec72a734ea2ba9e8842b8bf
