@@ -47,7 +47,7 @@ Haute : en-têtes et valeur par défaut de `visibility` sont des réglages.
 ## Amendement passe 3 (2026-11-02)
 - **Rétention et pseudonymisation** (C13) : événements et jobs 90 j, audit 1 an ; la suppression d'un utilisateur pseudonymise l'audit (jeton opaque) au lieu de le détruire (EF-USR-013).
 - **Vignettes privées** (GAP-3-13) : `Cache-Control: private`, `Vary: Cookie`, autorisation avant le calcul du 304 (EF-BIB-020).
-- **Assistants IA** (P14, plus tard) : clés API à portée (`read`, `request`, `admin`) et champs amont marqués « non fiables » dans l'OpenAPI.
+- **Clients externes** (P14, plus tard) : clés API à portée (`read`, `request`, `admin`) et champs amont marqués « non fiables » dans l'OpenAPI.
 
 ## Amendement passe 4 (2026-11-03)
 Discrétion (D1, D4) : les en-têtes de discrétion et la page de connexion neutre sont livrés en **M1a** avec le socle d'authentification ; le modèle `visibility` et `activity_view` en M1b. Les textes amont affichés et notifiés sont assainis (ENF-SEC-015).

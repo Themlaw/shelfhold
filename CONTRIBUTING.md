@@ -1,6 +1,17 @@
 # Contribuer à Shelfhold
 
-Merci de votre intérêt. Le projet est en pré-alpha (M0) : lisez d'abord [ROADMAP.md](ROADMAP.md), [AI_POLICY.md](AI_POLICY.md) et [GOVERNANCE.md](GOVERNANCE.md). Le Code de conduite ([CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)) s'applique partout.
+Merci de votre intérêt. Le projet est en pré-alpha (M0) : lisez d'abord [ROADMAP.md](ROADMAP.md) et [GOVERNANCE.md](GOVERNANCE.md). Le Code de conduite ([CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)) s'applique partout.
+
+## Règles de contribution
+
+- **TDD** : écrire le test qui échoue, **montrer l'échec**, puis implémenter. Marqueur `@pytest.mark.req("EF-…")` sur chaque test lié à une exigence.
+- Ne jamais modifier ou supprimer un test pour le faire passer sans le signaler explicitement.
+- Ne jamais régénérer snapshots ou cassettes sans demande explicite ; jamais en CI.
+- Respecter les frontières de modules (import-linter) ; pas de nouvelle dépendance sans justification dans la PR.
+- Fixtures synthétiques ou du domaine public uniquement. N'écrire aucun nom de site non autorisé ni lien vers du contenu non autorisé, ni code ou documentation touchant à la levée de protections techniques.
+- Chaque diff est relu avant fusion ; la CI (`ci-success`) doit être verte ; le mainteneur relit à chaque jalon.
+- Commits : Conventional Commits, signés DCO (`git commit -s`). Ne jamais pousser sur `main` ; toujours une PR.
+- Aucune adresse e-mail personnelle dans les fichiers ni dans les commits (noreply uniquement).
 
 ## TDD : le test rouge d'abord
 
@@ -82,6 +93,6 @@ Support « au mieux », sans garantie, par un mainteneur bénévole.
 - `wontfix:scope` : demandes hors périmètre (voir la liste « Jamais » du cahier des charges).
 - Une issue sans reproduction est fermée après 60 jours.
 
-## Code assisté par IA
+## Outils d'aide
 
-Voir [AI_POLICY.md](AI_POLICY.md). Les contributeurs extérieurs restent responsables de ce qu'ils soumettent : pas de PR autonome d'agent.
+Vous pouvez utiliser l'IA pour contribuer, mais vous restez responsable de chaque ligne proposée : vous la comprenez, vous l'avez relue et vous pouvez la placer sous la licence du projet (DCO). Gardez des PR courtes et relisibles.

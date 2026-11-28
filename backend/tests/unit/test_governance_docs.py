@@ -77,8 +77,9 @@ def test_readme_shows_project_status() -> None:
 
 
 @pytest.mark.req("ENF-GOV-001")
-def test_ai_policy_covers_maintainer_assisted_code() -> None:
-    assert "DCO" in _read("AI_POLICY.md")
+def test_contributing_covers_assisted_code() -> None:
+    contributing = _read("CONTRIBUTING.md")
+    assert "## Outils d'aide" in contributing
     governance = _read("GOVERNANCE.md")
     for heading in ("Facteur bus", "Successeur", "Triage et financement", "Archivage propre"):
         assert f"## {heading}" in governance
@@ -88,7 +89,7 @@ def test_ai_policy_covers_maintainer_assisted_code() -> None:
 def test_docs_household_vocabulary_no_sharing_wording() -> None:
     forbidden = re.compile(r"\bpartag\w*", re.IGNORECASE)
     # Published project docs only; spec and ADRs quote the rule itself.
-    files = [ROOT / n for n in ("README.md", "GOVERNANCE.md", "ROADMAP.md", "AI_POLICY.md")]
+    files = [ROOT / n for n in ("README.md", "GOVERNANCE.md", "ROADMAP.md")]
     files += list((ROOT / "docs" / "governance").glob("*.md")) + list(
         (ROOT / "docs" / "legal").glob("*.md")
     )

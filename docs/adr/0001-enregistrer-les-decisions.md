@@ -9,13 +9,13 @@ decision-makers: mainteneur
 > **Amendée le 2026-11-02 (passe 1).** En cas de divergence, la section « Amendement passe 1 » prévaut sur le texte d'origine, conservé pour l'historique.
 
 ## Contexte et problème
-Shelfhold est maintenu par une seule personne, sur un dépôt public, avec un recours assumé aux assistants IA. Les choix structurants (langage, stockage, plugins, licence, posture légale) doivent rester lisibles et contestables dans la durée, par le mainteneur dans six mois comme par un contributeur. Sans trace écrite, les raisons d'un choix se perdent, et on rouvre le même débat.
+Shelfhold est maintenu par une seule personne, sur un dépôt public. Les choix structurants (langage, stockage, plugins, licence, posture légale) doivent rester lisibles et contestables dans la durée, par le mainteneur dans six mois comme par un contributeur. Sans trace écrite, les raisons d'un choix se perdent, et on rouvre le même débat.
 
 ## Facteurs de décision
 - Coût d'écriture faible (une décision = un fichier court).
 - Versionné avec le code et revu en PR.
 - Format connu des contributeurs et des outils.
-- Doit être lisible par les agents IA (AGENTS.md y renvoie).
+- Doit être lisible par les contributeurs (CONTRIBUTING.md y renvoie).
 
 ## Options considérées
 ### A. MADR 4 dans `docs/adr/NNNN-titre.md`
@@ -53,4 +53,4 @@ ENF-DOC-001, ENF-QUAL-002, ENF-GOV-001.
 
 ## Sources
 - https://pydevtools.com/handbook/reference/mkdocs-material/ (passage de Material for MkDocs à Zensical)
-- https://github.com/home-assistant/core/blob/dev/AI_POLICY.md
+- https://github.com/home-assistant/core/blob/dev/CONTRIBUTING.md
