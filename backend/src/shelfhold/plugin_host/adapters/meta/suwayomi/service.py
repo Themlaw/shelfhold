@@ -198,6 +198,10 @@ class SuwayomiService:
             if b"csrf" in response.body.lower():
                 raise ServiceVersionMismatch("CSRF mismatch: not an authentication problem")
             raise cls._refused(f)
+        # A newer Suwayomi answers 404, not 401, when the basic-auth credentials are wrong:
+        # treat it like a refused login on an authenticated request, never as "source changed".
+        if status == 404 and getattr(f, "has_credentials", False):
+            raise cls._refused(f)
         if status == 429:
             raise RateLimited("rate limited by the server")
         if status >= 500:
