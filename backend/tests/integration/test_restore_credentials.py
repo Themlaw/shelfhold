@@ -261,12 +261,13 @@ def test_the_live_database_gives_its_revocations_and_passwords_to_the_restored_o
                     password = connection.execute(sa.select(identity.user.c.password_hash)).scalar()
                     notice = read_notice(connection)
                 assert notice is not None and notice.passwords_carried is carried
-                assert (revoked is not None) is carried  # carried from the live database, or not
+                assert revoked is not None  # carried from the live one, or blind: none is back
                 if carried:
                     assert sorted(notice.passkey_changes) == ["created: phone", "revoked: laptop"]
+                    assert password == live_hash
                 else:
                     assert notice.passkey_changes == ()
-                    assert password != "" and (password == live_hash)  # unchanged in both here
+                    assert password is None  # blind: no password of the backup is given back
             finally:
                 engine.dispose()
 
@@ -726,3 +727,48 @@ def test_a_directory_in_place_of_the_counter_refuses_the_start_without_revoking(
                 reconcile_identity_counter(bench.engine, counter, now=bench.clock.now())
         auth = local_auth(bench.engine, bench.settings, bench.clock)
         assert auth.authenticate_api_key(key.value) is not None  # nothing was revoked by it
+
+
+def test_a_blind_restore_gives_back_no_password_even_after_the_acknowledgement(
+    tmp_path: Path,
+) -> None:
+    """Without the live database nothing tells which password changed (or leaked) since the
+    backup: none comes back, and acknowledging the notice does not reopen an old one."""
+    with backup_bench(tmp_path) as bench:
+        _seed(bench)
+        bench.service.run()
+        target = tmp_path / "restored"
+        restore_archive(bench.backups / bench.names()[0], target, bench.passphrase)  # blind
+        engine = create_db_engine(target / "shelfhold.db")
+        try:
+            restored = local_auth(engine, bench.settings.model_copy(update={"data_dir": target}))
+            RestoreCredentialsExit(engine, bench.clock).acknowledge(principal=ADMIN)
+            with pytest.raises(AuthError):
+                restored.login("admin", PASSWORD, ip="10.0.0.10")  # the backup's password
+            restored.reset_password("admin", NEW_PASSWORD)  # from the host, as documented
+            restored.login("admin", NEW_PASSWORD, ip="10.0.0.11")
+        finally:
+            engine.dispose()
+
+
+def test_a_passkey_the_live_database_no_longer_holds_is_not_given_back(tmp_path: Path) -> None:
+    with backup_bench(tmp_path) as bench:
+        _seed(bench)
+        _add_passkey(bench, PASSKEY_A, "laptop", created=bench.clock.now())
+        bench.service.run()
+        with bench.engine.begin() as connection:  # removed from the live database since
+            connection.execute(
+                sa.delete(identity.webauthn_credential).where(
+                    identity.webauthn_credential.c.id == PASSKEY_A
+                )
+            )
+        target = tmp_path / "restored"
+        restore_archive(
+            bench.backups / bench.names()[0], target, bench.passphrase,
+            live_data_dir=bench.settings.data_dir,
+        )  # fmt: skip
+        with sqlite3.connect(target / "shelfhold.db") as connection:
+            row = connection.execute(
+                "SELECT revoked_at FROM webauthn_credential WHERE id = ?", (PASSKEY_A,)
+            ).fetchone()
+        assert row is not None and row[0] is not None
