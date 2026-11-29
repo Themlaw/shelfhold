@@ -392,10 +392,10 @@
 
   [passkeys.unavailable]
     restore_pending = "A restore has just happened: passkey login is suspended for every account until it is confirmed."
-    no_public_url = "Access keys require that the public address (public_url) be set to https:// or http://localhost."
-    invalid_url = "The public address (public_url) is not a valid web address: the passkeys are unavailable."
-    insecure_context = "The passkeys require HTTPS, or http://localhost: they are unavailable on this address in http://."
-    ip_host = "A passkey is tied to a domain name, not an IP address: use a name (https:// or http://localhost)."
+    no_public_url = "Passkeys need a secure address (https) set up by the administrator."
+    invalid_url = "Passkeys need a secure address (https) set up by the administrator."
+    insecure_context = "Passkeys need a secure address (https) set up by the administrator."
+    ip_host = "Passkeys need a secure address (https) set up by the administrator."
 
 [backup]
   help = "Built-in backup: launch, check, restore."

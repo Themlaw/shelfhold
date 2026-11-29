@@ -3,12 +3,18 @@ import { redirect } from '@sveltejs/kit';
 import { rememberAppearance, sanitize, type Appearance } from '#lib/themes/index.ts';
 import { detectLanguage, setUiLanguage, type Language } from '#lib/i18n/index.ts';
 import { roleOf } from '#lib/nav.ts';
+import { SIGN_IN_PAGE, signInHref } from '#lib/session.ts';
 
 export const ssr = false;
 export const prerender = false;
 
 type Fetch = typeof fetch;
 const WIZARD_ACCOUNT = '/assistant/compte';
+
+/** Addresses a visitor guesses: `/connexion` is the sign-in page of the server (a full load), `/recherche`
+ * the search screen. */
+const SIGN_IN_ALIAS = '/connexion';
+const SEARCH_ALIAS = '/recherche';
 
 async function read(fetcher: Fetch, path: string): Promise<Record<string, unknown> | null> {
   try {
@@ -19,14 +25,18 @@ async function read(fetcher: Fetch, path: string): Promise<Record<string, unknow
   }
 }
 
-/** `/api/v1/me`, with whether the server refused the session (401 or 403): a network failure is not that. */
-async function readMe(fetcher: Fetch): Promise<{ me: Record<string, unknown> | null; refused: boolean }> {
+/** `/api/v1/me`, with whether the server refused the session (401 or 403) and whether nobody is signed in
+ * (401): a network failure is neither. */
+async function readMe(
+  fetcher: Fetch
+): Promise<{ me: Record<string, unknown> | null; refused: boolean; anonymous: boolean }> {
   try {
     const response = await fetcher('/api/v1/me');
-    const refused = response.status === 401 || response.status === 403;
-    return { me: response.ok ? ((await response.json()) as Record<string, unknown>) : null, refused };
+    const anonymous = response.status === 401;
+    const refused = anonymous || response.status === 403;
+    return { me: response.ok ? ((await response.json()) as Record<string, unknown>) : null, refused, anonymous };
   } catch {
-    return { me: null, refused: false };
+    return { me: null, refused: false, anonymous: false };
   }
 }
 
@@ -48,11 +58,14 @@ function language(preferences: Record<string, unknown> | null, browserLanguages?
 export async function load({
   fetch: fetcher,
   url,
-  untrack
+  untrack,
+  navigate = (href: string) => location.replace(href)
 }: {
   fetch: Fetch;
   url?: URL;
   untrack?: <T>(fn: () => T) => T;
+  /** a full load of a page of the server (the sign-in page is not a screen of this application) */
+  navigate?: (href: string) => void;
 }) {
   const [source, preferences, meRead] = await Promise.all([
     read(fetcher, '/api/v1/source'),
@@ -72,6 +85,20 @@ export async function load({
     if (needsAdmin && path !== WIZARD_ACCOUNT && !path.startsWith('/assistant/')) {
       redirect(307, WIZARD_ACCOUNT);
     }
+  }
+  // The guessed address of the search screen leads to it, signed in or not (a visitor is then sent to the
+  // sign-in page like for any screen).
+  const path = untrack && url ? untrack(() => url.pathname) : (url?.pathname ?? '/');
+  const search = untrack && url ? untrack(() => url.search) : (url?.search ?? '');
+  if (path === SEARCH_ALIAS) redirect(307, `/chercher${search}`);
+  // Nobody signed in (the server answered 401) on an instance that has its admin: a visitor sees nothing
+  // of the house, not even its name. Every address leads to the plain sign-in page, asking to come back to
+  // what was opened (the check of `next` is the server's). A network failure is not that: an offline
+  // shell still opens.
+  let signedOut = false;
+  if (url && me === null && meRead.anonymous && !needsAdmin) {
+    signedOut = true;
+    navigate(path === SIGN_IN_ALIAS || (path === '/' && !search) ? SIGN_IN_PAGE : signInHref(`${path}${search}`));
   }
   const sourceUrl = typeof source?.source_url === 'string' ? source.source_url : null;
   let appearance: Appearance | null = null;
@@ -99,6 +126,7 @@ export async function load({
     profileId,
     user,
     sessionLost: meRead.refused,
+    signedOut,
     needsAdmin
   };
 }

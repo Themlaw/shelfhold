@@ -50,8 +50,9 @@ export function navItems(ids: readonly string[], lite: boolean = FAMILY_NAV_LITE
 // shelves every screen that has no other way in (the library, the saved selections, the
 // collections, the offline copies, the modules, the passkeys, the trackers), each tied to
 // something the server decided, never to a guess of the screen:
-// - the places of one's own reading and account go to anyone signed in (the server gave tabs);
-//   a child gets the reading ones only, the account ones being set up by a parent;
+// - the places of one's own reading go to anyone signed in (the server gave tabs); the account
+//   ones follow what the server allows: the trackers to an adult, the devices and the passkeys to
+//   the administrator alone, nothing to a child (a parent sets those up);
 // - the places of the administration hang under the `settings` tab, which the server gives to
 //   the admin role alone (the routes behind them refuse every other role in any case).
 export type Role = 'admin' | 'member' | 'child' | null;
@@ -137,7 +138,8 @@ export function tableOfContents(ids: readonly string[], role: Role, lite: boolea
     {
       id: 'account',
       labelKey: 'nav.group.account',
-      items: pick([!child && 'devices', !child && 'passkeys', !child && 'trackers'])
+      // devices and passkeys are the administrator's to set up (the server refuses them to the other roles)
+      items: pick([admin && 'devices', admin && 'passkeys', !child && 'trackers'])
     }
   ];
   return groups.filter((group) => group.items.length > 0);
