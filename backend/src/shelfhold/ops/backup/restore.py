@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import sqlite3
 import stat
 from dataclasses import dataclass
@@ -344,6 +345,36 @@ def _passkey_changes(live: _Live, since: datetime | None, restored_ids: set[str]
     return changes
 
 
+# the tables that hold who may sign in; no trigger of the schema touches them
+_CREDENTIAL_TABLES = re.compile(
+    r"\b(?:session|api_key|device_token|device|webauthn_credential|user|app_setting|audit)\b",
+    re.IGNORECASE,
+)
+
+
+def _refuse_credential_triggers(connection: sa.Connection) -> None:
+    """A trigger is code the database runs by itself: one that touches the credential tables could
+    undo the revocation below, or every later sign-out. The schema defines none, so a database
+    that carries one was not made by Shelfhold and is not restored."""
+    for (sql,) in connection.exec_driver_sql(
+        "SELECT sql FROM sqlite_master WHERE type = 'trigger'"
+    ).fetchall():
+        if _CREDENTIAL_TABLES.search(str(sql or "")):
+            raise RestoreIncompleteError
+
+
+def _refuse_live_credentials(connection: sa.Connection, tables: set[str]) -> None:
+    """The revocation is checked, not assumed: no session, API key or e-reader key is left live."""
+    for table in ("session", "api_key", "device_token"):
+        if table not in tables:
+            continue
+        row = connection.exec_driver_sql(
+            f"SELECT count(*) FROM {table} WHERE revoked_at IS NULL"  # noqa: S608 (fixed names)
+        ).fetchone()
+        if row is None or row[0]:
+            raise RestoreIncompleteError
+
+
 def _revoke_credentials(
     database: Path, destination: Path, created_at: str, live_data_dir: Path | None
 ) -> tuple[int, int]:
@@ -362,6 +393,7 @@ def _revoke_credentials(
         with write_transaction(engine) as connection:
             tables = set(sa.inspect(connection).get_table_names())
             if {"session", "api_key", "audit", "app_setting"} <= tables:
+                _refuse_credential_triggers(connection)
                 changes: list[str] = []
                 deleted: list[str] = []
                 if live is not None:
@@ -414,6 +446,7 @@ def _revoke_credentials(
                     counter_at_least=live.counter if live else 0,
                     keep_notice=False,  # this restore's notice, not one the backup carried
                 )
+                _refuse_live_credentials(connection, tables)
     except sa.exc.SQLAlchemyError:
         raise RestoreIncompleteError from None  # no `shelfhold.db` yet: it cannot be started
     finally:
