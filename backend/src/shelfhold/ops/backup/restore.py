@@ -414,6 +414,14 @@ def _revoke_credentials(
                             (password_hash, user_id),
                         )
                     changes = _passkey_changes(live, _when(created_at), restored)
+                    # a passkey of the backup that the live database no longer holds was removed
+                    # since (or never was the live one's): it is not given back
+                    for key_id in restored - {key_id for key_id, *_rest in live.passkeys}:
+                        connection.exec_driver_sql(
+                            "UPDATE webauthn_credential SET revoked_at = ? "
+                            "WHERE id = ? AND revoked_at IS NULL",
+                            (now, key_id),
+                        )
                     # an account deleted since the backup comes back with its password and its
                     # passkeys: it gets neither (no hash, passkeys revoked) and is named
                     alive = {user_id for user_id, _hash in live.passwords}
@@ -430,6 +438,17 @@ def _revoke_credentials(
                                 "WHERE user_id = ? AND revoked_at IS NULL",
                                 (now, user_id),
                             )
+                else:
+                    # nothing tells which password or passkey changed since the backup: none of
+                    # them is given back, each account is reset from the host before the notice
+                    # is acknowledged (a hash of the backup may be one that leaked since)
+                    connection.exec_driver_sql("UPDATE user SET password_hash = NULL")
+                    if "webauthn_credential" in tables:
+                        connection.exec_driver_sql(
+                            "UPDATE webauthn_credential SET revoked_at = ? "
+                            "WHERE revoked_at IS NULL",
+                            (now,),
+                        )
                 sessions, keys, value = revoke_all_credentials(
                     connection,
                     now=now,

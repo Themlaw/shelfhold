@@ -138,9 +138,12 @@ serait sinon de nouveau valide.
   la sauvegarde est conservé. Les comptes **supprimés depuis la sauvegarde** reviennent sans mot de
   passe et avec leurs passkeys révoquées ; l'avertissement les nomme. Il liste aussi les passkeys
   créées ou révoquées depuis la sauvegarde.
-- Sinon (base remise à la main, ou `/data` d'origine perdu), les mots de passe changés depuis la
-  sauvegarde **sont revenus à l'ancienne valeur**, peut-être une valeur qui a fuité. **La connexion
-  par mot de passe est alors suspendue aussi** (409 `password_login_suspended`).
+- Sinon (`/data` d'origine perdu ou illisible), rien ne dit quel mot de passe ou quelle passkey a
+  changé depuis la sauvegarde : `backup restore` **n'en rend aucun**. Tous les mots de passe sont
+  vidés et toutes les passkeys révoquées ; chaque compte se refait avec `admin reset-password`.
+- Une base remise à la main (sans `backup restore`) garde ses anciens mots de passe, peut-être des
+  valeurs qui ont fuité. **La connexion par mot de passe est alors suspendue aussi** (409
+  `password_login_suspended`).
 
 **Se reconnecter après une restauration** (aucune session HTTP ne peut lever l'avertissement) :
 sur la machine hôte, avec la CLI locale (socket ops locale),
