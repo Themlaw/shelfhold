@@ -6,9 +6,27 @@ when the atelier speaks French, and "Le Petit Prince" in an English Edition (a t
 French) is not stripped. The key is folded for comparison (NFC, casefold, one space).
 """
 
+import re
 import unicodedata
 
-__all__ = ["ARTICLES", "sort_key"]
+__all__ = ["ARTICLES", "NUMBER_WIDTH", "pad_numbers", "sort_key", "unpad_numbers"]
+
+# Width a run of digits is padded to in a comparison key, so that "tome 2" sorts before "tome 10"
+# under a plain string order (SQL `ORDER BY` included). A longer run is kept as it is.
+NUMBER_WIDTH = 10
+_DIGITS = re.compile(r"[0-9]+")
+
+
+def pad_numbers(key: str) -> str:
+    """`key` with each run of ASCII digits left-padded with zeros: numbers compare as numbers."""
+    return _DIGITS.sub(lambda m: m.group().zfill(NUMBER_WIDTH), key)
+
+
+def unpad_numbers(key: str) -> str:
+    """The reverse of `pad_numbers`, for what leaves the database (exports, the Work file): the
+    stored key only orders, it is never shown padded."""
+    return _DIGITS.sub(lambda m: m.group().lstrip("0") or "0", key)
+
 
 # Primary language subtag -> articles (definite and indefinite). The elided forms end with an
 # apostrophe and glue to the next word ("l'étranger").

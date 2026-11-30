@@ -29,6 +29,7 @@ from shelfhold.catalog.public import (
     is_age_field,
     lock_current,
     normalize_external_id,
+    pad_numbers,
     renumber_external_id,
     sort_key,
     unlock_field,
@@ -163,7 +164,7 @@ class EditionOps:
             ).all()
         keyed = sorted(
             ((sort_key(str(r.title), str(r.lang)), str(r.id), r) for r in rows),
-            key=lambda found: (found[0], found[1]),
+            key=lambda found: (pad_numbers(found[0]), found[1]),
         )
         return [
             {"edition_id": str(r.id), "work_id": str(r.work_id), "lang": str(r.lang),

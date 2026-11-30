@@ -22,7 +22,13 @@ import structlog
 from shelfhold_sdk.age import ADULT_MIN_AGE, AgeRating
 from sqlalchemy import Connection
 
-from shelfhold.catalog.public import ContributorName, NameKind, effective_age, parse_partial_date
+from shelfhold.catalog.public import (
+    ContributorName,
+    NameKind,
+    effective_age,
+    parse_partial_date,
+    unpad_numbers,
+)
 from shelfhold.export.application.page_policy import PagePolicy, page_policy_resolver
 from shelfhold.export.domain.bindings import is_family
 from shelfhold.export.domain.naming import exported_series_name
@@ -271,7 +277,8 @@ def comicinfo_data(connection: Connection, unit_id: str, series: str) -> ComicIn
         series=series,
         title=row.title or "",
         number=row.number_norm if row.track == "main" else "",
-        series_sort=(adopted.frozen_series_sort if adopted else None) or row.sort_title or "",
+        series_sort=(adopted.frozen_series_sort if adopted else None)
+        or unpad_numbers(row.sort_title or ""),
         localized_series=(adopted.frozen_localized_series if adopted else None) or "",
         language_iso=(adopted.frozen_language if adopted else None) or row.lang,
         publisher=row.publisher or "",

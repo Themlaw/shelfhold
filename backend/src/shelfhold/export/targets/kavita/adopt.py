@@ -44,6 +44,7 @@ from shelfhold.catalog.public import (
     RatingService,
     content_warning_age,
     edition_key_lang,
+    natural_sort_title,
     suggest_age,
     translation_type_for,
 )
@@ -987,7 +988,7 @@ class Adopter:
                 id=work_id,
                 kind="manga",
                 title=item.frozen_series,
-                sort_title=(item.frozen_sort or item.frozen_series).casefold(),
+                sort_title=natural_sort_title(item.frozen_sort or item.frozen_series),
             )
         )
         lang, lang_norm_by = UNKNOWN_LANGUAGE, None

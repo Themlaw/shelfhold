@@ -30,7 +30,7 @@ from shelfhold.catalog.application.search.query import (
 )
 from shelfhold.catalog.application.search.tables import fts_tables
 from shelfhold.catalog.domain.fold import fold_title
-from shelfhold.catalog.domain.sort_key import sort_key
+from shelfhold.catalog.domain.sort_key import pad_numbers, sort_key
 from shelfhold.infrastructure.schema import catalog
 
 __all__ = [
@@ -270,7 +270,7 @@ def search_page(
             hits += [
                 SearchHit(r.id, r.title, r.kind, sort_key(r.title, langs.get(r.id))) for r in rows
             ]
-    hits.sort(key=lambda hit: (hit.sort_key, hit.work_id))
+    hits.sort(key=lambda hit: (pad_numbers(hit.sort_key), hit.work_id))
     start = max(0, offset)
     page = hits[start : start + max(0, min(limit, MAX_LIMIT))]
     if scope is not None and page:  # what a card shows, read through the same filter
