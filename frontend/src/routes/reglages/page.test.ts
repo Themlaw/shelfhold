@@ -285,4 +285,29 @@ describe('Réglages', () => {
     }
     expect([...reached].sort()).toEqual([...wanted.keys()].sort());
   });
+
+  // req: EF-UX-001
+  it('offers « Mise en route » to the admin while steps remain, and drops it once none is left', async () => {
+    const steps = (remaining: number) =>
+      server.use(http.get(`${BASE}/api/v1/setup/steps`, () => HttpResponse.json({ steps: [], remaining })));
+    steps(3);
+    serve([row('a.key', { level: 'essential' })]);
+    const first = render(Page);
+    const link = await screen.findByRole('link', { name: 'Il reste 3 étapes de mise en route.' });
+    expect(link.getAttribute('href')).toBe('/mise-en-route');
+    first.unmount();
+    steps(0);
+    render(Page);
+    await screen.findByLabelText(/a\.key/);
+    expect(screen.queryByRole('link', { name: /mise en route/i })).toBeNull();
+  });
+
+  // req: EF-UX-001
+  it('never offers « Mise en route » to a member', async () => {
+    as('member');
+    refuse();
+    render(Page);
+    await screen.findByRole('link', { name: /Apparence/ });
+    expect(screen.queryByRole('link', { name: /mise en route/i })).toBeNull();
+  });
 });

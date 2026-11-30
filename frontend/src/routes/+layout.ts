@@ -111,6 +111,14 @@ export async function load({
   const profileId = typeof me?.id === 'string' ? me.id : null; // the owner of the offline copies on this browser (L16b)
   // who is signed in, for the masthead and the place of each entry of the table of contents
   const role = roleOf(me?.role);
+  // The administrator's list of getting-started steps still to do: « Mise en route » stays in the
+  // table of contents while it is above zero. Read for the administrator alone; a failure is no
+  // reason to fail the screen (the entry is then simply not offered).
+  let setupRemaining = 0;
+  if (role === 'admin') {
+    const steps = await read(fetcher, '/api/v1/setup/steps');
+    setupRemaining = typeof steps?.remaining === 'number' ? steps.remaining : 0;
+  }
   const user = role && typeof me?.username === 'string' ? { name: me.username, role } : null;
   // Detect language before any render (ENF-I18N-001): profile preference first, else browser languages.
   // navigator.languages is only available in the browser; in a pure SPA (ssr=false) this is always the case.
@@ -128,6 +136,7 @@ export async function load({
     canChangePassword: me?.can_change_password === true,
     sessionLost: meRead.refused,
     signedOut,
-    needsAdmin
+    needsAdmin,
+    setupRemaining
   };
 }

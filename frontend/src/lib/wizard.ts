@@ -1,32 +1,10 @@
-// The first-run wizard (EF-UX-001): at most five screens in all; part 1 is the first three. The
-// screens only show what the server answers: every route behind them is the admin's, on a fresh
-// session (a stale one asks for the password in place, `ReauthPrompt`).
+// What the first-run account screen and the getting-started panels share (EF-UX-001). The screens
+// only show what the server answers: every route behind them is the admin's, on a fresh session
+// (a stale one asks for the password in place, `ReauthPrompt`).
 import { goto } from '$app/navigation';
 import type { MessageKey } from '#lib/i18n/index.ts';
 import { problemView, type ProblemView } from '#lib/problems.ts';
 import { needsReauth, needsSession, problemOf } from '#lib/triage.ts';
-
-export const WIZARD_TOTAL = 5;
-
-export interface WizardStep {
-  id: 'compte' | 'kavita' | 'dossier' | 'etageres' | 'fin';
-  href: string;
-  nameKey: MessageKey;
-}
-
-export const WIZARD_STEPS: readonly WizardStep[] = [
-  { id: 'compte', href: '/assistant/compte', nameKey: 'admin.wizard.step.compte' },
-  { id: 'kavita', href: '/assistant/kavita', nameKey: 'admin.wizard.step.kavita' },
-  { id: 'dossier', href: '/assistant/dossier', nameKey: 'admin.wizard.step.dossier' },
-  { id: 'etageres', href: '/assistant/etageres', nameKey: 'admin.wizard.step.etageres' },
-  { id: 'fin', href: '/assistant/fin', nameKey: 'admin.wizard.step.fin' }
-];
-
-/** The step after `id`, or null on the last one. */
-export function nextStep(id: WizardStep['id']): WizardStep | null {
-  const at = WIZARD_STEPS.findIndex((s) => s.id === id);
-  return WIZARD_STEPS[at + 1] ?? null;
-}
 
 /** The free libraries the wizard proposes to open to the family search (D13), by the server's key. */
 export const SOURCE_NAMES: Readonly<Record<string, MessageKey>> = {
@@ -58,19 +36,17 @@ export async function attempt(action: () => Promise<void>, outcome: Outcome): Pr
   }
 }
 
-/** How long a finished screen stays in front of the admin before the wizard moves on by itself:
- * long enough to read what was done, short enough that the journey does not wait on it. */
+/** How long a finished screen stays in front of the administrator before the page moves on by
+ * itself: long enough to read what was done, short enough that the journey does not wait on it. */
 export const ADVANCE_MS = 1200;
 
-/** Move to the screen after `id` once `ms` have passed, as nothing is left to ask on this one
- * (the "Continuer" link stays for whoever does not want to wait). Returns what cancels the move:
- * a screen that goes away first must not push the person somewhere they did not choose. */
-export function advanceFrom(id: WizardStep['id'], ms: number = ADVANCE_MS): () => void {
-  const target = nextStep(id);
-  if (!target) return () => {};
+/** Go to `href` once `ms` have passed, as nothing is left to ask on this screen (the link stays
+ * for whoever does not want to wait). Returns what cancels the move: a screen that goes away
+ * first must not push the person somewhere they did not choose. */
+export function advanceTo(href: string, ms: number = ADVANCE_MS): () => void {
   const timer = setTimeout(() => {
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin
-    void goto(target.href);
+    void goto(href);
   }, ms);
   return () => clearTimeout(timer);
 }

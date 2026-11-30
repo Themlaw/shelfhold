@@ -16,9 +16,9 @@ const server = setupServer();
 const signedOut = http.get(`${BASE}/api/v1/me`, () =>
   HttpResponse.json({ status: 401, code: 'unauthenticated' }, { status: 401 })
 );
-const status = (needs: boolean, configured = true) =>
+const status = (needs: boolean, configured = true, codeInLogs = false) =>
   http.get(`${BASE}/api/v1/setup/status`, () =>
-    HttpResponse.json({ needs_admin: needs, token_configured: configured })
+    HttpResponse.json({ needs_admin: needs, token_configured: configured, code_in_logs: codeInLogs })
   );
 
 beforeAll(() => {
@@ -48,7 +48,7 @@ describe('Assistant : le premier compte', () => {
   });
 
   // req: EF-UX-001, ENF-UX-001
-  it('test_the_account_is_made_one_submission_signs_in_and_the_wizard_moves_on', async () => {
+  it('test_the_account_is_made_one_submission_signs_in_and_the_getting_started_list_follows', async () => {
     let body: unknown = null;
     server.use(
       signedOut,
@@ -68,7 +68,7 @@ describe('Assistant : le premier compte', () => {
       password: 'correct horse battery staple',
       setup_token: 'secret-from-compose'
     });
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/assistant/kavita'), {
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/mise-en-route'), {
       timeout: 4000
     });
   });
@@ -95,11 +95,46 @@ describe('Assistant : le premier compte', () => {
   });
 
   // req: EF-UX-001, ENF-SEC-008
-  it('test_without_a_secret_in_the_compose_the_screen_says_how_to_set_one_and_offers_no_form', async () => {
-    server.use(signedOut, status(true, false));
+  it('test_without_a_secret_in_the_compose_the_screen_asks_for_the_code_of_the_logs', async () => {
+    let body: unknown = null;
+    server.use(
+      signedOut,
+      status(true, false, true),
+      http.post(`${BASE}/api/v1/setup/admin`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ csrf_token: 'tok' }, { status: 201 });
+      })
+    );
     render(Page);
-    expect(await screen.findByText(/aucun secret d'installation/i)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Nom d'utilisateur"), 'owner');
+    await user.type(screen.getByLabelText('Mot de passe'), 'correct horse battery staple');
+    // the page says where the code is, and never speaks of an installer's secret in the compose
+    expect(screen.getByText(/dans Komodo ou Portainer, onglet Logs/)).toBeInTheDocument();
+    expect(screen.getByText(/docker logs nom-du-conteneur/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Secret d'installation")).toBeNull();
+    expect(screen.queryByText(/SHELFHOLD_SETUP_TOKEN/)).toBeNull();
+    await user.type(screen.getByLabelText("Code d’installation"), 'CodeFromTheLogs0123');
+    await user.click(screen.getByRole('button', { name: 'Créer le compte' }));
+    expect(await screen.findByText('Connecté en tant que owner.')).toBeInTheDocument();
+    expect(body).toMatchObject({ setup_token: 'CodeFromTheLogs0123' });
+  });
+
+  // req: EF-UX-001
+  it('test_the_secret_of_the_compose_still_comes_first_when_there_is_one', async () => {
+    server.use(signedOut, status(true, true, false));
+    render(Page);
+    expect(await screen.findByLabelText("Secret d'installation")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Code d’installation")).toBeNull();
+  });
+
+  // req: EF-UX-001, ENF-SEC-008
+  it('test_with_neither_a_secret_nor_a_code_the_screen_says_how_to_get_one_and_offers_no_form', async () => {
+    server.use(signedOut, status(true, false, false));
+    render(Page);
+    expect(await screen.findByText(/Aucun code d’installation n’est disponible/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Code d’installation")).toBeNull();
+    expect(screen.getByText(/Redémarrez le conteneur/)).toBeInTheDocument();
     expect(screen.getByText(/openssl rand -hex 24/)).toBeInTheDocument();
   });
 
@@ -112,5 +147,17 @@ describe('Assistant : le premier compte', () => {
       '/login'
     );
     expect(screen.queryByLabelText("Secret d'installation")).toBeNull();
+  });
+
+  // req: ENF-I18N-001
+  it('test_a_visitor_can_switch_the_language_of_the_first_account_screen', async () => {
+    server.use(signedOut, status(true));
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'English' }));
+    expect(await screen.findByLabelText('Username')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Your account' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Français' }));
+    expect(await screen.findByLabelText("Nom d'utilisateur")).toBeInTheDocument();
   });
 });

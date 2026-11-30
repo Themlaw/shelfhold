@@ -103,7 +103,7 @@
       ? { name: data.user.name, role: role === 'member' ? 'adult' : role }
       : null
   );
-  const groups = $derived(tableOfContents(data.nav ?? [], role));
+  const groups = $derived(tableOfContents(data.nav ?? [], role, undefined, data.setupRemaining ?? 0));
   const toc = $derived<TocGroup[]>(
     groups.map((group) => ({
       label: t(group.labelKey),

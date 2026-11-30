@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import { listTargets } from '#lib/admin/api.ts';
   import { client } from '#lib/api/client.gen.ts';
-  import { me, oidcIdentities, readConfig, patchConfig } from '#lib/api/index.ts';
+  import { gettingStarted, me, oidcIdentities, readConfig, patchConfig } from '#lib/api/index.ts';
   import type { ConfigRow } from '#lib/api/types.gen.ts';
   import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import { isForbidden, needsReauth, problemOf } from '#lib/triage.ts';
@@ -33,6 +33,7 @@
   // for this role, and the next screen says it)
   let hasKavita = $state<boolean | null>(null);
   let loaded = $state(false);
+  let setupRemaining = $state(0); // the getting-started steps still to do (the admin's hub entry)
   let failed = $state(false);
   let message = $state('');
   let reauthMethods = $state<string[] | null>(null);
@@ -103,6 +104,11 @@
     try {
       const { data } = await readConfig({ throwOnError: true });
       items = data.items;
+      try {
+        setupRemaining = (await gettingStarted({ throwOnError: true })).data.remaining;
+      } catch {
+        setupRemaining = 0; // the entry is simply not offered
+      }
     } catch (error) {
       failed = true;
       if (isForbidden(error)) adminOnly = true;
@@ -230,6 +236,17 @@
   <nav aria-label={t('settings.mine')} class="hub">
     <h2 class="visually-hidden">{t('settings.mine')}</h2>
     {#if !adminOnly}
+      {#if setupRemaining > 0}
+        <section class="hub__group hub__setup">
+          <h3>{t('settings.link.setup')}</h3>
+          <ul>
+            <li>
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+              <a href="/mise-en-route"><Icon name="toc" />{t('health.setup_left', { count: setupRemaining })}</a>
+            </li>
+          </ul>
+        </section>
+      {/if}
       {#each admin as group (group.title)}
         <section class="hub__group">
           <h3>{group.title}</h3>

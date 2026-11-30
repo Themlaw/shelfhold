@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { navItems } from './nav';
+import { navItems, tableOfContents } from './nav';
 
 const FAMILY = ['home', 'search', 'requests'];
 const ids = (list: { id: string }[]) => list.map((i) => i.id);
@@ -37,5 +37,31 @@ describe('navigation by role (EF-UX-005)', () => {
       'activity',
       'settings'
     ]);
+  });
+});
+
+describe('« Mise en route » in the table of contents', () => {
+  const ADMIN = ['home', 'search', 'requests', 'approve', 'activity', 'settings'];
+  const places = (setupRemaining: number, role: 'admin' | 'member' = 'admin', tabs = ADMIN) =>
+    tableOfContents(tabs, role, false, setupRemaining)
+      .flatMap((group) => group.items)
+      .map((place) => place.id);
+
+  // req: EF-UX-001
+  it('is offered to the administrator while steps remain, in the group of the instance', () => {
+    expect(places(4)).toContain('setup');
+    const group = tableOfContents(ADMIN, 'admin', false, 4).find((g) => g.id === 'instance');
+    expect(group?.items[0]).toMatchObject({ id: 'setup', href: '/mise-en-route' });
+  });
+
+  // req: EF-UX-001
+  it('goes away when no step is left', () => {
+    expect(places(0)).not.toContain('setup');
+    expect(tableOfContents(ADMIN, 'admin').flatMap((g) => g.items.map((p) => p.id))).not.toContain('setup');
+  });
+
+  // req: EF-UX-001, EF-UX-005
+  it('is never offered to a role the server gave no settings tab', () => {
+    expect(places(4, 'member', FAMILY)).not.toContain('setup');
   });
 });

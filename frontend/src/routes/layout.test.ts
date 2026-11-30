@@ -232,3 +232,61 @@ describe('root layout load sets the language before any render', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('the getting-started count of the root layout', () => {
+  const as = (role: string, steps?: () => Response) =>
+    fetcher({
+      '/api/v1/source': () => json({}, 200),
+      '/api/v1/me/preferences': () => json({}, 200),
+      '/api/v1/me': () => json({ role, nav: ['home', 'settings'] }),
+      ...(steps ? { '/api/v1/setup/steps': steps } : {})
+    });
+
+  // req: EF-UX-001
+  it('reads the steps left for the administrator, for the table of contents', async () => {
+    const data = await load({ fetch: as('admin', () => json({ steps: [], remaining: 4 })) } as never);
+    expect(data.setupRemaining).toBe(4);
+  });
+
+  // req: EF-UX-001
+  it('does not ask a member, and a failed read is no reason to fail the screen', async () => {
+    const fetch = as('member', () => json({ steps: [], remaining: 9 }));
+    expect((await load({ fetch } as never)).setupRemaining).toBe(0);
+    expect(fetch).not.toHaveBeenCalledWith('/api/v1/setup/steps');
+    expect((await load({ fetch: as('admin', () => json({}, 500)) } as never)).setupRemaining).toBe(0);
+  });
+});
+
+describe('the first-run screen speaks French unless the browser prefers English', () => {
+  const nobody = () =>
+    fetcher({
+      '/api/v1/source': () => json({}, 200),
+      '/api/v1/me/preferences': () => json({}, 401),
+      '/api/v1/me': () => json({ status: 401 }, 401),
+      '/api/v1/setup/status': () => json({ needs_admin: true })
+    });
+  const speak = async (languages: string[]) => {
+    setUiLanguage('en');
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+    try {
+      await load({ fetch: nobody(), url: new URL('http://x/assistant/compte') } as never);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    return t('admin.wizard.compte.title');
+  };
+
+  // req: ENF-I18N-001
+  it('in French for a French browser, an unknown language or no list at all', async () => {
+    expect(await speak(['fr-FR', 'fr'])).toBe('Votre compte');
+    expect(await speak(['de-DE'])).toBe('Votre compte');
+    expect(await speak([])).toBe('Votre compte');
+  });
+
+  // req: ENF-I18N-001
+  it('in English only when English comes first in the list of the browser', async () => {
+    expect(await speak(['en-US', 'fr'])).toBe('Your account');
+    expect(await speak(['de-DE', 'fr-CA'])).toBe('Votre compte');
+  });
+});
+

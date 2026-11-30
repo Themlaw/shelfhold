@@ -24,12 +24,12 @@ afterAll(() => server.close());
 
 describe('Assistant : compte', () => {
   // req: EF-UX-001
-  it('test_account_screen_shows_the_admin_and_leads_to_kavita', async () => {
+  it('test_account_screen_shows_the_admin_and_leads_to_getting_started', async () => {
     server.use(http.get(`${BASE}/api/v1/me`, () => me('admin')));
     render(Page);
     expect(await screen.findByText('Connecté en tant que alice.')).toBeInTheDocument();
-    expect(screen.getByText('Étape 1 sur 5 : Compte')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Continuer' })).toHaveAttribute('href', '/assistant/kavita');
+    expect(screen.getByRole('heading', { level: 2, name: 'Votre compte' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continuer vers la mise en route' })).toHaveAttribute('href', '/mise-en-route');
   });
 
   // req: EF-UX-001, EF-USR-024
@@ -38,7 +38,7 @@ describe('Assistant : compte', () => {
       server.use(http.get(`${BASE}/api/v1/me`, () => me(role)));
       const { unmount } = render(Page);
       expect(await screen.findByRole('alert')).toHaveTextContent('Seul le compte administrateur');
-      expect(screen.queryByRole('link', { name: 'Continuer' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /Continuer/ })).toBeNull();
       unmount();
     }
   });
@@ -48,6 +48,6 @@ describe('Assistant : compte', () => {
     server.use(http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ status: 401 }, { status: 401 })));
     render(Page);
     expect(await screen.findByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/login');
-    expect(screen.queryByRole('link', { name: 'Continuer' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Continuer/ })).toBeNull();
   });
 });
