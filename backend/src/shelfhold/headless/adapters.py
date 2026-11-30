@@ -269,7 +269,13 @@ class HttpKavitaKeyExchange:
             document = _json(login.body)
             token = document.get("token") if login.status == 200 else None
             if not isinstance(token, str) or not token:
-                raise TargetExchangeFailed("Kavita refused this key", reason="key_refused")
+                if login.status in (400, 401, 403):
+                    raise TargetExchangeFailed("Kavita refused this key", reason="key_refused")
+                # a Kavita that cannot sign in with a key (an old release, a proxy in the way, a
+                # server error) did not judge the key: that is not the key's fault
+                raise TargetExchangeFailed(
+                    "Kavita did not take the key sign-in", reason="key_login_unavailable"
+                )
             auth = {"Authorization": f"Bearer {token}"}
             probe = await fetcher.get(base + USERS.path, headers=auth)  # an administrator's route
             if probe.status in (401, 403):
@@ -277,7 +283,9 @@ class HttpKavitaKeyExchange:
                     "this key does not belong to an administrator", reason="not_admin"
                 )
             if probe.status != 200:
-                raise TargetExchangeFailed("Kavita did not answer the check", reason="key_refused")
+                raise TargetExchangeFailed(
+                    "Kavita did not answer the check", reason="key_login_unavailable"
+                )
             return await self._create_key(
                 fetcher, base, token, key_name, expires_days, document.get("username")
             )

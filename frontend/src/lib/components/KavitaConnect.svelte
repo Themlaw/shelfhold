@@ -85,7 +85,9 @@
         wipe();
         onsignedout?.();
       } else {
-        wipe();
+        // a refusal is not a reason to retype: what was typed stays, except the password (a key the
+        // person pasted is theirs to correct; the server never keeps it either way)
+        password = '';
         problem = problemView(error);
       }
     } finally {

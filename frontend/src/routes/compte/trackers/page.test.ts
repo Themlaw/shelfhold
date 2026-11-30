@@ -44,9 +44,9 @@ describe('Écran des trackers', () => {
       )
     );
     render(Page);
-    await screen.findByRole('heading', { name: 'Trackers', level: 1 });
-    await userEvent.type(await screen.findByLabelText('Module'), KEY);
-    await userEvent.type(screen.getByLabelText('Jeton'), TOKEN);
+    await screen.findByRole('heading', { name: 'Suivi de lecture', level: 1 });
+    await userEvent.type(await screen.findByLabelText('Service'), KEY);
+    await userEvent.type(screen.getByLabelText('Code de connexion'), TOKEN);
     await userEvent.click(screen.getByRole('button', { name: 'Lier' }));
     expect(await screen.findByText(KEY)).toBeTruthy();
   });
@@ -62,7 +62,7 @@ describe('Écran des trackers', () => {
     );
     render(Page);
     await userEvent.click(await screen.findByRole('button', { name: 'Délier' }));
-    expect(await screen.findByText('Aucun tracker lié.')).toBeTruthy();
+    expect(await screen.findByText('Aucun service de suivi n’est lié.')).toBeTruthy();
   });
 
   // req: EF-INT-010
@@ -112,7 +112,7 @@ describe('Écran des trackers', () => {
       )
     );
     render(Page);
-    expect(await screen.findByRole('heading', { name: 'Trackers', level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Suivi de lecture', level: 1 })).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Lier' })).toBeTruthy();
   });
 });

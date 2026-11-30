@@ -81,6 +81,25 @@ describe('Add a reader', () => {
     expect(container.innerHTML).not.toContain(KEY);
   });
 
+  // req: EF-UX-001
+  it('keeps the pasted Kavita key after a refusal, so that it can be corrected and sent again', async () => {
+    server.use(
+      http.post(`${BASE}/api/v1/targets`, () =>
+        problem(502, { code: 'target.exchange_failed', reason: 'key_login_unavailable' })
+      )
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: /^Kavita/ }));
+    await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+    await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
+    await user.click(screen.getByLabelText(/J'ai compris/));
+    await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect((screen.getByLabelText(/Clé Kavita/) as HTMLInputElement).value).toBe(KEY);
+    expect(screen.getByRole('button', { name: 'Connecter Kavita' })).not.toBeDisabled();
+  });
+
   // req: EF-UX-001, EF-USR-022
   it('asks for the password in place for Komga (reserved action) and sends the same call again', async () => {
     let attempts = 0;

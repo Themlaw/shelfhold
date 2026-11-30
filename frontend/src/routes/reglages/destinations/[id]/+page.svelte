@@ -9,6 +9,7 @@
   import { client } from '#lib/api/client.gen.ts';
   import { wizardShelf } from '#lib/api/index.ts';
   import { listTargets, reconnectTarget, recheckTarget, rotateKey, setSyncProgress } from '#lib/admin/api.ts';
+  import DestinationDelivery from '#lib/components/DestinationDelivery.svelte';
   import { openLink, readerName, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
@@ -158,6 +159,12 @@
         <p class="hint">{t('readers.sheet.no_shelves')}</p>
       {/if}
     </section>
+
+    <DestinationDelivery
+      shelves={target.shelves ?? []}
+      readerName={readerName(target.kind)}
+      shelfHref={target.kind === 'kavita' ? '#shelf-h' : '/reglages/etageres'}
+    />
 
     <section aria-labelledby="checks-h">
       <h2 id="checks-h">{t('readers.sheet.checks')}</h2>

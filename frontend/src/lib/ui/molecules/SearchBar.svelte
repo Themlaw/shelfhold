@@ -13,6 +13,7 @@
     name = 'q',
     size = 'md',
     shortcut = false,
+    focusOnOpen = false,
     onsearch,
     class: className = ''
   }: {
@@ -24,12 +25,22 @@
     size?: 'md' | 'lg';
     /** listen to « / » anywhere on the page to focus the field */
     shortcut?: boolean;
+    /** the field has the focus when the screen opens (a screen whose one job is this search) */
+    focusOnOpen?: boolean;
     onsearch?: (query: string) => void;
     class?: string;
   } = $props();
 
   const id = $props.id();
   let input = $state<HTMLInputElement | null>(null);
+
+  let focused = false;
+  $effect(() => {
+    if (focusOnOpen && input && !focused) {
+      focused = true; // once: a later render never takes the focus back
+      input.focus();
+    }
+  });
 
   function submit(event: SubmitEvent): void {
     if (!onsearch) return;

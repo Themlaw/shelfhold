@@ -18,7 +18,8 @@
   } from '#lib/api/index.ts';
   import type { JobOut, MaintenanceStatusOut } from '#lib/api/types.gen.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
-  import { t, type MessageKey, tOr } from '#lib/i18n/index.ts';
+  import { t, type MessageKey } from '#lib/i18n/index.ts';
+  import { jobKindLabel } from '#lib/jobKinds.ts';
   import { reloadOnStream } from '#lib/live.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { isForbidden, needsReauth, needsSession, problemOf } from '#lib/triage.ts';
@@ -193,8 +194,7 @@
     ['failed', 'cancelled', 'dead_letter'].includes(job.status);
   const statusLabel = (value: string): string =>
     STATUS_LABEL[value] ? t(STATUS_LABEL[value]) : value;
-  const kindLabel = (kind: string): string =>
-    tOr(`queue.kind.${kind}`, kind);
+  const kindLabel = jobKindLabel;
   const shortId = (id: string): string => id.slice(-8);
   const STATUS_TONE: Record<string, BadgeTone> = {
     running: 'accent',
@@ -285,7 +285,6 @@
           <li class="row" class:preempted={isPreempted(job)} data-testid="queue-job">
             <span class="row__name">
               <span class="kind-label">{kindLabel(job.kind)}</span>
-              <code class="kind">{job.kind}</code>
             </span>
             <Badge tone={STATUS_TONE[job.status] ?? 'neutral'}>{statusLabel(job.status)}</Badge>
             {#if job.request_id}
@@ -385,12 +384,6 @@
   }
   .kind-label {
     font-weight: 600;
-  }
-  .kind {
-    display: block;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: var(--step--1);
-    color: var(--color-muted);
   }
   .row__actions {
     display: flex;

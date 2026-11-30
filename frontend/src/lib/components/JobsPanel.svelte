@@ -8,7 +8,8 @@
   import type { JobOut, ScheduledJobOut } from '#lib/api/types.gen.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { formatDateTime } from '#lib/i18n/format.ts';
-  import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
+  import { t, type MessageKey } from '#lib/i18n/index.ts';
+  import { jobKindHelp, jobKindLabel } from '#lib/jobKinds.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import { needsReauth, problemOf } from '#lib/triage.ts';
@@ -28,10 +29,7 @@
   let retry: (() => Promise<void>) | null = null;
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
-  const kindLabel = (kind: string): string => {
-    const key = `jobs.kind.${kind}`;
-    return hasMessage(key) ? t(key) : kind;
-  };
+  const kindLabel = jobKindLabel;
   const stamp = (value: string | null): string => (value ? formatDateTime(value) : t('jobs.never'));
 
   async function load(): Promise<void> {
@@ -120,6 +118,7 @@
           <li>
             <span>
               <strong>{kindLabel(job.kind)}</strong>
+              {#if jobKindHelp(job.kind)}<span class="muted">{jobKindHelp(job.kind)}</span>{/if}
               <span class="muted">{t('jobs.periodic.when', { last: stamp(job.last_run_at), next: stamp(job.next_due_at) })}</span>
             </span>
             <Button size="sm" icon="play" disabled={busy || !job.enabled} onclick={() => runNow(job.kind)}>

@@ -117,3 +117,16 @@ def test_no_path_makes_the_placement_fail(rel: str) -> None:
 @pytest.mark.req("EF-BIB-025")
 def test_a_four_digit_volume_is_a_year_not_a_tome() -> None:
     assert place_file("S/x.cbz", Embedded(series="S", volume="2019", number="4")).volume is None
+
+
+@pytest.mark.req("EF-BIB-025")
+@pytest.mark.parametrize(
+    "folder", ["NOUVEAU DOSSIER", "Nouveau dossier (2)", "New folder", "Untitled Folder (3)"]
+)
+def test_a_folder_nobody_named_is_never_the_series(folder: str) -> None:
+    """A file manager's default name says nothing of the series: the file's own name does."""
+    placed = place_file(f"{folder}/Ronde des Cerisiers T02.cbz")
+    assert placed.series == "Ronde des Cerisiers" and placed.volume == "2"
+    inside = place_file(f"Ronde des Cerisiers/{folder}/c003.cbz")
+    assert inside.series == "Ronde des Cerisiers" and inside.number == "3"
+    assert place_file("Cartographe du Vent/c001.cbz").series == "Cartographe du Vent"

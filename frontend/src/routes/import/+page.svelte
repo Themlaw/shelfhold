@@ -2,7 +2,7 @@
   // « Import »: what the import folder received, what waits and what was refused (with the
   // reason in words), a button to look at the folder now, the import of a Suwayomi tree and of a
   // Mihon backup. Administrator only: the server refuses the rest, and the screen says so.
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { importFolderState, importScanNow } from '#lib/api/index.ts';
   import type { ImportEntryOut, ImportFolderOut } from '#lib/api/types.gen.ts';
   import { AdminAction } from '#lib/admin-action.svelte.ts';
@@ -47,11 +47,54 @@
     });
   }
 
+  // After "Scan now" the list follows the import by itself: the job starts on the server's next
+  // tick (within a minute), so the page asks again every few seconds until the folder stops
+  // changing, or the time is up. Nobody has to reload by hand.
+  const FOLLOW_MS = 3000;
+  const FOLLOW_TICKS = 50; // 2 minutes and a half
+  let following = $state(false);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const signature = (f: ImportFolderOut | null): string =>
+    f ? STATES.map((s) => f.counts[s] ?? 0).join('/') : '';
+
+  function stopFollowing(): void {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    following = false;
+  }
+
+  function follow(): void {
+    stopFollowing();
+    following = true;
+    let ticks = 0;
+    let moved = false;
+    let calm = 0;
+    let before = signature(folder);
+    const tick = async (): Promise<void> => {
+      await load();
+      ticks += 1;
+      const now = signature(folder);
+      if (now !== before) {
+        moved = true;
+        calm = 0;
+        before = now;
+      } else if (moved) {
+        calm += 1;
+      }
+      // done: something came in and nothing waits any more, or the time is up
+      const settled = moved && calm >= 2 && (folder?.counts.seen ?? 0) === 0;
+      if (settled || ticks >= FOLLOW_TICKS) stopFollowing();
+      else timer = setTimeout(() => void tick(), FOLLOW_MS);
+    };
+    timer = setTimeout(() => void tick(), FOLLOW_MS);
+  }
+  onDestroy(stopFollowing);
+
   async function scanNow(): Promise<void> {
     const ok = await scan.act(async () => {
       await importScanNow({ headers: headers(), throwOnError: true });
     }, t('admin.import.scan_started'));
-    if (ok) setTimeout(() => void load(), 3000); // the job runs on the server's next tick
+    if (ok) follow();
   }
 
   const reasonOf = (entry: ImportEntryOut): string =>
@@ -94,7 +137,13 @@
           <Button icon="refresh" onclick={scanNow} loading={scan.busy}>{t('admin.import.scan')}</Button>
         {/if}
       </div>
+      {#if folder.folder}
+        <p class="hint" data-testid="import-folder-path">{t('admin.import.folder_is')} <code class="path">{folder.folder}</code></p>
+      {/if}
       {#if scan.notice}<Alert tone="success" title={scan.notice} live="polite" />{/if}
+      {#if following}
+        <p class="hint" role="status" data-testid="import-following">{t('admin.import.following')}</p>
+      {/if}
       {#if scan.problem}<ProblemAlert problem={scan.problem} kind={refusalOf(scan.problem)} level={3} />{/if}
 
       {#if !folder.configured}
@@ -125,7 +174,7 @@
             {#if column.key === 'path'}
               <code class="path">{entry.path}</code>
             {:else if column.key === 'state'}
-              <Badge tone={TONES[entry.state]}>{t(`admin.import.state.${entry.state}` as MessageKey)}</Badge>
+              <Badge tone={TONES[entry.state]}>{t(`admin.import.badge.${entry.state}` as MessageKey)}</Badge>
             {:else if column.key === 'reason'}
               {reasonOf(entry)}
             {:else if column.key === 'size'}

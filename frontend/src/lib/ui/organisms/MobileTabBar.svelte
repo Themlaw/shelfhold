@@ -65,6 +65,12 @@
       border-top: var(--rule-hair) solid var(--color-ink);
     }
   }
+  /* a short window: the bar is no longer fixed over the page, it follows the content */
+  @media (max-width: 60rem) and (max-height: 30rem) {
+    .tabbar {
+      position: static;
+    }
+  }
   .tabbar__item {
     position: relative;
     display: grid;

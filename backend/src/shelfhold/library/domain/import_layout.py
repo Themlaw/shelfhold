@@ -58,6 +58,9 @@ TECHNICAL_FOLDERS: Final = frozenset(
         "incoming", "tmp", "temp", "new", "nouveau", "nouveaux", "misc", "other", "unsorted",
         "sources", "source", "inbox", "a trier", "to sort", "covers", "cover", "images", "raw",
         "raws", "scanlation", "scanlations",
+        # the name a file manager gives a folder nobody named: it says nothing of the series
+        "nouveau dossier", "new folder", "untitled folder", "dossier sans titre", "sans titre",
+        "untitled", "nuevo carpeta", "nueva carpeta", "neuer ordner",
     }
 )  # fmt: skip
 _TRACK_FOLDERS: Final = {
@@ -75,6 +78,7 @@ _VOLUME_FOLDER = re.compile(
 _CHAPTER_FOLDER = re.compile(
     rf"^(?:ch(?:apter|apitre|ap)?s?|episode|ep)\s*[.\-_ ]*\s*0*({_NUM})(?:\W.*)?$", re.IGNORECASE
 )
+_COPY_NUMBER = re.compile(r"\s*\(\d{1,3}\)$")
 _BRACKETS = re.compile(r"\[[^\]]*\]|\{[^}]*\}")
 _TRAILING_PAREN = re.compile(r"(?:\s*\([^()]*\))+\s*$")
 _ID_SUFFIX = re.compile(r"\s*\(\d{1,9}\)\s*$")  # Calibre: `Title (123)`
@@ -298,6 +302,7 @@ def _folder_kind(name: str) -> tuple[str, str]:
     plain = _squash(name)
     key = unicodedata.normalize("NFKD", plain).casefold()
     key = "".join(c for c in key if not unicodedata.combining(c)).strip(_SEPARATORS)
+    key = _COPY_NUMBER.sub("", key)  # `nouveau dossier (2)`: the copy a file manager numbers
     if key in TECHNICAL_FOLDERS:
         return "technical", _TRACK_FOLDERS.get(key, "")
     volume = _VOLUME_FOLDER.match(plain)

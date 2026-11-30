@@ -249,7 +249,21 @@ def test_kavita_key_check_that_does_not_answer_is_a_refusal_not_a_pass() -> None
         _by_key(handler).exchange_with_key(
             url=BASE, api_key=PASTED, key_name="shelfhold", expires_days=90
         )
-    assert failed.value.reason == "key_refused"
+    assert failed.value.reason == "key_login_unavailable"
+
+
+@pytest.mark.parametrize("status", [404, 405, 500, 502])
+def test_kavita_that_cannot_sign_in_by_key_does_not_blame_the_key(status: int) -> None:
+    """A Kavita that answers the key sign-in with anything but a refusal did not judge the key."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status)
+
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(handler).exchange_with_key(
+            url=BASE, api_key=PASTED, key_name="shelfhold", expires_days=90
+        )
+    assert failed.value.reason == "key_login_unavailable" and PASTED not in str(failed.value)
 
 
 def test_kavita_key_on_an_unreachable_address_is_told_so() -> None:

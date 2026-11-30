@@ -212,6 +212,33 @@
     max-height: calc(100dvh - var(--header-h) - var(--space-1));
     overflow-y: auto;
     padding: var(--space-6) var(--space-4) var(--space-5) var(--space-5);
+    /* a list that goes on below the fold says so: a soft shade at the edge that has more behind it
+       (the local layers hide the shade once the end is reached) */
+    background:
+      linear-gradient(var(--color-bg) 30%, transparent) 0 0 / 100% 2rem no-repeat local,
+      linear-gradient(transparent, var(--color-bg) 70%) 0 100% / 100% 2rem no-repeat local,
+      radial-gradient(farthest-side at 50% 0, var(--color-rule-strong), transparent) 0 0 / 100% 0.6rem no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, var(--color-rule-strong), transparent) 0 100% / 100% 0.6rem no-repeat scroll;
+  }
+  /* a short window: the header is not fixed, so the list sticks to the top of the screen */
+  @media (max-height: 30rem) {
+    .app__toc-list {
+      top: 0;
+      max-height: 100dvh;
+    }
+  }
+  /* a short window: the same list, a little tighter, so that more of it shows */
+  @media (max-height: 48rem) {
+    .app__toc-list {
+      padding-block: var(--space-4) var(--space-3);
+    }
+    .app__toc-list :global(.toc-link) {
+      min-height: 2.25rem;
+      padding-block: var(--space-1);
+    }
+    .app__toc-list :global(.toc-nav__group + .toc-nav__group) {
+      margin-top: var(--space-3);
+    }
   }
   .app__screen {
     grid-area: main;

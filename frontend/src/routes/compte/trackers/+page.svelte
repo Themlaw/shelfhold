@@ -166,7 +166,7 @@
 </svelte:head>
 
 <main class="page page--form">
-  <div class="running-head"><span>{t('nav.settings')}</span></div>
+  <div class="running-head"><span>{t('nav.account')}</span></div>
   <div class="page-head">
     <div class="page-head__text">
       <h1 class="page-title">{t('trackers.title')}</h1>

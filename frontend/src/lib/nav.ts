@@ -152,12 +152,14 @@ export function tableOfContents(
       labelKey: 'nav.group.instance',
       items: pick([
         admin && setupRemaining > 0 && 'setup', // only while steps remain
-        tabs.has('activity') && 'activity',
+        // the places an administrator comes back to first: on a short screen the list scrolls, and
+        // what sits at its end is never seen (Santé, Réglages and Import were under the fold)
         admin && 'health',
         admin && 'settings',
+        admin && 'import',
+        tabs.has('activity') && 'activity',
         admin && 'security',
         admin && 'advanced',
-        admin && 'import',
         admin && 'modules'
       ])
     },

@@ -260,6 +260,27 @@ describe('Series sheet', () => {
     expect(await screen.findByText('Verrouillé · manuel')).toBeInTheDocument();
   });
 
+  // req: EF-BIB-011
+  it('renames a book from its file name in one line, and keeps the title locked', async () => {
+    const user = userEvent.setup();
+    server.use(
+      serve(),
+      http.post(`${API}/fields/title/lock`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json({ edition_id: 'ED1', field: 'title', lang: 'fr', on: 'edition', locked: true, kept: false });
+      })
+    );
+    render(Page);
+    await user.click(await screen.findByRole('tab', { name: 'Gestion' }));
+    const input = await screen.findByLabelText('Titre');
+    await user.clear(input);
+    await user.type(input, 'Douze');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le titre' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ value: 'Douze', lang: 'fr', on: 'edition' });
+    expect(await screen.findByText('Titre enregistré.')).toBeInTheDocument();
+  });
+
   // req: EF-SRC-038
   it('sets the upstream status by hand and says it was', async () => {
     const user = userEvent.setup();

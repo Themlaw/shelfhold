@@ -62,7 +62,7 @@ describe('Add a source', () => {
     const user = userEvent.setup();
     await screen.findByLabelText(/Adresse de Suwayomi/);
     await user.click(screen.getByRole('radio', { name: /Authentification de base/ }));
-    await user.type(screen.getByLabelText(/Identifiant/), 'svc');
+    await user.type(screen.getByLabelText(/Nom d'utilisateur/), 'svc');
     await user.type(screen.getByLabelText(/Mot de passe/), SECRET);
     await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
     expect(await screen.findByText(/Suwayomi répond/)).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('Add a source', () => {
     const user = userEvent.setup();
     await screen.findByLabelText(/Adresse de Suwayomi/);
     await user.click(screen.getByRole('radio', { name: /Authentification de base/ }));
-    await user.type(screen.getByLabelText(/Identifiant/), 'svc');
+    await user.type(screen.getByLabelText(/Nom d'utilisateur/), 'svc');
     await user.type(screen.getByLabelText(/Mot de passe/), SECRET);
     await user.click(screen.getByRole('button', { name: 'Ajouter Suwayomi' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Suwayomi ne répond pas.');
@@ -126,7 +126,9 @@ describe('Add a source', () => {
     const user = userEvent.setup();
     const sw = await screen.findByRole('switch', { name: /Chercher dans Project Gutenberg.* pour la famille/ });
     expect(screen.queryByRole('switch', { name: /Wikisource/ })).toBeNull();
-    expect(screen.getAllByText(/SHELFHOLD_ACTIVE_SOURCES/).length).toBeGreaterThan(0);
+    // a library that is off says so in words: never the name of a setting
+    expect(screen.getAllByText(/Pas encore disponible sur votre installation/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/SHELFHOLD_/)).toBeNull();
     await user.click(sw);
     await vi.waitFor(() => expect(marked).toEqual({ source_keys: ['gutenberg'] }));
   });

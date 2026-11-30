@@ -113,7 +113,7 @@
           </Field>
           <Field label={t('admin.wizard.compte.password')} hint={t('admin.wizard.compte.password_help')} required>
             {#snippet children(control)}
-              <Input {...control} type="password" bind:value={password} minlength={12} autocomplete="new-password" />
+              <Input {...control} type="password" bind:value={password} minlength={10} autocomplete="new-password" />
             {/snippet}
           </Field>
           {#if fresh.tokenConfigured}

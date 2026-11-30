@@ -150,6 +150,16 @@ describe('Search screen, administrator', () => {
     expect(searches).toEqual([]);
   });
 
+  // req: EF-UX-006
+  it('gives the focus to the field when the screen opens, so that typing at once writes', async () => {
+    answerSearch(() => HttpResponse.json(federated()));
+    render(Page);
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Votre recherche' })).toHaveFocus());
+    const user = userEvent.setup();
+    await user.keyboard('Ronde');
+    expect(screen.getByRole('searchbox', { name: 'Votre recherche' })).toHaveValue('Ronde');
+  });
+
   // req: EF-UX-011
   it('test_search_screen_lists_searched_in_and_request', async () => {
     answerSearch(() => HttpResponse.json(empty()));
@@ -363,12 +373,12 @@ describe('Search screen, administrator', () => {
   });
 
   // req: EF-UX-011, EF-UX-008
-  it('with no source switched on, says so and leads to the settings, with no list of sites', async () => {
+  it('with no source connected, says so and leads to the screen that adds one, with no list of sites', async () => {
     answerSearch(() => HttpResponse.json(federated({ items: [], state: 'no_sources', action: null, searched_in: [], formats: [] })));
     render(Page);
     await search('hobbit');
-    expect(await screen.findByText('Aucune source n’est activée.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ouvrir les réglages' })).toHaveAttribute('href', '/reglages');
+    expect(await screen.findByText('Aucune source n’est branchée pour l’instant.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources/ajouter');
     expect(screen.queryByRole('region', { name: 'Recherché dans' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull();
   });

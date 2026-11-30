@@ -42,7 +42,8 @@ class AdminRiskNotAccepted(HeadlessError):
 
 class TargetExchangeFailed(HeadlessError):
     """`reason`: a closed word the problem carries (`unreachable`, `password_refused`,
-    `password_disabled`, `key_refused`, `not_admin`, `key_not_created`), never free text."""
+    `password_disabled`, `key_refused`, `key_login_unavailable`, `not_admin`,
+    `key_not_created`), never free text."""
 
     code = "target.exchange_failed"
 

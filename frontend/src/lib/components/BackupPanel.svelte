@@ -13,6 +13,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
+  import { notify } from '#lib/ui/toast.svelte.ts';
   import { needsReauth, problemOf } from '#lib/triage.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -48,6 +49,15 @@
   // what was asked, so that its end can be told: the run or the check we are waiting for
   let waiting = $state<'run' | 'verify' | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
+
+  async function copyCompose(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(COMPOSE);
+      notify({ title: t('security.backup.copied') });
+    } catch {
+      notify({ title: t('ui.secret.copy_failed'), tone: 'warning' });
+    }
+  }
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
 
@@ -174,6 +184,7 @@
         <p>{t('security.backup.none_body')}</p>
         <p>{t('security.backup.compose_intro')}</p>
         <pre class="compose" data-testid="backup-compose"><code>{COMPOSE}</code></pre>
+        <p><Button size="sm" icon="copy" onclick={copyCompose}>{t('security.backup.copy')}</Button></p>
         <p class="muted">{t('security.backup.compose_why')}</p>
       </Alert>
     {:else}

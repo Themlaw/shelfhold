@@ -11,6 +11,7 @@
 <script src="$appearance"></script>
 </head>
 <body>
+<a class="skip" href="#login">$skip</a>
 <main class="sheet">
 <h1>$title</h1>
 <p class="lede">$lede</p>
@@ -24,7 +25,7 @@
 <label class="choice"><input class="check" name="remember" type="checkbox" checked aria-describedby="remember-hint"><span class="choice__text">$remember<span id="remember-hint" class="hint">$remember_hint</span></span></label>
 <button class="btn btn--primary btn--lg btn--block" type="submit">$submit</button>
 </form>
-$alternatives<p class="help" id="help" tabindex="-1">$help</p>
+$alternatives<div class="help" id="help" tabindex="-1"><p>$help</p><p>$help_admin</p></div>
 <footer class="colophon">
 <p><a href="$lite_href">$lite</a> · <a href="$source_url" rel="noopener noreferrer">$source</a></p>
 </footer>

@@ -16,10 +16,13 @@ const target = (over: Record<string, unknown> = {}) => ({
   id: 'T1', name: 'kavita', kind: 'kavita', partitioning: 'none', url: 'http://kavita:5000', account: 'reader-admin',
   key_expires_at: '2027-02-11T09:00:00Z', waiting_state: null, version: '0.9.1', roots: [], shelves: ['Manga'], ...over
 });
-const serve = (targets: unknown[], bindings: unknown[] = []) =>
+const serve = (targets: unknown[], bindings: unknown[] = [], stats: Record<string, unknown> | null = null) =>
   server.use(
     http.get(`${BASE}/api/v1/targets`, () => HttpResponse.json({ items: targets })),
-    http.get(`${BASE}/api/v1/destinations`, () => HttpResponse.json({ items: bindings }))
+    http.get(`${BASE}/api/v1/destinations`, () => HttpResponse.json({ items: bindings })),
+    http.get(`${BASE}/api/v1/health/page`, () =>
+      stats ? HttpResponse.json({ stats }) : HttpResponse.json({}, { status: 500 })
+    )
   );
 const problem = (status: number, extra: Record<string, unknown> = {}) =>
   HttpResponse.json({ type: '/api/v1/problems/x', title: 'Refusé.', status, code: 'x', ...extra }, { status });
@@ -44,6 +47,32 @@ describe('Reader sheet', () => {
     expect(screen.getByText('reader-admin')).toBeInTheDocument();
     expect(screen.getByText(/Étagères envoyées ici : Manga/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ouvrir Kavita' })).toHaveAttribute('href', 'http://kavita:5000/settings#clients');
+  });
+
+  // req: EF-UX-001
+  it('says whether the books arrived, and offers to send now', async () => {
+    let runs = 0;
+    serve([target()], [], { units_exported: 0, arrivals_pending: 0, human_interventions: {} });
+    server.use(
+      http.post(`${BASE}/api/v1/jobs/run`, () => (runs += 1, HttpResponse.json({ queued: true }, { status: 202 })))
+    );
+    render(Page);
+    expect(await screen.findByText('Rien n\'a encore été envoyé.')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Envoyer maintenant' }));
+    expect(await screen.findByText(/L'envoi est demandé/)).toBeInTheDocument();
+    expect(runs).toBe(1);
+  });
+
+  // req: EF-UX-001
+  it('counts what was sent, and says to link a shelf when none is', async () => {
+    serve([target()], [], { units_exported: 3, arrivals_pending: 1, human_interventions: {} });
+    const first = render(Page);
+    expect(await screen.findByText(/3 fichiers envoyés vers vos lecteurs ; 1 attend son tour/)).toBeInTheDocument();
+    first.unmount();
+    serve([target({ shelves: [] })], [], { units_exported: 0, arrivals_pending: 0, human_interventions: {} });
+    render(Page);
+    expect(await screen.findByText(/Aucune étagère n'est liée à Kavita/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Lier une étagère' })).toHaveAttribute('href', '#shelf-h');
   });
 
   // req: EF-UX-001

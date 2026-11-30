@@ -155,7 +155,7 @@ describe('home page', () => {
       http.get(`${BASE}/api/v1/health/page`, () => HttpResponse.json(HEALTH_ATTENTION))
     );
     render(Page, { data: { user: { name: 'Claire', role: 'admin' } } });
-    expect(await screen.findByText(/Tout fonctionne, 2 points à voir/)).toBeInTheDocument();
+    expect(await screen.findByText(/Rien n’est cassé, 2 points à voir/)).toBeInTheDocument();
   });
 
   // req: ENF-OPS-003

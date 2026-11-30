@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
 
@@ -62,6 +62,41 @@ describe('Import', () => {
     await user.click(first as HTMLElement);
     expect(await screen.findByText(/Le scan est demandé/)).toBeTruthy();
     expect(scans).toBe(1);
+  });
+
+  // req: EF-SRC-012
+  it('follows the import by itself after a scan, shows the folder and calls an imported file imported', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let reads = 0;
+      server.use(
+        http.get(`${BASE}/api/v1/imports/folder`, () => {
+          reads += 1;
+          return reads < 2
+            ? folder({ folder: '/import', counts: {}, entries: [] })
+            : folder({
+                folder: '/import',
+                counts: { removed: 1 },
+                entries: [entry('Petit traité de la sieste.epub', 'removed', { decided_at: '2026-11-30T10:01:00Z' })]
+              });
+        }),
+        http.post(`${BASE}/api/v1/imports/scan`, () => HttpResponse.json({}, { status: 202 }))
+      );
+      render(Page);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      expect((await screen.findByTestId('import-folder-path')).textContent).toContain('/import');
+      const [first] = screen.getAllByRole('button', { name: 'Scanner maintenant' });
+      await user.click(first as HTMLElement);
+      expect(await screen.findByTestId('import-following')).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(3100); // no reload by hand: the list asks again
+      expect(await screen.findByText('Petit traité de la sieste.epub')).toBeTruthy();
+      expect(screen.getByText('Importé')).toBeTruthy();
+      expect(screen.queryByText(/retirés du dossier/)).toBeNull();
+      await vi.advanceTimersByTimeAsync(10000); // nothing waits any more: it stops asking
+      expect(screen.queryByTestId('import-following')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // req: EF-SRC-012

@@ -93,8 +93,7 @@
         <ul class="entries">
           {#each entries as entry (entry.event_id)}
             <li class="event">
-              <span class="title">{tOr(`activity.kind.${entry.type}`, entry.title ?? entry.type)}</span>
-              <code class="code">{entry.type}</code>
+              <span class="title">{tOr(`activity.kind.${entry.type}`, entry.title ?? t('history.event_other'))}</span>
               {#if entry.title && hasMessage(`activity.kind.${entry.type}`)}<span class="meta">{entry.title}</span>{/if}
               <time class="folio" datetime={entry.occurred_at}>{formatDateTime(entry.occurred_at)}</time>
             </li>
@@ -163,11 +162,6 @@
   .block__text {
     display: grid;
     min-width: 0;
-  }
-  .code {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: var(--step--1);
-    overflow-wrap: anywhere;
   }
   .title {
     font-weight: 600;

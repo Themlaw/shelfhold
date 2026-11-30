@@ -50,6 +50,7 @@ class ImportEntryOut(BaseModel):
 
 class ImportFolderOut(BaseModel):
     configured: bool
+    folder: str | None = None  # where the folder is, as the server sees it: said on the screen
     counts: dict[str, int]
     entries: list[ImportEntryOut]
     truncated: bool  # more lines than the screen carries: the counts say how many
@@ -96,12 +97,17 @@ def _message(code: str | None, language: str) -> str | None:
         return None
 
 
-def _configured(get_ops: Callable[[], OpsServices]) -> bool:
-    """Is a folder to import from set? A host without the import service answers no, not 500."""
+def _folder_of(get_ops: Callable[[], OpsServices]) -> str | None:
+    """The folder to import from, or None (no import service on this host: none, not 500)."""
     try:
-        return get_ops().import_folder.folder is not None
+        folder = get_ops().import_folder.folder
     except ExitUnavailableError:
-        return False
+        return None
+    return None if folder is None else str(folder)
+
+
+def _configured(get_ops: Callable[[], OpsServices]) -> bool:
+    return _folder_of(get_ops) is not None
 
 
 def build_import_folder_router(
@@ -112,10 +118,11 @@ def build_import_folder_router(
     @router.get("/folder", response_model=ImportFolderOut, operation_id="import_folder_state")
     def folder(request: Request, _admin: Admin) -> ImportFolderOut:
         language = negotiate(request.headers.get("accept-language"))
-        configured = _configured(get_ops)
+        where = _folder_of(get_ops)
         seen = read_entries(get_engine())
         return ImportFolderOut(
-            configured=configured,
+            configured=where is not None,
+            folder=where,
             counts=seen["counts"],
             entries=[
                 ImportEntryOut(**e, message=_message(e["reason"], language))

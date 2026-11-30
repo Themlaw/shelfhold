@@ -62,7 +62,7 @@ describe('Profils', () => {
     const user = userEvent.setup();
     expect(await screen.findByRole('button', { name: 'admin' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Nouveau profil' }));
-    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).type).toBe('password');
     await user.selectOptions(screen.getByLabelText('Rôle'), 'child');
@@ -91,7 +91,7 @@ describe('Profils', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
-    await user.type(await screen.findByLabelText('Nom'), 'Lea');
+    await user.type(await screen.findByLabelText("Nom d'utilisateur"), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     const dialog = await screen.findByLabelText('Mot de passe');
@@ -107,7 +107,7 @@ describe('Profils', () => {
     render(Page);
     expect(await screen.findByText(/réservés à l'administrateur/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Créer' })).toBeNull();
-    expect(screen.queryByLabelText('Nom')).toBeNull();
+    expect(screen.queryByLabelText("Nom d'utilisateur")).toBeNull();
   });
 
   // req: EF-USR-016
@@ -208,7 +208,7 @@ describe('Profils', () => {
     expect(screen.getAllByText('Zone dangereuse')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Nouveau profil' }));
     expect(screen.queryByTestId('profile-editor')).toBeNull();
-    expect(screen.getByLabelText('Nom')).toBeTruthy();
+    expect(screen.getByLabelText("Nom d'utilisateur")).toBeTruthy();
   });
 
   // req: EF-USR-001
@@ -290,7 +290,7 @@ describe('Profils', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
     expect(screen.getByText(/Au moins 10 caractères/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), 'abc');
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     const input = await screen.findByLabelText('Mot de passe du profil');
@@ -311,7 +311,7 @@ describe('Profils', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
-    await waitFor(() => expect(screen.getByLabelText('Nom')).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText("Nom d'utilisateur")).toHaveFocus());
     expect(scrolled).toHaveBeenCalled();
   });
 
@@ -330,11 +330,11 @@ describe('Profils', () => {
     expect(screen.getByText(/Ce n’est pas l’âge de l’enfant/)).toBeInTheDocument();
     expect(screen.queryByText(/aucun plafond d’âge/)).toBeNull();
     await user.selectOptions(screen.getByLabelText(/Classification maximale/), '10');
-    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     const done = await screen.findByRole('status');
-    expect(done).toHaveTextContent('Identifiant de connexion : Lea');
+    expect(done).toHaveTextContent("Nom d'utilisateur : Lea");
     // told right under the table, next to the row it is about
     expect(screen.getByRole('table').compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -375,7 +375,7 @@ describe('Profils', () => {
     expect(ceiling.tagName).toBe('SELECT');
     expect([...ceiling.options].map((o) => o.textContent)).toEqual(['Choisir un âge', 'Tous publics', '10+', '12+', '13+', '16+', '18+']);
     // a correction takes its complaint away
-    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     expect(screen.queryByText('Indiquez un nom.')).toBeNull();
   });
 
@@ -385,10 +385,10 @@ describe('Profils', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
-    await user.type(screen.getByLabelText('Nom'), 'leo');
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'leo');
     expect(screen.getByText(/Il existe déjà un profil « Léo »/)).toBeInTheDocument();
-    await user.clear(screen.getByLabelText('Nom'));
-    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.clear(screen.getByLabelText("Nom d'utilisateur"));
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     expect(screen.queryByText(/Il existe déjà un profil/)).toBeNull();
   });
 
@@ -406,14 +406,14 @@ describe('Profils', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
-    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     await screen.findByText(/Profil créé\./);
     expect(screen.queryByLabelText('Mot de passe du profil')).toBeNull();
     // opened again, nothing is left of the last one
     await user.click(screen.getByRole('button', { name: 'Nouveau profil' }));
-    expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText("Nom d'utilisateur") as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Rôle') as HTMLSelectElement).value).toBe('member');
     await waitFor(() =>

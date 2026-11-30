@@ -122,7 +122,7 @@
   --form-max: 56rem;
   --read-max: 52rem;
   --header-h: 4rem;
-  --tabbar-h: 4.25rem;
+  --tabbar-h: 4.25rem; /* 0 on a short window: the bar is not fixed there (see MobileTabBar) */
   --notice-h: 4.5rem; /* height kept for a notice docked on the tab bar (mobile) */
   --cover-min: 8.5rem;
   --cover-min-kid: 11rem;

@@ -76,7 +76,7 @@ describe('HealthStatus', () => {
       )
     );
     render(HealthStatus, { admin: true });
-    expect(await screen.findByText('Tout fonctionne.')).toBeInTheDocument();
+    expect(await screen.findByText('Rien n’est cassé, mais 5 choses restent à faire.')).toBeInTheDocument();
     expect(screen.getByText(/Il reste 5 étapes de mise en route/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Reprendre la mise en route' })).toHaveAttribute('href', '/mise-en-route');
   });

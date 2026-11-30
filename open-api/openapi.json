@@ -5473,6 +5473,17 @@
             "title": "Entries",
             "type": "array"
           },
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          },
           "truncated": {
             "title": "Truncated",
             "type": "boolean"
