@@ -167,7 +167,9 @@ class SuwayomiTree(ImportFolder):
                 return NEEDS_RATING
             return inner(staged, kind, sha, trust) if inner is not None else None
 
-        options.update(keep_source=True, entry_prefix=ENTRY_PREFIX, precheck=precheck)
+        options.update(
+            keep_source=True, read_meta=False, entry_prefix=ENTRY_PREFIX, precheck=precheck
+        )
         super().__init__(root, target=self._target_of, **options)
 
     @staticmethod

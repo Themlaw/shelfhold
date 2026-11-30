@@ -36,6 +36,7 @@ from shelfhold.acquisition.application.follow_request import (
     ServiceLink,
     ServiceNotConnectedError,
 )
+from shelfhold.acquisition.application.import_regroup import ImportRegroup
 from shelfhold.acquisition.application.import_target import IMPORT_PLUGIN, ImportTargets
 from shelfhold.acquisition.application.lncrawl_ranges import (
     MAX_COVERED,
@@ -164,6 +165,7 @@ __all__ = [
     "FollowRefused",
     "FollowReport",
     "FollowRequests",
+    "ImportRegroup",
     "ImportTargets",
     "InvalidMigrationError",
     "LeasedReceiver",

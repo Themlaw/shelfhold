@@ -26,6 +26,7 @@ from shelfhold.library.adapters.export_source import (
     upgrade_source,
     variant_contents,
 )
+from shelfhold.library.adapters.import_meta import Probe, probe_file
 from shelfhold.library.adapters.import_scan import (
     ImportFolder,
     ImportFolderOverlapError,
@@ -241,6 +242,15 @@ from shelfhold.library.domain.failures import (
     TombstonedContentError,
     VariantAlreadyStoredError,
 )
+from shelfhold.library.domain.import_layout import (
+    Embedded,
+    Placement,
+    authors_compatible,
+    canonical_number,
+    name_key,
+    place_file,
+    series_key,
+)
 from shelfhold.library.domain.irreplaceable import (
     CANDIDATE_AFTER,
     CONFIRMATION_CODE,
@@ -428,6 +438,7 @@ __all__ = [
     "Derivative",
     "DownloadTicket",
     "EchoOfOwnExport",
+    "Embedded",
     "EmptyRefError",
     "EpubIngested",
     "EpubRefusedError",
@@ -463,6 +474,8 @@ __all__ = [
     "Pending",
     "PinnedCopy",
     "PlaceRef",
+    "Placement",
+    "Probe",
     "PurgeAuthorization",
     "PurgeCandidate",
     "PurgeDone",
@@ -541,6 +554,7 @@ __all__ = [
     "adopted_original_unprotected",
     "alias_family",
     "audit_repair_archive",
+    "authors_compatible",
     "backlog_row",
     "bin_entry",
     "binding_warning",
@@ -549,6 +563,7 @@ __all__ = [
     "bulk",
     "byte_sources",
     "cache_state",
+    "canonical_number",
     "check_add_fits",
     "clear_page_issue",
     "closed_request_ids",
@@ -607,6 +622,7 @@ __all__ = [
     "meta_path",
     "meta_rel",
     "migrate_received_dirs",
+    "name_key",
     "normalizers_of",
     "note_page_issue",
     "oldest_first",
@@ -618,8 +634,10 @@ __all__ = [
     "page_issue_for",
     "parse_policy",
     "payload_hash_at",
+    "place_file",
     "plan_batch",
     "plan_version",
+    "probe_file",
     "purge_caches",
     "readable_unit_ids",
     "receive_cbz",
@@ -646,6 +664,7 @@ __all__ = [
     "roots_holding_library_copies",
     "safe_fold",
     "safe_to_clean",
+    "series_key",
     "servable_epub",
     "sniff_kind",
     "source_format",

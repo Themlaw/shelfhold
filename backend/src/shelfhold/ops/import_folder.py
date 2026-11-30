@@ -10,7 +10,7 @@ not a reserved action by itself: the one deletion is the folder's own, classed i
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
@@ -18,10 +18,12 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 import structlog
 
-from shelfhold.acquisition.public import ImportTargets, TreeTargets
+from shelfhold.acquisition.public import ImportRegroup, ImportTargets, TreeTargets
 from shelfhold.export.application.intents import IntentJournal
 from shelfhold.export.application.locks import work_lock_for
 from shelfhold.i18n import t
+from shelfhold.infrastructure.cover_store import CoverStore
+from shelfhold.infrastructure.imaging import ImageKind, ImageRejected, make_thumbnail
 from shelfhold.infrastructure.packaging.cbz import PageTarget
 from shelfhold.infrastructure.schema import catalog
 from shelfhold.library.public import (
@@ -51,11 +53,27 @@ __all__ = ["ImportOps"]
 log = structlog.get_logger()
 OFF = "import.not_configured"
 TREE_BAD = "import.tree_unreadable"
+COVER_MAX_EDGE = 1200  # the same edge as the cover a provider hands over
 
 
 @contextmanager
 def _no_hold(_work_id: str) -> Iterator[None]:
     yield
+
+
+def cover_maker(data_dir: Path) -> Callable[[bytes], str | None]:
+    """The first page of a file, decoded and re-encoded by the worker (never served as it is) and
+    kept under `/data/covers`: its reference, or None for a page the worker refuses."""
+    store = CoverStore(data_dir)
+
+    def make(data: bytes) -> str | None:
+        try:
+            thumbnail = make_thumbnail(data, ImageKind.COVER, max_edge=COVER_MAX_EDGE, fmt="webp")
+        except (ImageRejected, OSError, ValueError):
+            return None
+        return store.put(thumbnail.data)
+
+    return make
 
 
 class StoreRouter:
@@ -120,7 +138,9 @@ class ImportOps:
         folder = self.folder
         if folder is None:
             raise CodedRefusal(OFF, t("errors.import.not_configured.title"))
-        targets = ImportTargets(comp.engine, comp.clock)
+        targets = ImportTargets(
+            comp.engine, comp.clock, make_cover=cover_maker(comp.settings.data_dir)
+        )
         settings = comp.settings
         yield ImportFolder(
             folder, engine=comp.engine, fsops=w.fsops, store=StoreRouter(comp, w),
@@ -147,6 +167,23 @@ class ImportOps:
             suggest_on_arrival(comp)  # EF-BIB-004: an identical title is suggested, not merged
             self._match_requests([o.unit_id for o in outcomes if o.state == "stored"])
         return report
+
+    def regroup(self, *, apply: bool = False, budget_s: float | None = 20.0) -> dict[str, Any]:
+        """`import regroup [--apply]`: the files imported one by one, gathered in series. Without
+        `apply` the plan only; with it, one transaction per series within the time budget, and
+        `remaining` says how many series a next call still has to do."""
+        comp = self._comp
+        with comp.write_context() as w:
+            service = ImportRegroup(
+                comp.engine,
+                comp.clock,
+                store_dir=comp.settings.store_dir,
+                received_path=w.received_path,
+                make_cover=cover_maker(comp.settings.data_dir),
+            )
+            if not apply:
+                return {"applied": False, **service.plan().view()}
+            return {"applied": True, **service.apply(budget_s=budget_s).view()}
 
     def _match_requests(self, unit_ids: list[str | None]) -> None:
         """EF-USR-019: what was filed answers the requests put aside to be bought or borrowed.
