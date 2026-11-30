@@ -17,6 +17,7 @@ from typing import Any, Final, Literal
 import sqlalchemy as sa
 from sqlalchemy import Connection, Engine
 
+from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.schema import acquisition, export, identity, platform
 from shelfhold.ops.status import jurisdiction_report
 
@@ -64,15 +65,14 @@ def _read_choices(connection: Connection) -> dict[str, str]:
     }
 
 
-def _write_choices(engine: Engine, choices: dict[str, str]) -> None:
+def _write_choices(connection: Connection, choices: dict[str, str]) -> None:
     value = json.dumps(dict(sorted(choices.items())))
     table = platform.app_setting
-    with engine.begin() as connection:
-        updated = connection.execute(
-            sa.update(table).where(table.c.key == CHOICES_KEY).values(value=value)
-        )
-        if updated.rowcount == 0:
-            connection.execute(sa.insert(table).values(key=CHOICES_KEY, value=value))
+    updated = connection.execute(
+        sa.update(table).where(table.c.key == CHOICES_KEY).values(value=value)
+    )
+    if updated.rowcount == 0:
+        connection.execute(sa.insert(table).values(key=CHOICES_KEY, value=value))
 
 
 def set_choice(engine: Engine, step: str, choice: str) -> None:
@@ -82,19 +82,19 @@ def set_choice(engine: Engine, step: str, choice: str) -> None:
         raise ValueError("unknown step")
     if choice not in _CHOICES or (choice == "chosen" and step not in _CHOSEN_ALLOWED):
         raise ValueError("unknown choice")
-    with engine.connect() as connection:
+    with write_transaction(engine) as connection:  # read and write under the lock: no lost choice
         choices = _read_choices(connection)
-    choices[step] = choice
-    _write_choices(engine, choices)
+        choices[step] = choice
+        _write_choices(connection, choices)
 
 
 def clear_choice(engine: Engine, step: str) -> None:
     if step not in STEP_IDS or step in _REQUIRED:
         raise ValueError("unknown step")
-    with engine.connect() as connection:
+    with write_transaction(engine) as connection:
         choices = _read_choices(connection)
-    if choices.pop(step, None) is not None:
-        _write_choices(engine, choices)
+        if choices.pop(step, None) is not None:
+            _write_choices(connection, choices)
 
 
 def _count(connection: Connection, query: sa.Select[Any]) -> int:
