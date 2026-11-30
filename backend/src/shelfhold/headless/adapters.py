@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -21,6 +22,7 @@ from shelfhold.export.targets.kavita.routes import (
     DELETE_AUTH_KEY,
     LIST_AUTH_KEYS,
     LOGIN,
+    USERS,
 )
 from shelfhold.export.targets.komga.client import KomgaClient
 from shelfhold.export.targets.komga.credentials import KomgaKey
@@ -45,6 +47,25 @@ def _json(body: bytes) -> dict[str, Any]:
     return loaded if isinstance(loaded, dict) else {}
 
 
+# What a Kavita that only takes OIDC answers to a password: its own words differ from one release to
+# the next, so the sentence is recognised by what it says (password / disabled / OIDC), not quoted.
+_PASSWORD_DISABLED = re.compile(
+    r"password.{0,60}(disabled|not allowed|oidc)|oidc|disabled.{0,40}password", re.I
+)
+
+
+def _login_refusal(login: Any) -> TargetExchangeFailed:
+    """The refusal of a password login: told apart from a wrong password when Kavita says that
+    passwords are not taken at all (Kavita 0.9.1 and later, behind an OIDC provider)."""
+    if login.status in (400, 401, 403):
+        text = login.body[:2000].decode("utf-8", "replace")
+        if _PASSWORD_DISABLED.search(text):
+            return TargetExchangeFailed(
+                "Kavita does not take passwords", reason="password_disabled"
+            )
+    return TargetExchangeFailed("Kavita refused these credentials", reason="password_refused")
+
+
 FetcherFactory = Callable[[str], GuardedFetcher]  # the address the admin gave -> its Fetcher
 
 
@@ -64,7 +85,33 @@ class HttpKavitaKeyExchange:
                 self._exchange(fetcher, url.rstrip("/"), username, password, key_name, expires_days)
             )
         except FetchError:  # unreachable, refused by the SSRF guard or by the DNS blocklist
-            raise TargetExchangeFailed("Kavita cannot be reached at this address") from None
+            raise TargetExchangeFailed(
+                "Kavita cannot be reached at this address", reason="unreachable"
+            ) from None
+
+    def exchange_with_key(
+        self, *, url: str, api_key: str, key_name: str, expires_days: int
+    ) -> ExchangedKey:
+        try:
+            fetcher = self._fetchers(url)
+            return asyncio.run(
+                self._exchange_key(fetcher, url.rstrip("/"), api_key, key_name, expires_days)
+            )
+        except FetchError:
+            raise TargetExchangeFailed(
+                "Kavita cannot be reached at this address", reason="unreachable"
+            ) from None
+
+    def revoke_with_key(self, *, url: str, api_key: str, key: str, key_name: str) -> bool:
+        try:
+            fetcher = self._fetchers(url)
+            return asyncio.run(
+                self._revoke(fetcher, url.rstrip("/"), "", "", key, key_name, api_key=api_key)
+            )
+        except FetchError:
+            raise TargetExchangeFailed(
+                "Kavita cannot be reached at this address", reason="unreachable"
+            ) from None
 
     def revoke(self, *, url: str, username: str, password: str, key: str, key_name: str) -> bool:
         try:
@@ -144,12 +191,19 @@ class HttpKavitaKeyExchange:
             await fetcher.aclose()
 
     async def _revoke(
-        self, fetcher: GuardedFetcher, base: str, username: str, password: str, key: str, name: str
+        self,
+        fetcher: GuardedFetcher,
+        base: str,
+        username: str,
+        password: str,
+        key: str,
+        name: str,
+        *,
+        api_key: str | None = None,
     ) -> bool:
         try:
-            login = await fetcher.post(
-                base + LOGIN.path, json={"username": username, "password": password}
-            )
+            body = {"apiKey": api_key} if api_key else {"username": username, "password": password}
+            login = await fetcher.post(base + LOGIN.path, json=body)
             token = _json(login.body).get("token") if login.status == 200 else None
             if not isinstance(token, str) or not token:
                 raise TargetExchangeFailed("Kavita refused these credentials")
@@ -200,7 +254,45 @@ class HttpKavitaKeyExchange:
         )
         token = _json(login.body).get("token") if login.status == 200 else None
         if not isinstance(token, str) or not token:
-            raise TargetExchangeFailed("Kavita refused these credentials")
+            raise _login_refusal(login)
+        return await self._create_key(
+            fetcher, base, token, key_name, expires_days, _json(login.body).get("username")
+        )
+
+    async def _exchange_key(
+        self, fetcher: GuardedFetcher, base: str, api_key: str, key_name: str, expires_days: int
+    ) -> ExchangedKey:
+        """The pasted Auth Key signs in, for this call only: it is never sealed nor logged (the
+        guarded fetcher names the route and never the body)."""
+        try:
+            login = await fetcher.post(base + LOGIN.path, json={"apiKey": api_key})
+            document = _json(login.body)
+            token = document.get("token") if login.status == 200 else None
+            if not isinstance(token, str) or not token:
+                raise TargetExchangeFailed("Kavita refused this key", reason="key_refused")
+            auth = {"Authorization": f"Bearer {token}"}
+            probe = await fetcher.get(base + USERS.path, headers=auth)  # an administrator's route
+            if probe.status in (401, 403):
+                raise TargetExchangeFailed(
+                    "this key does not belong to an administrator", reason="not_admin"
+                )
+            if probe.status != 200:
+                raise TargetExchangeFailed("Kavita did not answer the check", reason="key_refused")
+            return await self._create_key(
+                fetcher, base, token, key_name, expires_days, document.get("username")
+            )
+        finally:
+            await fetcher.aclose()
+
+    async def _create_key(
+        self,
+        fetcher: GuardedFetcher,
+        base: str,
+        token: str,
+        key_name: str,
+        expires_days: int,
+        username: object,
+    ) -> ExchangedKey:
         expires = self._now() + timedelta(days=expires_days)
         created = await fetcher.post(
             base + CREATE_AUTH_KEY.path,
@@ -210,7 +302,9 @@ class HttpKavitaKeyExchange:
         document = _json(created.body)
         key = document.get("key") if created.status == 200 else None
         if not isinstance(key, str) or not key:
-            raise TargetExchangeFailed("Kavita did not create the key (is the account an admin?)")
+            raise TargetExchangeFailed(
+                "Kavita did not create the key (is the account an admin?)", reason="key_not_created"
+            )
         info = await fetcher.get(base + SERVER_INFO, headers={"x-api-key": key})
         version = _json(info.body).get("kavitaVersion") if info.status == 200 else None
         raw = document.get("expiresAtUtc")
@@ -224,6 +318,7 @@ class HttpKavitaKeyExchange:
             when,
             version if isinstance(version, str) else None,
             key_id if isinstance(key_id, int) else None,
+            username if isinstance(username, str) and username else None,
         )
 
 

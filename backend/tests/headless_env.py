@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy import Engine
 
 from shelfhold.config import Settings
-from shelfhold.headless import ExchangedKey, HeadlessAdmin
+from shelfhold.headless import ExchangedKey, HeadlessAdmin, TargetExchangeFailed
 from shelfhold.headless.wiring import shelf_linker
 from shelfhold.infrastructure.db import create_db_engine
 from shelfhold.infrastructure.migrate import migrate
@@ -36,6 +36,23 @@ class FakeKavitaExchange:
 
     calls: list[dict[str, object]] = field(default_factory=list)
     revoked: list[dict[str, object]] = field(default_factory=list)
+    refuse_with: str | None = None  # a `reason` of `TargetExchangeFailed`: the next exchange fails
+
+    def exchange_with_key(
+        self, *, url: str, api_key: str, key_name: str, expires_days: int
+    ) -> ExchangedKey:
+        self.calls.append(
+            {"url": url, "api_key": api_key, "key_name": key_name, "expires_days": expires_days}
+        )  # fmt: skip
+        if self.refuse_with is not None:
+            raise TargetExchangeFailed("refused", reason=self.refuse_with)
+        return ExchangedKey(
+            KAVITA_KEY, NOW + timedelta(days=expires_days), "0.9.1.4", username="reader-admin"
+        )
+
+    def revoke_with_key(self, *, url: str, api_key: str, key: str, key_name: str) -> bool:
+        self.revoked.append({"url": url, "api_key": api_key, "key": key, "key_name": key_name})
+        return True
 
     def exchange(
         self, *, url: str, username: str, password: str, key_name: str, expires_days: int
@@ -44,6 +61,8 @@ class FakeKavitaExchange:
             {"url": url, "username": username, "password": password, "key_name": key_name,
              "expires_days": expires_days}
         )  # fmt: skip
+        if self.refuse_with is not None:
+            raise TargetExchangeFailed("refused", reason=self.refuse_with)
         return ExchangedKey(KAVITA_KEY, NOW + timedelta(days=expires_days), "0.9.1.4")
 
     def revoke(self, *, url: str, username: str, password: str, key: str, key_name: str) -> bool:

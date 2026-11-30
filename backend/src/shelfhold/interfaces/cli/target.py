@@ -32,8 +32,10 @@ def register(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     kinds = add.add_subparsers(dest="target_kind", required=True)
     kavita = kinds.add_parser("kavita", help=t("cli.target_add_kavita_help"), allow_abbrev=False)
     kavita.add_argument("--url", required=True, help=t("cli.target_url_help"))
-    kavita.add_argument("--user", required=True, help=t("cli.target_user_help"))
-    kavita.add_argument("--password-file", required=True, help=t("cli.target_password_file_help"))
+    kavita.add_argument("--user", help=t("cli.target_user_help"))
+    secret = kavita.add_mutually_exclusive_group(required=True)
+    secret.add_argument("--password-file", help=t("cli.target_password_file_help"))
+    secret.add_argument("--api-key-file", help=t("cli.target_api_key_file_help"))
     kavita.add_argument("--name", default="kavita", help=t("cli.target_name_help"))
     kavita.add_argument("--path-map", help=t("cli.target_path_map_help"))
     kavita.add_argument("--accept-admin-risk", action="store_true",
@@ -80,7 +82,9 @@ def register(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     rotate = actions.add_parser("rotate-key", help=t("ops.help_target_rotate_key"),
                                 allow_abbrev=False)  # fmt: skip
     rotate.add_argument("target_id")
-    rotate.add_argument("--password-file", required=True, help=t("cli.target_password_file_help"))
+    rotating = rotate.add_mutually_exclusive_group(required=True)
+    rotating.add_argument("--password-file", help=t("cli.target_password_file_help"))
+    rotating.add_argument("--api-key-file", help=t("cli.target_api_key_file_help"))
     rotate.set_defaults(handler=run_rotate_key, configure_logging=False)
 
 
@@ -93,8 +97,11 @@ def run_add_kavita(args: argparse.Namespace, resolved: ResolvedSettings) -> int:
 
 @headless_command
 def _add(args: argparse.Namespace, commands: HeadlessCommands) -> int:
+    by_key = bool(args.api_key_file)
+    if not by_key and not args.user:
+        return fail(t("headless.user_needed"))
     try:
-        password = read_secret(args.password_file)
+        password = read_secret(args.api_key_file if by_key else args.password_file)
     except (OSError, UnicodeDecodeError) as error:
         return fail(t("headless.secret_unreadable", detail=error))
     try:
@@ -102,10 +109,16 @@ def _add(args: argparse.Namespace, commands: HeadlessCommands) -> int:
     except ValueError:
         return fail(t("headless.path_map_invalid"))
     try:
-        added = commands.target_add_kavita(
-            name=args.name, url=args.url, username=args.user, password=password,
-            accept_admin_risk=True, path_map=path_map,
-        )  # fmt: skip
+        if by_key:  # an Auth Key made in Kavita: it signs in once, only Shelfhold's own key is kept
+            added = commands.target_add_kavita(
+                name=args.name, url=args.url, accept_admin_risk=True, path_map=path_map,
+                api_key=password,
+            )  # fmt: skip
+        else:
+            added = commands.target_add_kavita(
+                name=args.name, url=args.url, username=args.user, password=password,
+                accept_admin_risk=True, path_map=path_map,
+            )  # fmt: skip
     except AdminRiskNotAccepted:  # unreachable here, the flag is checked above
         return fail(t("headless.admin_risk_warning"))
     if added.created:
@@ -204,10 +217,12 @@ def run_reconnect(args: argparse.Namespace, channel: OpsChannel) -> int:
 
 @ops_command
 def run_rotate_key(args: argparse.Namespace, channel: OpsChannel) -> int:
+    by_key = bool(args.api_key_file)
     try:
-        password = read_secret(args.password_file)
+        secret = read_secret(args.api_key_file if by_key else args.password_file)
     except (OSError, UnicodeDecodeError) as error:
         return fail(t("headless.secret_unreadable", detail=error))
-    channel.call("ops.target_rotate_key", target_id=args.target_id, password=password)
+    given = {"api_key" if by_key else "password": secret}
+    channel.call("ops.target_rotate_key", target_id=args.target_id, **given)
     print(t("ops.key_rotated"))
     return 0

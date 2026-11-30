@@ -23,6 +23,7 @@
   target_url_help = "Kavita server address (http(s)://host[:port])."
   target_user_help = "Dedicated Kavita account (administrator)."
   target_password_file_help = "File containing the password; “-” for standard input (never as an argument)."
+  target_api_key_file_help = "File containing an Auth Key created in Kavita (Settings, Auth Keys), for a Kavita that does not take passwords; “-” for standard input. Shelfhold uses it once to create its own key and does not keep it."
   target_name_help = "Destination name (default: kavita)."
   target_path_map_help = "Path table in JSON: [{{\"local\": \"/library/manga\", \"remote\": \"/manga\"}}]."
   target_add_komga_help = "Adds a Komga: the API key of a dedicated administrator account, sealed, never read back."
@@ -2559,6 +2560,30 @@
     action = "Check the address, account (administrator) and password; nothing was recorded."
     cause = "Kavita refused the exchange: incorrect address, account that is not an administrator or incorrect password."
 
+  [errors."target.exchange_failed".reasons.unreachable]
+    action = "Check the address (the one Shelfhold must reach from its own network, for example the name of the Kavita container) and that Kavita is running."
+    cause = "Shelfhold could not reach Kavita at this address."
+
+  [errors."target.exchange_failed".reasons.password_refused]
+    action = "Check the account name and password, or sign in with a key created in Kavita (Settings, Auth Keys)."
+    cause = "Kavita refused the account name or the password."
+
+  [errors."target.exchange_failed".reasons.password_disabled]
+    action = "Use a key: create one in Kavita (Settings, Auth Keys) and paste it here."
+    cause = "Your Kavita does not accept passwords (OIDC sign-in): only a key can open the connection."
+
+  [errors."target.exchange_failed".reasons.key_refused]
+    action = "Create a new key in Kavita (Settings, Auth Keys), copy it whole and paste it here."
+    cause = "Kavita did not recognise this key: it is wrong, expired or deleted."
+
+  [errors."target.exchange_failed".reasons.not_admin]
+    action = "Create the key from an administrator account of Kavita."
+    cause = "This key opens an account that is not an administrator: Shelfhold cannot create its own key with it."
+
+  [errors."target.exchange_failed".reasons.key_not_created]
+    action = "Check that the account is an administrator and that Kavita allows creating keys (version 0.9.1 or later), then try again. The key you pasted was not kept."
+    cause = "Kavita refused to create the key of Shelfhold's own: Shelfhold never keeps the key you pasted in its place."
+
   [errors."target.conflict"]
     title = "A destination with this name exists with another address."
     action = "Choose another name or correct the address in the file."
@@ -2950,6 +2975,7 @@
   auth_mode_unsupported = "Suwayomi uses the authentication mode “{mode}”: mode not supported in this version. Switch Suwayomi to “basic_auth”, “ui_login” (service account) or without authentication, then rerun the command."
   update_filters_blocking = "Suwayomi global update settings ({settings}) exclude unread or unstarted series: Suwayomi would never refresh followed series. Disable them in Suwayomi (Settings, Library, global update), or ask Shelfhold to disable them with --fix-suwayomi-settings (only Shelfhold write in Suwayomi settings, logged), then run the command again."
   secret_unreadable = "Impossible to read the secret: {detail}."
+  user_needed = "Give the Kavita account with --user, or a key with --api-key-file."
   secret_file_world_readable = "The file {path} is readable by everyone: restrict it (chmod 600)."
   secret_key_needs_file = "{name} is a secret: provide it with --value-file (file or “-”), never as an argument."
   value_or_file = "Give a value or --value-file, not both."

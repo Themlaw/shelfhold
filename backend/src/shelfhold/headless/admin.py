@@ -100,6 +100,7 @@ from shelfhold.i18n import t
 from shelfhold.infrastructure.clock import Clock
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.ids import new_ulid
+from shelfhold.infrastructure.logging import register_secret_value
 from shelfhold.infrastructure.secrets import registry
 from shelfhold.infrastructure.secrets.vault import SecretVault
 from shelfhold.integrations.apprise.channels import ChannelStore
@@ -156,6 +157,15 @@ class SourceAdded:
     plugin_id: str
     auth_mode: str
     created: bool
+
+
+@dataclass(frozen=True)
+class SourceTested:
+    """What a look at a Suwayomi found, with nothing stored."""
+
+    auth_mode: str
+    roles_unverified: bool  # `ui_login`: the rights of the service account cannot be read
+    blocking_filters: tuple[str, ...]  # the global update settings that leave out unread series
 
 
 @dataclass(frozen=True)
@@ -551,14 +561,20 @@ class HeadlessAdmin:
         *,
         name: str,
         url: str,
-        username: str,
-        password: str,
+        username: str = "",
+        password: str = "",
         accept_admin_risk: bool,
         path_map: PathMapSpec | None = None,
         actor: Actor | None = None,
+        api_key: str | None = None,
     ) -> TargetAdded:
         """`actor` is the audit actor behind a server call; offline, the host user's uid goes in
-        the target of the audit row (ENF-SEC-013: the accepted risk is journaled)."""
+        the target of the audit row (ENF-SEC-013: the accepted risk is journaled).
+
+        `api_key`: an Auth Key the admin created in Kavita, for a Kavita that takes no password
+        (OIDC only). It signs in once to create the key of Shelfhold's own and is never kept."""
+        if api_key is None and not (username and password):
+            raise InvalidConfigValue("a Kavita target needs an account and its password, or a key")
         clean_url = _target_url(url)
         entries = (
             _normalise_path_map(path_map) if path_map is not None else self._default_path_map()
@@ -575,10 +591,17 @@ class HeadlessAdmin:
             return TargetAdded(existing.id, name, False)
         if not accept_admin_risk:  # before anything leaves: the warning is the whole answer
             raise AdminRiskNotAccepted
-        exchanged = self._kavita.exchange(
-            url=clean_url, username=username, password=password, key_name=KEY_NAME,
-            expires_days=KEY_DAYS,
-        )  # fmt: skip
+        if api_key is not None:
+            register_secret_value(api_key)  # scrubbed by value from every later log line
+            exchanged = self._kavita.exchange_with_key(
+                url=clean_url, api_key=api_key, key_name=KEY_NAME, expires_days=KEY_DAYS
+            )
+            username = exchanged.username or ""
+        else:
+            exchanged = self._kavita.exchange(
+                url=clean_url, username=username, password=password, key_name=KEY_NAME,
+                expires_days=KEY_DAYS,
+            )  # fmt: skip
         # From here the key exists in Kavita. If it cannot be kept, it is orphaned there: the
         # error names it so that the admin can revoke it (Kavita, user settings, auth keys).
         target_id = new_ulid()
@@ -808,25 +831,38 @@ class HeadlessAdmin:
 
     # -- the exits of EF-INT-023 that renew a credential ---------------------------------------
 
-    def target_rotate_key(self, *, target: str, password: str) -> TargetAdded:
+    def target_rotate_key(
+        self, *, target: str, password: str = "", api_key: str | None = None
+    ) -> TargetAdded:
         """`target rotate-key`: a new named key from the dedicated admin account, sealed in place
-        of the old one, which Kavita lets expire; the J-14 / J-1 notices start over."""
+        of the old one, which Kavita lets expire; the J-14 / J-1 notices start over. With an
+        `api_key` (an Auth Key the admin created in Kavita) instead of the password, for a Kavita
+        that takes no password: it signs in for this call only and is never kept."""
         with self._engine.connect() as connection:
             row = records.kavita_target(connection, target)
         if row is None:
             raise UnknownTarget(f"no Kavita target {target!r}")
         username = str(row.config.get("username", ""))
-        if not username:
+        if api_key is None and not username:
             raise InvalidConfigValue("this target has no recorded account: add it again")
+        if api_key is None and not password:
+            raise InvalidConfigValue("a password or a key is needed")
         with self._engine.connect() as connection:
             old_key = load_admin_key(self._vault, connection, row.id).reveal()
         old_name = str(row.config.get("key_name", KEY_NAME))
         stamp = self._clock.now().strftime("%Y%m%d")
         new_name = f"{KEY_NAME}-{stamp}"
-        exchanged = self._kavita.exchange(
-            url=str(row.config["url"]), username=username, password=password,
-            key_name=new_name, expires_days=KEY_DAYS,
-        )  # fmt: skip
+        if api_key is not None:
+            register_secret_value(api_key)
+            exchanged = self._kavita.exchange_with_key(
+                url=str(row.config["url"]), api_key=api_key, key_name=new_name,
+                expires_days=KEY_DAYS,
+            )  # fmt: skip
+        else:
+            exchanged = self._kavita.exchange(
+                url=str(row.config["url"]), username=username, password=password,
+                key_name=new_name, expires_days=KEY_DAYS,
+            )  # fmt: skip
         expires_at = exchanged.expires_at.isoformat() if exchanged.expires_at else None
         with write_transaction(self._engine) as connection:
             registry.register_active_key(connection, self._vault.keyring)
@@ -842,10 +878,16 @@ class HeadlessAdmin:
             health.refresh_waiting()
             save_health(connection, row.id, health)
         try:  # the new key is sealed: a failed revocation leaves the old one to expire
-            revoked = self._kavita.revoke(
-                url=str(row.config["url"]), username=username, password=password,
-                key=old_key, key_name="" if old_name == new_name else old_name,
-            )  # fmt: skip
+            if api_key is not None:
+                revoked = self._kavita.revoke_with_key(
+                    url=str(row.config["url"]), api_key=api_key, key=old_key,
+                    key_name="" if old_name == new_name else old_name,
+                )  # fmt: skip
+            else:
+                revoked = self._kavita.revoke(
+                    url=str(row.config["url"]), username=username, password=password,
+                    key=old_key, key_name="" if old_name == new_name else old_name,
+                )  # fmt: skip
         except TargetExchangeFailed:
             revoked = False
         _log.info("headless.target_key_rotated", name=row.name, old_key_revoked=revoked)
@@ -953,7 +995,7 @@ class HeadlessAdmin:
             auth_time=actor.auth_time if actor else None,
         )
 
-    def source_confirm_roles(self) -> bool:
+    def source_confirm_roles(self, *, actor: Actor | None = None) -> bool:
         """`source confirm-roles`: the admin vouches that the service account of a `ui_login`
         Suwayomi has minimal rights (the server exposes no role to check). Clears the
         `roles_unverified` warning of `status`; audited. False when nothing was to confirm."""
@@ -963,19 +1005,16 @@ class HeadlessAdmin:
                 return False
             settings = {k: v for k, v in row.settings.items() if k != "roles_unverified"}
             records.update_source(connection, settings, self._clock.now())
-            self._audit_source(connection, ROLES_CONFIRMED_ACTION)
+            self._audit_source(connection, ROLES_CONFIRMED_ACTION, actor)
         return True
 
     # -- source add suwayomi ------------------------------------------------------------------
 
-    def source_add_suwayomi(
-        self,
-        *,
-        url: str,
-        secret: str | None,
-        fix_suwayomi_settings: bool = False,
-        actor: Actor | None = None,
-    ) -> SourceAdded:
+    def _probe_suwayomi(
+        self, url: str, secret: str | None
+    ) -> tuple[str, str, str | None, str | None]:
+        """Look at the server: its address, the way it asks to sign in, the account. Nothing is
+        stored. `SourceUnreachable`, `InvalidConfigValue`, `SourceAuthModeUnsupported`."""
         clean_url = _suwayomi_address(url)
         username: str | None = None
         password: str | None = None
@@ -1000,6 +1039,27 @@ class HeadlessAdmin:
             raise SourceAuthModeUnsupported(t("headless.auth_mode_unsupported", mode=mode))
         if mode in ("basic_auth", "ui_login") and not (username and password):
             raise InvalidConfigValue("this server needs a user:password secret")
+        return clean_url, mode, username, password
+
+    def source_test_suwayomi(self, *, url: str, secret: str | None) -> SourceTested:
+        """The same look as `source add`, without adding anything: the screen's « Tester la
+        connexion ». The update filters that block are reported, never switched off."""
+        _url, mode, _user, _password = self._probe_suwayomi(url, secret)
+        return SourceTested(
+            auth_mode=mode,
+            roles_unverified=mode == "ui_login" and not self._suwayomi.roles_verified,
+            blocking_filters=tuple(self._suwayomi.blocking_filters),
+        )
+
+    def source_add_suwayomi(
+        self,
+        *,
+        url: str,
+        secret: str | None,
+        fix_suwayomi_settings: bool = False,
+        actor: Actor | None = None,
+    ) -> SourceAdded:
+        clean_url, mode, username, password = self._probe_suwayomi(url, secret)
         if self._suwayomi.blocking_filters and fix_suwayomi_settings:
             # Owner decision 2026-11-12: the admin confirmed; the only write in Suwayomi's
             # settings. The audit row comes first and stands alone: whatever happens to the

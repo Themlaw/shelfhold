@@ -102,6 +102,7 @@ from shelfhold.ops.revisions import RevisionOps
 from shelfhold.ops.roots import RootOps
 from shelfhold.ops.series_migration import SeriesMigrationOps
 from shelfhold.ops.sheet import SheetOps
+from shelfhold.ops.source_list import SourceListOps
 from shelfhold.ops.source_migration import SourceMigrationOps
 from shelfhold.ops.status import (
     UNKNOWN_LANGUAGE,
@@ -120,6 +121,7 @@ from shelfhold.ops.status import (
     unverifiable_download_dirs,
     wal_pending_report,
 )
+from shelfhold.ops.target_list import TargetListOps
 from shelfhold.ops.wizard import WizardOps
 from shelfhold.ops.work_merge import WorkMergeOps
 
@@ -230,6 +232,8 @@ class OpsServices:
         assembly: VolumeAssemblyOps | None = None,
         normalize: NormalizeOps | None = None,
         source_migration: SourceMigrationOps | None = None,
+        source_list: SourceListOps | None = None,
+        target_list: TargetListOps | None = None,
         plugin_migration: PluginMigrationOps | None = None,
         series_migration: SeriesMigrationOps | None = None,
         meta: MetaOps | None = None,
@@ -282,6 +286,8 @@ class OpsServices:
         self._assembly = assembly
         self._normalize = normalize
         self._source_migration = source_migration
+        self._source_list = source_list
+        self._target_list = target_list
         self._plugin_migration = plugin_migration
         self._series_migration = series_migration
         self._meta = meta
@@ -667,10 +673,15 @@ class OpsServices:
             raise ExitUnavailableError("this instance has no Kavita connection")
         self._targets.reconnect(target_id)
 
-    def target_rotate_key(self, target: str, *, password: str) -> None:
+    def target_rotate_key(
+        self, target: str, *, password: str = "", api_key: str | None = None
+    ) -> None:
         if self._headless is None:
             raise ExitUnavailableError("the configuration facade is not connected")
-        self._headless.target_rotate_key(target=target, password=password)
+        if api_key is not None:  # an Auth Key instead of the password (a Kavita without passwords)
+            self._headless.target_rotate_key(target=target, api_key=api_key)
+        else:
+            self._headless.target_rotate_key(target=target, password=password)
 
     # -- sources -------------------------------------------------------------------------------
 
@@ -1028,6 +1039,20 @@ class OpsServices:
         if self._source_migration is None:
             raise ExitUnavailableError("the identity migration of a source is not connected")
         return self._source_migration
+
+    @property
+    def sources(self) -> SourceListOps:
+        """The list of the sources of the instance, with their state (the screen "Sources")."""
+        if self._source_list is None:
+            raise ExitUnavailableError("the list of the sources is not connected")
+        return self._source_list
+
+    @property
+    def target_overview(self) -> TargetListOps:
+        """The address, account, key expiry and folders of each destination server."""
+        if self._target_list is None:
+            raise ExitUnavailableError("the list of the destination servers is not connected")
+        return self._target_list
 
     @property
     def plugin_migration(self) -> PluginMigrationOps:

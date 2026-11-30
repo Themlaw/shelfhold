@@ -22,6 +22,7 @@ target_add_kavita_help = "Ajoute un Kavita : échange le compte contre une clé 
 target_url_help = "Adresse du serveur Kavita (http(s)://hôte[:port])."
 target_user_help = "Compte Kavita dédié (administrateur)."
 target_password_file_help = "Fichier contenant le mot de passe ; « - » pour l'entrée standard (jamais en argument)."
+target_api_key_file_help = "Fichier contenant une clé d'authentification créée dans Kavita (Réglages, Clés d'authentification), pour un Kavita qui n'accepte pas les mots de passe ; « - » pour l'entrée standard. Shelfhold s'en sert une fois pour créer sa propre clé et ne la garde pas."
 target_name_help = "Nom de la destination (défaut : kavita)."
 target_path_map_help = "Table de chemins en JSON : [{{\"local\": \"/library/manga\", \"remote\": \"/manga\"}}]."
 target_add_komga_help = "Ajoute un Komga : la clé d'API d'un compte administrateur dédié, scellée, jamais relue."
@@ -2644,6 +2645,7 @@ admin_risk_warning = "ATTENTION : la clé Kavita est celle d'un compte administr
 auth_mode_unsupported = "Suwayomi utilise le mode d'authentification « {mode} » : mode non pris en charge dans cette version. Passez Suwayomi en « basic_auth », en « ui_login » (compte de service) ou sans authentification, puis relancez la commande."
 update_filters_blocking = "Les réglages de mise à jour globale de Suwayomi ({settings}) excluent les séries non lues ou non commencées : Suwayomi ne rafraîchirait jamais les séries suivies. Désactivez-les dans Suwayomi (Paramètres, Bibliothèque, mise à jour globale), ou demandez à Shelfhold de les désactiver avec --fix-suwayomi-settings (seule écriture de Shelfhold dans les réglages de Suwayomi, journalisée), puis relancez la commande."
 secret_unreadable = "Impossible de lire le secret : {detail}."
+user_needed = "Indiquez le compte Kavita avec --user, ou donnez une clé avec --api-key-file."
 secret_file_world_readable = "Le fichier {path} est lisible par tous : restreignez-le (chmod 600)."
 secret_key_needs_file = "{name} est un secret : fournissez-le avec --value-file (fichier ou « - »), jamais en argument."
 value_or_file = "Donnez une valeur ou --value-file, pas les deux."
@@ -2676,6 +2678,30 @@ cause = "Kavita ne donne de clé qu'avec un compte administrateur : Shelfhold ne
 title = "L'échange du compte Kavita contre une clé nommée a échoué."
 action = "Vérifiez l'adresse, le compte (administrateur) et le mot de passe ; rien n'a été enregistré."
 cause = "Kavita a refusé l'échange : adresse incorrecte, compte qui n'est pas administrateur ou mot de passe erroné."
+
+[errors."target.exchange_failed".reasons.unreachable]
+action = "Vérifiez l'adresse (celle que Shelfhold doit joindre depuis son propre réseau, par exemple le nom du conteneur Kavita) et que Kavita tourne."
+cause = "Shelfhold n'a pas pu joindre Kavita à cette adresse."
+
+[errors."target.exchange_failed".reasons.password_refused]
+action = "Vérifiez le nom du compte et le mot de passe, ou connectez-vous avec une clé créée dans Kavita (Réglages, Clés d'authentification)."
+cause = "Kavita a refusé le nom de compte ou le mot de passe."
+
+[errors."target.exchange_failed".reasons.password_disabled]
+action = "Utilisez une clé : créez-en une dans Kavita (Réglages, Clés d'authentification) et collez-la ici."
+cause = "Votre Kavita n'accepte pas les mots de passe (connexion par OIDC) : seule une clé peut ouvrir la connexion."
+
+[errors."target.exchange_failed".reasons.key_refused]
+action = "Créez une nouvelle clé dans Kavita (Réglages, Clés d'authentification), copiez-la en entier et collez-la ici."
+cause = "Kavita n'a pas reconnu cette clé : elle est erronée, expirée ou supprimée."
+
+[errors."target.exchange_failed".reasons.not_admin]
+action = "Créez la clé depuis un compte administrateur de Kavita."
+cause = "Cette clé ouvre un compte qui n'est pas administrateur : Shelfhold ne peut pas créer sa propre clé avec."
+
+[errors."target.exchange_failed".reasons.key_not_created]
+action = "Vérifiez que le compte est administrateur et que Kavita accepte la création de clés (version 0.9.1 ou plus récente), puis recommencez. La clé que vous avez collée n'a pas été gardée."
+cause = "Kavita a refusé de créer la clé propre à Shelfhold : Shelfhold ne garde jamais la clé que vous avez collée à sa place."
 
 [errors."target.conflict"]
 title = "Une destination de ce nom existe avec une autre adresse."

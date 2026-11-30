@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from shelfhold.export.domain.bindings import BindingError
 from shelfhold.headless import HeadlessError
@@ -77,7 +77,17 @@ class RecheckOut(BaseModel):
 
 
 class RotateIn(BaseModel):
-    password: str = Field(min_length=1, repr=False)
+    """The account's password, or an Auth Key created in Kavita (a Kavita that takes no password);
+    neither is kept."""
+
+    password: str | None = Field(default=None, min_length=1, repr=False)
+    api_key: str | None = Field(default=None, min_length=1, repr=False)
+
+    @model_validator(mode="after")
+    def _one_way_in(self) -> "RotateIn":
+        if (self.password is None) == (self.api_key is None):
+            raise ValueError("a password or a key: one of the two")
+        return self
 
 
 class SecretIn(BaseModel):
@@ -216,7 +226,8 @@ def refusals() -> Iterator[None]:
     except OpsError as error:
         raise ProblemError(error.code, extensions=getattr(error, "extensions", None)) from None
     except (HeadlessError, BindingError) as error:
-        raise ProblemError(error.code) from None
+        reason = getattr(error, "reason", None)  # a closed word of the code (an exchange refused)
+        raise ProblemError(error.code, extensions={"reason": reason} if reason else None) from None
     except PluginFailed:
         raise ProblemError("plugin.failed") from None
 
@@ -348,7 +359,10 @@ def build_ops_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
         _principal: Annotated[Principal, Depends(_ROTATE_KEY)],
     ) -> Done:
         with refusals():
-            get_ops().target_rotate_key(target_id, password=body.password)
+            if body.api_key is not None:
+                get_ops().target_rotate_key(target_id, api_key=body.api_key)
+            else:
+                get_ops().target_rotate_key(target_id, password=body.password or "")
         return Done()
 
     @router.post(_path("source", "set-secret"))

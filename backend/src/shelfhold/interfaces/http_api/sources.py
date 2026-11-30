@@ -15,7 +15,7 @@ writes nothing, `confirm` is the fingerprint of a preview and applies exactly th
 
 import json
 from collections.abc import Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
@@ -41,6 +41,29 @@ class SeriesOut(BaseModel):
     source_key: str
     remote_id: str
     title: str
+
+
+class SourceStateOut(BaseModel):
+    """One source of the instance: what it is, whether it is on, whether it answers."""
+
+    key: str
+    kind: Literal["service", "library", "catalog", "builtin", "module"]
+    state: Literal["ok", "degraded", "paused", "off", "not_loaded"]
+    code: str | None = None  # the closed code of a degraded, paused or unloaded state
+    since: str | None = None
+    loaded: bool
+    active: bool  # switched on by the admin (`active_sources`, or added: Suwayomi)
+    family: bool  # open to the family search of a child (D13)
+    family_proposed: bool  # one of the free libraries a child may be given
+    reason: str | None = None  # why a module is not loaded, as the guard words it
+    auth_mode: str | None = None  # Suwayomi: how it asks to sign in
+    base_url: str | None = None  # Suwayomi: the address the admin gave
+    roles_unverified: bool = False  # Suwayomi: the rights of the service account are not confirmed
+    has_settings: bool
+
+
+class SourcesOut(BaseModel):
+    items: list[SourceStateOut]
 
 
 class SearchOut(BaseModel):
@@ -96,6 +119,12 @@ class MigrateIdsOut(BaseModel):
 
 def build_sources_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["sources"])
+
+    @router.get("/sources")
+    def list_sources(_admin: Admin) -> SourcesOut:
+        """Every source of the instance with its state: the screen "Sources" (admin only)."""
+        with refusals():
+            return SourcesOut(items=[SourceStateOut(**s) for s in get_ops().sources.listed()])
 
     @router.get("/sources/{source_key}/filters")
     def filters(source_key: str, _admin: Admin) -> dict[str, Any]:

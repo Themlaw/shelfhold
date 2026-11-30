@@ -134,11 +134,24 @@ class BindingsOut(BaseModel):
     destinations: list[BindingOut]
 
 
+class TargetRootOut(BaseModel):
+    local: str  # the folder as Shelfhold sees it
+    remote: str  # the same folder as the server sees it
+
+
 class TargetOut(BaseModel):
     id: str
     name: str
     kind: str
     partitioning: Literal["none", "library", "user"]
+    # what the screen of the readers adds (nothing secret; empty where the server says nothing)
+    url: str | None = None
+    account: str | None = None  # the dedicated account that holds the key
+    key_expires_at: str | None = None
+    waiting_state: str | None = None  # the closed code of what the server waits for
+    version: str | None = None
+    roots: list[TargetRootOut] = []
+    shelves: list[str] = []  # the shelves bound to it
 
 
 class TargetsOut(BaseModel):
@@ -152,13 +165,17 @@ def _admin_session(request: Request) -> Principal:
     return principal
 
 
-def build_targets_router(get_service: Callable[[], ShelfService]) -> APIRouter:
+def build_targets_router(
+    get_service: Callable[[], ShelfService],
+    get_overview: Callable[[], dict[str, dict[str, Any]]] | None = None,
+) -> APIRouter:
     """`GET /api/v1/targets`: the servers the shelves screen offers for a new binding (EF-EXP-002).
     An admin session: a key, a member and a child are refused. Nothing of the config."""
     router = APIRouter(prefix="/api/v1/targets", tags=["targets"])
 
     @router.get("")
     def list_targets(_principal: Principal = Depends(_admin_session)) -> TargetsOut:  # noqa: B008
+        more = get_overview() if get_overview is not None else {}
         return TargetsOut(
             items=[
                 TargetOut(
@@ -166,6 +183,7 @@ def build_targets_router(get_service: Callable[[], ShelfService]) -> APIRouter:
                     name=t.name,
                     kind=t.kind,
                     partitioning=t.partitioning,  # type: ignore[arg-type]
+                    **more.get(t.id, {}),
                 )
                 for t in get_service().list_targets()
             ]

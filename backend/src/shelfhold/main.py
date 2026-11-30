@@ -556,7 +556,10 @@ def create_app(
             ),
             ops_services,
         ),
-        build_targets_router(lambda: ShelfService(engine, clock=clock)),  # M4 L33a: the servers
+        build_targets_router(
+            lambda: ShelfService(engine, clock=clock),
+            lambda: ops_services().target_overview.overview(),
+        ),  # M4 L33a: the servers
         build_destinations_router(ops_services),
         build_destination_accounts_router(ops_services),  # M4 L12: a member's own Kavita key
         build_notify_destination_router(  # M4 L39: where an adult's titles go, sealed
