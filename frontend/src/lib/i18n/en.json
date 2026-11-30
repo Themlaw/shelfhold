@@ -285,6 +285,9 @@
   "profiles.new": "New profile",
   "profiles.name": "Name",
   "profiles.password": "Profile password",
+  "profiles.password_help": "At least 10 characters.",
+  "profiles.password_too_short": "Password too short: at least 10 characters.",
+  "profiles.password_too_long": "Password too long.",
   "profiles.role": "Role",
   "profiles.age": "Maximum age",
   "profiles.can_rate": "Can rate",
@@ -1547,6 +1550,7 @@
   "ui.field.optional": "optional",
   "ui.clear": "Clear",
   "ui.alert.incident": "Incident id:",
+  "ui.alert.technical_details": "Technical details",
   "ui.search.shortcut": "Shortcut: /",
   "ui.pagination.label": "Pagination",
   "ui.pagination.previous": "Previous page",
@@ -1637,5 +1641,10 @@
   "home.see_sheet": "Open the book page",
   "search.ask_a_parent": "Ask a parent to add it, or try another word.",
   "problem.request_kind_not_allowed": "Ask a parent to add it.",
-  "problem.request_unresolved": "This title is not in the library yet. Look for it in the sources to add it, or mark the request as not found."
+  "problem.request_unresolved": "This title is not in the library yet. Look for it in the sources to add it, or mark the request as not found.",
+  "settings.label.instance.jurisdiction": "Reference country",
+  "settings.label.always_on": "Always on",
+  "settings.help.always_on": "Source checks always active.",
+  "settings.value.always_on": "Always on",
+  "settings.value.piloted": "Controlled"
 }
