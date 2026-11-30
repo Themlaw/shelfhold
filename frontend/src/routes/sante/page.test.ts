@@ -71,11 +71,72 @@ describe('Health page', () => {
     expect(within(sources).getByText('source.broken')).toBeInTheDocument();
     expect(within(sources).getByText('shelfhold source recheck')).toBeInTheDocument();
     expect(screen.getAllByText('content.original_lost').length).toBeGreaterThan(0);
-    expect(screen.getByText('shelfhold content reneutralize')).toBeInTheDocument();
+    expect(screen.getAllByText('shelfhold content reneutralize').length).toBeGreaterThan(0);
     expect(screen.getAllByText('backup_stale').length).toBeGreaterThan(0);
-    expect(screen.getByText('shelfhold backup run')).toBeInTheDocument();
-    expect(screen.getByText('shelfhold target recheck 01TG')).toBeInTheDocument();
-    expect(screen.getByText('shelfhold target reconnect 01TH')).toBeInTheDocument();
+    expect(screen.getAllByText('shelfhold backup run').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('shelfhold target recheck 01TG').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('shelfhold target reconnect 01TH').length).toBeGreaterThan(0);
+  });
+
+  // req: ENF-OBS-005
+  it('classifies the page in one sentence in the head: everything works, points to check, or urgent', async () => {
+    server.use(
+      serve(
+        page({
+          sources: [{ plugin_id: 'good', state: 'ok', code: null, since: null, action: null }],
+          lost_originals: [],
+          backup: { last_ok_at: '2026-11-12T01:00:00Z', age_hours: 1, warnings: [] },
+          withdrawal_pending: { count: 0, action: null },
+          kavita_audit: [],
+          library_type_changes: [],
+          unreadable_webhooks: [],
+          caches: []
+        })
+      )
+    );
+    render(Page);
+    expect(await screen.findByText('Tout fonctionne.')).toBeInTheDocument();
+  });
+
+  // req: ENF-OBS-005
+  it('counts the points to check in the same sentence when some wait, and none is urgent', async () => {
+    server.use(
+      serve(
+        page({
+          lost_originals: [],
+          sources: [
+            { plugin_id: 'good', state: 'ok', code: null, since: null, action: null },
+            { plugin_id: 'down', state: 'paused', code: 'source.broken', since: null, action: action('shelfhold source recheck') }
+          ]
+        })
+      )
+    );
+    render(Page);
+    expect(await screen.findByText(/Tout fonctionne, 6 points à voir\./)).toBeInTheDocument();
+  });
+
+  // req: ENF-OBS-005
+  it('says « Problème urgent » when an original is lost or a source is down', async () => {
+    server.use(serve(page()));
+    render(Page);
+    expect(await screen.findByText(/Problème urgent : 7 points à traiter\./)).toBeInTheDocument();
+  });
+
+  // req: ENF-OBS-005
+  it('says each warning in a human sentence first, and folds the code and the command under « Détails techniques »', async () => {
+    server.use(serve(page()));
+    render(Page);
+    const region = await screen.findByRole('region', { name: 'À traiter' });
+    expect(within(region).getByText(/La source « down » est dégradée/)).toBeInTheDocument();
+    expect(within(region).getByText(/La sauvegarde ne se déroule pas normalement/)).toBeInTheDocument();
+    const folded = within(region)
+      .getAllByText('Détails techniques')
+      .map((summary) => summary.closest('details') as HTMLElement);
+    expect(folded.length).toBeGreaterThan(0);
+    for (const details of folded) expect(details).not.toHaveAttribute('open');
+    const withCode = folded.filter((details) => within(details).queryByText('source.broken'));
+    expect(withCode).toHaveLength(1);
+    expect(within(withCode[0]!).queryByText('shelfhold source recheck')).toBeInTheDocument();
   });
 
   // req: EF-BIB-031
@@ -90,9 +151,12 @@ describe('Health page', () => {
   it('marks a reserved action as reserved and never offers a button to run anything', async () => {
     server.use(serve(page()));
     render(Page);
-    expect(await screen.findByText('shelfhold shelf withdraw')).toBeInTheDocument();
-    expect(screen.getAllByText(/Action réservée/)).toHaveLength(1);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect((await screen.findAllByText('shelfhold shelf withdraw')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Action réservée/).length).toBeGreaterThanOrEqual(1);
+    // the only button-like elements of the page are the disclosure toggles of « Détails techniques »
+    for (const button of screen.queryAllByRole('button')) {
+      expect(button.tagName).toBe('SUMMARY');
+    }
   });
 
   // req: EF-EXP-036

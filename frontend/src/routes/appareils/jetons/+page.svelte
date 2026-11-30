@@ -18,7 +18,7 @@
     DeviceTokenSetup,
     ProfileOut
   } from '#lib/api/types.gen.ts';
-  import QrCode from '#lib/components/QrCode.svelte';
+  import ReaderAddresses from '#lib/components/ReaderAddresses.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Guard } from '#lib/guard.svelte.ts';
   import { formatDateTime } from '#lib/i18n/format.ts';
@@ -34,7 +34,6 @@
   import Field from '#lib/ui/molecules/Field.svelte';
   import SecretOnce from '#lib/ui/molecules/SecretOnce.svelte';
   import { notify } from '#lib/ui/toast.svelte.ts';
-  import { webAddress } from '#lib/links.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { isForbidden, needsReauth, needsSession } from '#lib/triage.ts';
 
@@ -65,9 +64,6 @@
   const child = $derived(data?.user?.role === 'child');
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
-  const origin = () => (typeof window === 'undefined' ? '' : window.location.origin);
-  const opdsAddress = $derived(setup ? webAddress(origin() + setup.opds_path) : null);
-  const kosyncAddress = $derived(setup ? webAddress(origin() + setup.kosync_path) : null);
   const KIND_LIST: Array<[DeviceOut['kind'], MessageKey]> = [
     ['koreader', 'deviceTokens.kind_koreader'],
     ['kobo', 'deviceTokens.kind_kobo'],
@@ -184,14 +180,6 @@
   } as const;
   const KINDS = { signed_out: 'signed-out', forbidden: 'forbidden', failed: 'server' } as const;
 
-  async function copy(url: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify({ title: t('ui.secret.copied', { what: url }) });
-    } catch {
-      notify({ title: t('ui.secret.copy_failed'), tone: 'warning' });
-    }
-  }
 </script>
 
 <svelte:head>
@@ -248,48 +236,17 @@
     {/if}
 
     {#if setup}
-      {#if !setup.https}
-        <div class="notes">
-          <Alert tone="warning" title={setup.plain_http_allowed ? t('deviceTokens.plain_allowed') : t('deviceTokens.plain_refused')} live="assertive" />
-        </div>
-      {/if}
-
       <section class="section" aria-labelledby="where">
         <div class="section-head"><h2 id="where">{t('deviceTokens.where')}</h2></div>
-        <div class="cols">
-          <div>
-            <dl class="meta-list addresses">
-              <dt>{t('deviceTokens.opds_address')}</dt>
-              <dd class="address">
-                <code>{opdsAddress ?? setup.opds_path}</code>
-                {#if opdsAddress}
-                  <Button size="sm" icon="copy" aria-label={`${t('devices.copy_address')} : ${t('deviceTokens.opds_address')}`} onclick={() => copy(opdsAddress)}>{t('ui.secret.copy_short')}</Button>
-                {/if}
-              </dd>
-              <dt>{t('deviceTokens.kosync_address')}</dt>
-              <dd class="address">
-                <code>{kosyncAddress ?? setup.kosync_path}</code>
-                {#if kosyncAddress}
-                  <Button size="sm" icon="copy" aria-label={`${t('devices.copy_address')} : ${t('deviceTokens.kosync_address')}`} onclick={() => copy(kosyncAddress)}>{t('ui.secret.copy_short')}</Button>
-                {/if}
-              </dd>
-            </dl>
-            <p>{t('deviceTokens.https_required')}</p>
-            <p class="hint">
-              {t('deviceTokens.server_time', { time: formatDateTime(setup.server_time) })}
-            </p>
-            {#if skewed}
-              <Alert tone="warning" title={t('deviceTokens.clock_skew')} live="polite" />
-            {/if}
-            <p class="hint">{t('deviceTokens.clock_note')}</p>
-          </div>
-          {#if opdsAddress}
-            <figure class="qr">
-              <QrCode text={opdsAddress} label={t('deviceTokens.qr_label', { url: opdsAddress })} />
-              <figcaption class="hint">{t('deviceTokens.qr_note')}</figcaption>
-            </figure>
-          {/if}
-        </div>
+        <ReaderAddresses {setup} />
+        <p>{t('deviceTokens.https_required')}</p>
+        <p class="hint">
+          {t('deviceTokens.server_time', { time: formatDateTime(setup.server_time) })}
+        </p>
+        {#if skewed}
+          <Alert tone="warning" title={t('deviceTokens.clock_skew')} live="polite" />
+        {/if}
+        <p class="hint">{t('deviceTokens.clock_note')}</p>
         <h3 class="technical">{t('deviceTokens.technical')}</h3>
         <ul class="technical-list">
           <li>{t('deviceTokens.method_binary')}</li>
@@ -388,31 +345,6 @@
   .secret,
   .notes {
     margin-bottom: var(--space-5);
-  }
-  .addresses {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    margin-bottom: var(--space-4);
-  }
-  .addresses dd {
-    margin-bottom: var(--space-3);
-  }
-  .address {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-  }
-  .address code {
-    flex: 1 1 14rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .qr {
-    margin: 0;
-    display: grid;
-    gap: var(--space-2);
-    justify-items: start;
   }
   .technical {
     margin-top: var(--space-5);
