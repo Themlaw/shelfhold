@@ -83,8 +83,8 @@ class TrashEntryOut(BaseModel):
 
     deletion_id: str | None
     unit_id: str
-    work_id: str | None
-    title: str | None
+    work_id: str | None = None
+    title: str | None = None
     level: str
     files: int
     bytes: int

@@ -388,6 +388,7 @@ def test_to_name_route_is_the_admins_and_empty_on_a_new_library(api: AuthEnv) ->
     assert api.other_client("10.0.0.26").get("/api/v1/to-name").status_code == 401
 
 
+@pytest.mark.req("EF-SRC-012")
 def test_scan_job_kind_is_the_one_of_the_scheduled_import() -> None:
     from shelfhold.import_jobs import IMPORT_KIND
     from shelfhold.ops.import_entries import SCAN_JOB_KIND

@@ -574,7 +574,10 @@ def test_admin_shelf_list_reports_removed_shelves_and_only_admins_read_it(world:
     shelves = {s["id"]: s for s in first.json()["items"]}
     assert shelves[world.seed.shelves["family"]]["max_age_rating"] == 13
     assert doomed in shelves and first.json()["removed"] == []
-    assert "allowed_profiles" not in first.text  # the list says a shelf exists, not who may see it
+    # the list is the admin's shelves screen: it carries who may read each shelf (profile ids,
+    # never a name or a path), and a member is still refused the whole list below
+    assert shelves[doomed]["allowed_profiles"] == []
+    assert "path" not in first.text and "phrase" not in first.text
     with world.seed.engine.begin() as connection:
         changes.record_removed(connection, "shelf", doomed)
         connection.execute(sa.text("DELETE FROM shelf WHERE id = :id"), {"id": doomed})
