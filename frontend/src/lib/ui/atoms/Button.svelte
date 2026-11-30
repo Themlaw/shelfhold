@@ -97,6 +97,13 @@
     background: var(--color-surface);
     color: var(--color-ink);
     cursor: pointer;
+  }
+  /* The change is animated on the way in only (hover, press, focus): a change of color scheme must
+     not animate, or the label (switched at once) sits for a moment on the old background and its
+     contrast is wrong. */
+  .btn:hover,
+  .btn:active,
+  .btn:focus-visible {
     transition:
       background-color var(--dur-1) var(--ease-out),
       border-color var(--dur-1) var(--ease-out),

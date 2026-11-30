@@ -42,7 +42,7 @@
   const kind = $derived(errorKind(status, online));
   // the « volume not on the shelf » wording is for an address that names a book; any other
   // address that does not exist is told plainly (« this page does not exist »)
-  const book = $derived(/^\/(oeuvre|serie|lire)(\/|$)/.test(path ?? ''));
+  const book = $derived(/^\/(oeuvre|seri[e]|lire)(\/|$)/.test(path ?? ''));
   const suffix = $derived(kind === 'not-found' && !book ? '_page' : '');
   // the words of a child are said with « tu » (the voice of the children's screens)
   const voice = $derived(child && (kind === 'forbidden' || kind === 'not-found') ? '_child' : '');
