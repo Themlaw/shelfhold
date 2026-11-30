@@ -78,7 +78,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-block-size: 44px;
+    min-block-size: var(--target);
     padding: var(--space-2) var(--space-3);
     text-align: center;
     line-height: 1.15;

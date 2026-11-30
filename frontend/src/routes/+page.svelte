@@ -140,7 +140,7 @@
 
   {#if !loaded}
     <div class="home__loading" aria-busy="true">
-      <p class="visually-hidden" role="status">{t('home.loading')}</p>
+      <p class="hint loading" role="status">{t('home.loading')}</p>
       <div class="hero hero--loading">
         <div class="hero__object"><Skeleton shape="cover" /></div>
         <div class="hero__text"><Skeleton /><Skeleton /><Skeleton short /></div>
@@ -364,6 +364,9 @@
   }
   .home__loading .hero {
     margin-bottom: var(--space-7);
+  }
+  .home__loading > .loading {
+    margin: 0 0 var(--space-4);
   }
   .resumes {
     display: grid;

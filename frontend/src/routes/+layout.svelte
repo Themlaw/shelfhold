@@ -151,7 +151,7 @@
     comfortable={role === 'child'}
   />
   {#if more}
-    <Dialog bind:open={sheet} title={t('ui.toc.title')}>
+    <Dialog bind:open={sheet} title={t('ui.tabbar.more_title')}>
       <TableOfContents groups={toc} {current} label={t('nav.label')} onnavigate={() => (sheet = false)} />
     </Dialog>
   {/if}
