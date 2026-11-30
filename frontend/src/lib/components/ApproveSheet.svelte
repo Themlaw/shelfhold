@@ -16,7 +16,7 @@
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import { csrfToken } from '#lib/passkeys.ts';
-  import { problemView, type ProblemView } from '#lib/problems.ts';
+  import { problemView, requestProblem, type ProblemView } from '#lib/problems.ts';
   import { AGES, needsReauth, problemOf, type Age } from '#lib/triage.ts';
 
   let {
@@ -94,7 +94,7 @@
       } else if (needsReauth(error)) {
         reauthMethods = problemOf(error).reauth_methods ?? ['password'];
       } else {
-        problem = problemView(error);
+        problem = requestProblem(problemView(error));
       }
     } finally {
       busy = false;

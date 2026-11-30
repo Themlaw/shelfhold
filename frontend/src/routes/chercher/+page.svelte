@@ -3,14 +3,18 @@
   // where it looked, and the verbs « Ajouter à ma bibliothèque » and « Demander »; the child sees a
   // title and « Demander », nothing else. The screen decides nothing: the shape of the answer says
   // which one it is, and it makes no call the person's role has no use for (an unhandled call fails).
+  import { replaceState } from '$app/navigation';
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
   import { create as createRequest, search as apiSearch } from '#lib/api/index.ts';
   import type { EditionOut, FamilyItemOut, FamilyOut, FederatedOut, RequestOut, SearchHitOut, SearchedInOut, WorkOut } from '#lib/api/types.gen.ts';
   import AddSheet from '#lib/components/AddSheet.svelte';
   import SearchedIn from '#lib/components/SearchedIn.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
-  import { problemView, type ProblemView } from '#lib/problems.ts';
+  import { problemView, requestProblem, type ProblemView } from '#lib/problems.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
+  import { coverKind } from '#lib/ui/atoms/cover.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Icon from '#lib/ui/atoms/Icon.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
@@ -19,7 +23,9 @@
   import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
   import ProblemAlert, { blockKind, type BlockKind } from '#lib/ui/molecules/ProblemAlert.svelte';
   import SearchBar from '#lib/ui/molecules/SearchBar.svelte';
+  import SeriesCard from '#lib/ui/molecules/SeriesCard.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
+  import Shelf from '#lib/ui/organisms/Shelf.svelte';
 
   let query = $state('');
   let loading = $state(false);
@@ -46,6 +52,11 @@
   const isFamilyView = $derived(raw !== null && 'local' in raw);
   // some sources did not answer while others did: the list is shown, said to be incomplete
   const partial = $derived(status === 'results' && searchedIn.some((source) => source.status === 'error'));
+
+  const thumb = (hash: string | null | undefined): string | null =>
+    hash && /^[0-9a-f]{64}$/.test(hash) ? `/api/v1/thumbnails/${hash}/320` : null;
+  // what the library already holds, whoever searches: its own hits, or those beside the child's
+  const held = $derived(isFamilyView ? local : hits);
 
   function sourceNameOf(key: string): string {
     return searchedIn.find((s) => s.source_key === key)?.name ?? key;
@@ -75,6 +86,8 @@
     openUrl = null;
     added = new Set();
     familyStatus = {};
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin
+    replaceState(page.url.pathname, {});
   }
 
   async function doSearch(append: boolean) {
@@ -96,6 +109,11 @@
       openUrl = null;
       added = new Set();
       familyStatus = {};
+    }
+    if (!append) {
+      // the address says what was searched, to share it or come back to it
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin
+      replaceState(`${page.url.pathname}?q=${encodeURIComponent(q)}`, {});
     }
     loading = true;
     problem = null;
@@ -141,7 +159,9 @@
       nextCursor = data.next_cursor;
     } else {
       hits = data.items;
-      status = 'results';
+      // a catalogue with nothing is told as nothing, and a profile that may ask can ask
+      status = data.items.length > 0 ? 'results' : 'empty';
+      action = 'request';
       nextCursor = null;
     }
     loading = false;
@@ -154,7 +174,7 @@
       throwOnError: false
     });
     if (error !== undefined) {
-      problem = problemView(error);
+      problem = requestProblem(problemView(error));
       return;
     }
     requested = true;
@@ -171,7 +191,7 @@
       throwOnError: false
     });
     if (error !== undefined) {
-      problem = problemView(error);
+      problem = requestProblem(problemView(error));
       return;
     }
     familyStatus = { ...familyStatus, [item.request_ref]: t('search.requested') };
@@ -198,6 +218,14 @@
       added = new Set([...added, key]);
     }
   }
+
+  onMount(() => {
+    const typed = page.url.searchParams.get('q')?.trim();
+    if (typed) {
+      query = typed;
+      void doSearch(false);
+    }
+  });
 
   function editionKey(edition: EditionOut): string {
     return `${edition.source_key}:${edition.remote_id}`;
@@ -226,6 +254,28 @@
     <div class="section"><ProblemAlert {problem} kind={blocked} level={2} /></div>
   {/if}
 
+  {#snippet heldBooks()}
+    {#if held.length > 0}
+      <section class="held" aria-labelledby="held-title">
+        <h2 id="held-title" class="local-title">{t('search.local_title')}</h2>
+        <Shelf label={t('search.local_title')}>
+          {#each held as hit (hit.work_id)}
+            <div role="listitem" data-testid="local-result">
+              <SeriesCard
+                title={hit.title}
+                seed={hit.work_id}
+                author={hit.author ?? null}
+                src={thumb(hit.cover_hash)}
+                kind={coverKind(hit.kind)}
+                href={`/oeuvre/${hit.work_id}`}
+              />
+            </div>
+          {/each}
+        </Shelf>
+      </section>
+    {/if}
+  {/snippet}
+
   <div class="results" data-testid="search-results" aria-busy={loading}>
     {#if loading && groups.length === 0 && familyItems.length === 0 && hits.length === 0}
       <div class="skeleton-rows">
@@ -250,12 +300,7 @@
           {/if}
         </article>
       {/each}
-      {#if local.length > 0}
-        <h2 class="local-title">{t('search.local_title')}</h2>
-      {/if}
-      {#each local as hit (hit.work_id)}
-        <div class="entry entry--local" data-testid="local-result">{hit.title}</div>
-      {/each}
+      {@render heldBooks()}
     {:else if isAdminView}
       {#each groups as group (group.group_id)}
         <section class="group" data-testid="search-result">
@@ -283,12 +328,8 @@
         </section>
       {/each}
       <SearchedIn sources={searchedIn} />
-    {:else if hits.length > 0}
-      <ul class="entries">
-        {#each hits as hit (hit.work_id)}
-          <li class="entry">{hit.title}</li>
-        {/each}
-      </ul>
+    {:else}
+      {@render heldBooks()}
     {/if}
 
     {#if status === 'empty' && groups.length === 0 && !isFamilyView}
@@ -307,15 +348,11 @@
       {/if}
     {/if}
 
-    {#if status === 'empty' && isFamilyView && familyItems.length === 0}
+    {#if status === 'empty' && isFamilyView && familyItems.length === 0 && local.length === 0}
+      <!-- a child cannot ask for a title that is not one of her results: she is told who can -->
       <EmptyState variant="filtered" title={t('search.empty')} query={query} onclear={clear}>
-        {#snippet actions()}
-          {#if !requested}<Button variant="primary" onclick={requestFreeText}>{t('search.request')}</Button>{/if}
-        {/snippet}
+        {t('search.ask_a_parent')}
       </EmptyState>
-      {#if requested}
-        <Alert tone="success" title={t('search.requested')} live="polite" />
-      {/if}
     {/if}
 
     {#if status === 'unavailable'}
@@ -403,8 +440,7 @@
     padding: var(--space-3) 0;
     overflow-wrap: anywhere;
   }
-  article.entry,
-  div.entry {
+  article.entry {
     border-bottom: var(--rule-hair) solid var(--color-rule);
   }
   .entry__title {
@@ -413,8 +449,9 @@
     margin: 0;
     font-weight: 600;
   }
-  .entry--local {
-    color: var(--color-muted);
+  .held {
+    display: grid;
+    gap: var(--space-4);
   }
   .local-title {
     margin: 0;

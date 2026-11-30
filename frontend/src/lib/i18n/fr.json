@@ -1634,5 +1634,8 @@
   "work.unreadable_child": "Ce livre n’est pas encore prêt. Demande à un parent.",
   "reader.back_to_sheet": "Revenir à la fiche",
   "reader.admin_details": "Détails pour l’administrateur",
-  "home.see_sheet": "Voir la fiche"
+  "home.see_sheet": "Voir la fiche",
+  "search.ask_a_parent": "Demande à un parent de l’ajouter, ou essaie un autre mot.",
+  "problem.request_kind_not_allowed": "Demande à un parent de l’ajouter.",
+  "problem.request_unresolved": "Ce titre n’est pas encore dans la bibliothèque. Cherchez-le dans les sources pour l’ajouter, ou marquez la demande comme introuvable."
 }

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 // watch the move instead of leaving the page (there is no router under jsdom).
 vi.mock('$app/navigation', () => ({
   goto: vi.fn(async () => undefined),
+  replaceState: vi.fn(),
   invalidate: vi.fn(),
   invalidateAll: vi.fn(),
   beforeNavigate: vi.fn(),
