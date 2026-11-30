@@ -166,8 +166,9 @@ def handle(method: str, target: str, headers: dict[str, str], body: bytes):  # t
                  "expiresAtUtc": asked.get("expiresUtc")}  # fmt: skip
         keys.append(entry)
         return _json(entry)
-    if lowered == "/api/users" and method == "GET":
-        # the administrator's route, which the set-up client uses to check an Auth Key's account
+    if lowered == "/api/users" and method == "GET" and "authorization" in headers:
+        # the administrator's route, which the set-up client calls with the session token of an
+        # Auth Key sign-in; with `x-api-key` (the operating client) it is the in-process fake's
         if headers.get("authorization") != f"Bearer {TOKEN}":
             return 401, {}, b"Unauthorized"
         return _json(fake.users)
