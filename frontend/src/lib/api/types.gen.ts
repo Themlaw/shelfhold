@@ -5440,6 +5440,132 @@ export type RefreshOut = {
 };
 
 /**
+ * RegroupConflictOut
+ */
+export type RegroupConflictOut = {
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Series
+     */
+    series: string;
+    /**
+     * Work
+     */
+    work: string;
+};
+
+/**
+ * RegroupDoneOut
+ */
+export type RegroupDoneOut = {
+    /**
+     * Merged
+     */
+    merged: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Units
+     */
+    units: number;
+    /**
+     * Work
+     */
+    work: string;
+};
+
+/**
+ * RegroupGroupOut
+ */
+export type RegroupGroupOut = {
+    /**
+     * Authors
+     */
+    authors: Array<string>;
+    /**
+     * Joins Existing
+     */
+    joins_existing: boolean;
+    /**
+     * Numbers
+     */
+    numbers: Array<string>;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Units
+     */
+    units: number;
+    /**
+     * Works
+     */
+    works: Array<string>;
+};
+
+/**
+ * RegroupIn
+ */
+export type RegroupIn = {
+    /**
+     * Apply
+     */
+    apply?: boolean;
+    /**
+     * Budget S
+     */
+    budget_s?: number;
+};
+
+/**
+ * RegroupOut
+ */
+export type RegroupOut = {
+    /**
+     * Alone
+     */
+    alone?: number;
+    /**
+     * Applied
+     */
+    applied: boolean;
+    /**
+     * Conflicts
+     */
+    conflicts?: Array<RegroupConflictOut>;
+    /**
+     * Done
+     */
+    done?: Array<RegroupDoneOut>;
+    /**
+     * Groups
+     */
+    groups?: Array<RegroupGroupOut>;
+    /**
+     * Merged Works
+     */
+    merged_works: number;
+    /**
+     * Remaining
+     */
+    remaining?: number;
+    /**
+     * Series
+     */
+    series?: number;
+    /**
+     * Unreadable
+     */
+    unreadable?: number;
+};
+
+/**
  * RejectIn
  */
 export type RejectIn = {
@@ -14163,6 +14289,39 @@ export type HealthPageResponses = {
 };
 
 export type HealthPageResponse = HealthPageResponses[keyof HealthPageResponses];
+
+export type RegroupData = {
+    body: RegroupIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/regroup';
+};
+
+export type RegroupErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type RegroupError = RegroupErrors[keyof RegroupErrors];
+
+export type RegroupResponses = {
+    /**
+     * Successful Response
+     */
+    200: RegroupOut;
+};
+
+export type RegroupResponse = RegroupResponses[keyof RegroupResponses];
 
 export type PreviewBackupData = {
     body: Blob | File;

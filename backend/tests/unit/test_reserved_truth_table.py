@@ -297,6 +297,7 @@ FRESHNESS_LINE = {
             "export.all",  # M3 L37: every profile's data leaves the instance
             "webhook.manage",  # M4 L24: events leave the house to a registered address
             "import.all",  # M3 L37: a whole instance comes in
+            "import.regroup",  # EF-BIB-025: flat imports gathered in series, Works merged
             "import.tachibk",  # M4 L26: another app's backup writes series and markers in a profile
             "team.switch",  # M4 L35: served files are replaced by the preferred team's
             "restore.acknowledge",
