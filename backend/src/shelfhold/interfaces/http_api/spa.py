@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, Response
 from starlette.requests import Request
 
 from shelfhold.infrastructure.http_headers import (
+    FAVICON_CACHE,
     IMMUTABLE_CACHE,
     MANIFEST_TYPE,
     NO_CACHE,
@@ -70,7 +71,7 @@ def mount_spa(app: FastAPI, build_dir: Path) -> bool:
             # the pages the server writes itself (sign-in) name no icon on purpose: a visitor who
             # is not signed in sees no name and no logo. An empty answer, not a 404 per page and
             # never the icon of the app
-            return Response(status_code=204, headers={"Cache-Control": "public, max-age=86400"})
+            return Response(status_code=204, headers={"Cache-Control": FAVICON_CACHE})
         segment = path.split("/", 1)[0]
         if segment in API_SEGMENTS:  # an API client expects a problem, not a blank
             request_id = getattr(request.state, "request_id", None)
