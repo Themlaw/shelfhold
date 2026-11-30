@@ -157,16 +157,18 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.getByLabel('Chemins des dossiers (avancé)').fill('/library=/library');
   await run.click(page.getByLabel("J'ai compris", { exact: false }), 'accept the admin key', 'decision');
   await run.click(page.getByRole('button', { name: 'Connecter Kavita' }), 'connect Kavita', 'decision');
-  // once connected, the screen opens the sheet of the new reader
-  await expect(page).toHaveURL(/\/reglages\/destinations\/[^/]+$/);
-
-  // the shelf linked to Kavita, as the first-run route makes it (`shelf create --target --subpath`),
-  // then the shelves Shelfhold proposes (the existing "Livres" keeps its link and becomes the
-  // default of the books): the getting-started list offers the second only while no shelf exists
-  await run.post(
-    page, '/api/v1/setup/shelf', { name: 'Livres', target: 'kavita', max_age: '18+', subpath: 'livres' },
-    'create the shelf linked to Kavita'
+  // once connected, the screen opens the sheet of the new reader, where the shelf linked to it is
+  // made (`shelf create --target --subpath`): "Livres" in the folder "livres", for adults
+  await expect(page).toHaveURL(/\/reglages\/destinations\/(?!ajouter)[^/?]+$/);
+  await run.click(
+    page.getByRole('button', { name: "Créer l'étagère et la lier à Kavita" }),
+    'create the shelf linked to Kavita',
+    'decision'
   );
+  await expect(page.getByText('Étagère créée et liée à Kavita.')).toBeVisible();
+
+  // then the shelves Shelfhold proposes (the existing "Livres" keeps its link and becomes the
+  // default of the books): the getting-started list offers them only while no shelf exists
   await run.post(page, '/api/v1/shelves/precreate', { adopted: [] }, 'create the shelves');
 
   // the first book is asked for from the search, by its source and its number

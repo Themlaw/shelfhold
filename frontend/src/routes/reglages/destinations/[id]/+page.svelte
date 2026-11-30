@@ -7,21 +7,25 @@
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
+  import { wizardShelf } from '#lib/api/index.ts';
   import { listTargets, reconnectTarget, recheckTarget, rotateKey, setSyncProgress } from '#lib/admin/api.ts';
   import { openLink, readerName, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
   import { formatDate } from '#lib/i18n/index.ts';
   import { t } from '#lib/i18n/index.ts';
+  import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Input from '#lib/ui/atoms/Input.svelte';
+  import Select from '#lib/ui/atoms/Select.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Switch from '#lib/ui/atoms/Switch.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
+  import { SHELF_FOLDER } from '#lib/wizard.ts';
 
   type Binding = { id: string; shelf_name: string; target_id: string; sync_progress?: boolean; can_sync_progress?: boolean };
   const id = $derived(page.params.id ?? '');
@@ -35,6 +39,12 @@
   let apiKey = $state('');
   let password = $state('');
   const reauth = new Reauth();
+  // a shelf linked to this Kavita: `shelf create --target --subpath`, the same route and guards as
+  // the first run had (a fresh admin session, the age ceiling, the audit of the Kavita accounts)
+  let shelfName = $state('Livres');
+  let shelfFolder = $state('livres');
+  let shelfAge = $state('18+');
+  const shelfReady = $derived(shelfName.trim() !== '' && SHELF_FOLDER.test(shelfFolder.trim()));
 
   const kavitaLink = $derived(target?.url ? openLink(target.url, 'kavita') : null);
 
@@ -86,6 +96,15 @@
       await rotateKey(id, body);
     }, t('readers.sheet.rotated'));
   }
+  const makeShelf = () =>
+    act(async () => {
+      if (!target) return;
+      await wizardShelf({
+        headers: { 'X-CSRF-Token': csrfToken() },
+        body: { name: shelfName.trim(), target: target.name, max_age: shelfAge, subpath: shelfFolder.trim() },
+        throwOnError: true
+      });
+    }, t('admin.wizard.dossier.shelf_created'));
   const setSync = (binding: Binding, enabled: boolean) =>
     act(async () => {
       await setSyncProgress(binding.id, enabled);
@@ -188,6 +207,44 @@
               disabled={busy || (way === 'key' ? apiKey.trim() === '' : password === '')}
             >
               {t('readers.sheet.rotate_do')}
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="shelf-h">
+        <h2 id="shelf-h">{t('admin.wizard.dossier.shelf_title')}</h2>
+        <p>{t('admin.wizard.dossier.shelf_explain')}</p>
+        <form
+          class="form"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void makeShelf();
+          }}
+        >
+          <Field label={t('admin.wizard.dossier.shelf_name')}>
+            {#snippet children(control)}<Input {...control} type="text" bind:value={shelfName} maxlength={128} />{/snippet}
+          </Field>
+          <Field label={t('admin.wizard.dossier.shelf_folder')} hint={t('admin.wizard.dossier.shelf_folder_help')}>
+            {#snippet children(control)}
+              <Input {...control} type="text" bind:value={shelfFolder} maxlength={64} autocomplete="off" mono />
+            {/snippet}
+          </Field>
+          <Field label={t('admin.wizard.dossier.shelf_age')} hint={t('admin.wizard.dossier.shelf_audit')}>
+            {#snippet children(control)}
+              <Select
+                {...control}
+                bind:value={shelfAge}
+                options={[
+                  { value: '18+', label: t('admin.wizard.dossier.shelf_age_adult') },
+                  { value: '13+', label: t('admin.wizard.dossier.shelf_age_family') }
+                ]}
+              />
+            {/snippet}
+          </Field>
+          <div class="btn-row">
+            <Button type="submit" variant="primary" disabled={busy || !shelfReady}>
+              {t('admin.wizard.dossier.shelf_create')}
             </Button>
           </div>
         </form>
