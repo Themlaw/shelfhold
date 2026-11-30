@@ -5,7 +5,7 @@
   import { onMount } from 'svelte';
   import { readConfig, patchConfig } from '#lib/api/index.ts';
   import type { ConfigRow } from '#lib/api/types.gen.ts';
-  import { hasMessage, t } from '#lib/i18n/index.ts';
+  import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import { isForbidden, needsReauth, problemOf } from '#lib/triage.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
@@ -47,8 +47,12 @@
     if (row.key.startsWith('path_map.')) return `${t('settings.label.path_map')} — ${row.key.slice('path_map.'.length)}`;
     return row.key;
   };
-  const shown = (value: unknown): string =>
-    typeof value === 'string' ? value : JSON.stringify(value ?? '');
+  const shown = (value: unknown): string => {
+    if (typeof value === 'string' && hasMessage(`settings.value.${value}`)) {
+      return t(`settings.value.${value}` as MessageKey);
+    }
+    return typeof value === 'string' ? value : JSON.stringify(value ?? '');
+  };
 
   async function load(): Promise<void> {
     try {

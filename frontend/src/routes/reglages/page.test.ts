@@ -38,6 +38,25 @@ const serve = (items: unknown[]) =>
 
 describe('Réglages', () => {
   // req: EF-UX-009
+  it('gives a plain label to the raw keys and reads the known text values, keeping an unknown one as is', async () => {
+    serve([
+      row('public_url', { value: 'https://lib.example', level: 'essential' }),
+      row('source.check_mode', { value: 'always_on', level: 'essential' }),
+      row('instance.jurisdiction', { value: 'FR', level: 'essential' }),
+      row('maintenance.window', { value: 'nightly-unknown', level: 'advanced' })
+    ]);
+    render(Page);
+    expect(await screen.findByLabelText('Adresse publique')).toBeTruthy();
+    expect((screen.getByLabelText('Mode de vérification des sources') as HTMLInputElement).value).toBe('Toujours actif');
+    expect(screen.getByLabelText('Pays de référence')).toBeTruthy();
+    expect((screen.getByLabelText(/maintenance\.window/) as HTMLInputElement).value).toBe('nightly-unknown');
+    // the raw key stays only as the small reference under the label, never as the label
+    for (const raw of ['public_url', 'source.check_mode', 'instance.jurisdiction']) {
+      expect(screen.getByText(raw).tagName).toBe('CODE');
+    }
+  });
+
+  // req: EF-UX-009
   it('draws the three levels from the level the server answers, not from a list of its own', async () => {
     serve([
       row('zz.brand-new-key', { level: 'essential' }),

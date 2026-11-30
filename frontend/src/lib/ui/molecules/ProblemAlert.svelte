@@ -33,7 +33,8 @@
     kind = null,
     level = 2,
     note = null,
-    onretry
+    onretry,
+    child = undefined
   }: {
     problem: ProblemView;
     /** a refusal of what the screen is about, told as a block (`refusalOf(problem)`); left out, an alert */
@@ -43,7 +44,11 @@
     note?: string | null;
     /** a way out for a read that can be tried again */
     onretry?: () => void;
+    /** a child profile never sees the technical details */
+    child?: boolean;
   } = $props();
+
+  const isChild = $derived(child ?? (page?.data?.user?.role === 'child'));
 </script>
 
 {#snippet retry()}
@@ -62,19 +67,31 @@
   <ErrorState
     kind={kind}
     headingLevel={2}
-    code={t('error.code', { status: kind === 'forbidden' ? 403 : 401 })}
     title={kind === 'forbidden' ? t('error.forbidden.title') : t('error.signed_out.title')}
-    incident={problem.requestId}
     actions={way}
   >
     <p>{kind === 'forbidden' ? t('error.forbidden.body') : t('error.signed_out.body')}</p>
+    {#if !isChild && (problem.status || problem.requestId)}
+      <details class="problem__details">
+        <summary>{t('ui.alert.technical_details')}</summary>
+        <p>{t('error.code', { status: problem.status ?? (kind === 'forbidden' ? 403 : 401) })}</p>
+        {#if problem.requestId}<p>{t('ui.alert.incident')} <code>{problem.requestId}</code></p>{/if}
+      </details>
+    {/if}
   </ErrorState>
 {:else}
-  <Alert tone="danger" title={problem.title} live="assertive" headingLevel={level} incident={problem.requestId} actions={onretry ? retry : undefined}>
+  <Alert tone="danger" title={problem.title} live="assertive" headingLevel={level} actions={onretry ? retry : undefined}>
     {#if note}<p>{note}</p>{/if}
-    {#if problem.code}<p class="problem__code"><code>{problem.code}</code></p>{/if}
     {#if problem.cause}<p>{problem.cause}</p>{/if}
     {#if problem.action}<p>{problem.action}</p>{/if}
+    {#if !isChild && (problem.code || problem.status || problem.requestId)}
+      <details class="problem__details">
+        <summary>{t('ui.alert.technical_details')}</summary>
+        {#if problem.code}<p class="problem__code"><code>{problem.code}</code></p>{/if}
+        {#if problem.status}<p>{t('error.code', { status: problem.status })}</p>{/if}
+        {#if problem.requestId}<p>{t('ui.alert.incident')} <code>{problem.requestId}</code></p>{/if}
+      </details>
+    {/if}
   </Alert>
 {/if}
 
@@ -85,5 +102,13 @@
     font-size: var(--step--1);
     color: var(--color-muted);
     overflow-wrap: anywhere;
+  }
+  .problem__details {
+    margin-top: var(--space-2);
+    font-size: var(--step--1);
+    color: var(--color-muted);
+  }
+  .problem__details summary {
+    cursor: pointer;
   }
 </style>

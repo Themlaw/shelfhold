@@ -20,6 +20,7 @@ export type Problem = {
   code?: string;
   type?: string;
   status?: number;
+  reason?: string;
   reauth_methods?: string[];
 };
 

@@ -1,8 +1,8 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
 
@@ -66,7 +66,7 @@ describe('Profils', () => {
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).type).toBe('password');
     await user.selectOptions(screen.getByLabelText('Rôle'), 'child');
-    await user.type(screen.getByLabelText('Âge maximal'), '10');
+    await user.type(screen.getByLabelText(/Classification maximale des livres/), '10');
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     await screen.findByRole('status');
     expect(body).toEqual({
@@ -97,7 +97,7 @@ describe('Profils', () => {
     const dialog = await screen.findByLabelText('Mot de passe');
     await user.type(dialog, ADMIN_PW);
     await user.click(screen.getByRole('button', { name: /Confirmer/ }));
-    await screen.findByText('Profil créé.');
+    await screen.findByText(/Profil créé\./);
     expect(posts).toBe(2);
   });
 
@@ -231,7 +231,7 @@ describe('Profils', () => {
     const lea = within(register).getByRole('button', { name: 'Lea' }).closest('tr') as HTMLElement;
     expect(within(lea).queryByText('Une série d’essai')).toBeNull();
     await user.click(within(register).getByRole('button', { name: 'Lea' }));
-    const scale = await screen.findByRole('group', { name: 'Âge maximal' });
+    const scale = await screen.findByRole('group', { name: 'Classification maximale des livres' });
     expect(within(scale).getByText('30')).toBeTruthy();
     expect(within(scale).getByText('120')).toBeTruthy();
   });
@@ -241,8 +241,75 @@ describe('Profils', () => {
     list([profile('p1', 'Lea', 'child', { max_age_rating: 10 })]);
     server.use(http.get(`${BASE}/api/v1/profiles/overview`, () => HttpResponse.json({ title: 'x', status: 500, code: 'internal' }, { status: 500 })));
     render(Page);
-    const scale = await screen.findByRole('group', { name: 'Âge maximal' });
+    const scale = await screen.findByRole('group', { name: 'Classification maximale des livres' });
     expect(within(scale).getAllByRole('radio').length).toBeGreaterThan(0);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // req: EF-USR-001
+  it('shows the password rule before submit and marks the field on a short password', async () => {
+    list([profile('p1', 'admin', 'admin')]);
+    server.use(
+      http.post(`${BASE}/api/v1/profiles`, () =>
+        HttpResponse.json(
+          { type: '/api/v1/problems/profile_refused', title: 'x', status: 400, code: 'profile_refused', reason: 'password_too_short' },
+          { status: 400 }
+        )
+      )
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    expect(screen.getByText(/Au moins 10 caractères/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText('Mot de passe du profil'), 'abc');
+    await user.click(screen.getByRole('button', { name: 'Créer' }));
+    const input = await screen.findByLabelText('Mot de passe du profil');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    const described = input.getAttribute('aria-describedby') ?? '';
+    expect(described.split(' ').some((id) => document.getElementById(id)?.textContent?.includes('10 caractères minimum'))).toBe(true);
+    // the same refusal is told next to the button, inside the form
+    const form = input.closest('form') as HTMLElement;
+    expect(within(form).getAllByText(/Mot de passe trop court/).length).toBeGreaterThan(1);
+  });
+
+  // req: EF-USR-001
+  it('puts the new form in view with the focus on its first field', async () => {
+    list([profile('p1', 'admin', 'admin')]);
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    await waitFor(() => expect(screen.getByLabelText('Nom')).toHaveFocus());
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  // req: EF-USR-001
+  it('explains that the ceiling is not the child’s age, and tells the sign-in name after the creation', async () => {
+    list([profile('p1', 'admin', 'admin')]);
+    server.use(
+      http.post(`${BASE}/api/v1/profiles`, () => HttpResponse.json(profile('p2', 'Lea', 'child', { max_age_rating: 11 }), { status: 201 }))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    expect(screen.getByText(/Ce n’est pas l’âge de l’enfant/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
+    await user.click(screen.getByRole('button', { name: 'Créer' }));
+    const done = await screen.findByRole('status');
+    expect(done).toHaveTextContent('Identifiant de connexion : Lea');
+    // told at the top of the page, near the button that opened the form, not under the table
+    expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('table').compareDocumentPosition(done) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  // req: EF-USR-001
+  it('says what the small numbers under the scale are', async () => {
+    list([profile('p1', 'Lea', 'child', { max_age_rating: 10 })]);
+    render(Page);
+    await screen.findByRole('group', { name: 'Classification maximale des livres' });
+    expect(screen.getByText(/nombre de livres/)).toBeInTheDocument();
   });
 });

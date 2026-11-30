@@ -1,5 +1,8 @@
 import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const { pageState } = vi.hoisted(() => ({ pageState: { data: {} as Record<string, unknown>, url: { pathname: '/' } } }));
+vi.mock('$app/state', () => ({ page: pageState }));
 import { genericProblem, problemView } from '#lib/problems.ts';
 import ErrorPage from '../../../routes/+error.svelte';
 import ProblemAlert, { refusalOf } from './ProblemAlert.svelte';
@@ -61,6 +64,50 @@ describe('ProblemAlert, as the one place a problem is told (EF-UX-003)', () => {
     // the kind of the failure decides the words (ErrorScreen); never the raw message, never JSON
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('main')).not.toHaveTextContent(/[{}]|Internal Error|Not Found/);
+  });
+});
+
+describe('ProblemAlert, technical details block (EF-UX-003)', () => {
+  // req: EF-UX-003
+  it('keeps the code, the status and the incident id inside a closed details block', () => {
+    render(ProblemAlert, {
+      problem: problemView({
+        code: 'not_found',
+        title: 'Page introuvable.',
+        cause: 'L’élément n’existe pas.',
+        action: 'Vérifiez le lien.',
+        status: 409,
+        request_id: 'req-1'
+      })
+    });
+    expect(screen.getByText('Page introuvable.')).toBeInTheDocument();
+    const details = document.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    expect(details!.textContent).toContain('not_found');
+    expect(details!.textContent).toContain('Erreur 409');
+    expect(details!.textContent).toContain('req-1');
+  });
+
+  // req: EF-UX-003
+  it('shows no details block for a child passed as a prop', () => {
+    render(ProblemAlert, {
+      problem: problemView({ code: 'not_found', title: 'Page introuvable.', status: 409, request_id: 'req-1' }),
+      child: true
+    });
+    expect(document.querySelector('details')).toBeNull();
+    expect(screen.queryByText('not_found')).toBeNull();
+    expect(screen.queryByText('req-1')).toBeNull();
+  });
+
+  // req: EF-UX-003
+  it('shows no details block when the layout reports a child role', () => {
+    pageState.data = { user: { role: 'child' } };
+    render(ProblemAlert, {
+      problem: problemView({ code: 'not_found', title: 'Page introuvable.', status: 409, request_id: 'req-1' })
+    });
+    pageState.data = {};
+    expect(document.querySelector('details')).toBeNull();
   });
 });
 
