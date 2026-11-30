@@ -123,7 +123,7 @@ def command_for(state: str, subject: str, extra: str = "") -> tuple[str, bool]:
 
 def _item(state: str, queue: str, subject: str, reason: str, extra: str = "") -> WaitingItem:
     command, reserved = command_for(state, subject, extra)
-    return WaitingItem(state, queue, subject, reason, command, reserved)
+    return WaitingItem(state, queue, subject, reason, command, reserved, extra)
 
 
 def dress(item: WaitingItem) -> WaitingItem:

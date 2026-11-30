@@ -54,6 +54,7 @@ from shelfhold.ops.errors import (
     UnknownSubjectError,
 )
 from shelfhold.ops.events import BusTargetEvents
+from shelfhold.ops.getting_started import clear_choice, getting_started, set_choice
 from shelfhold.ops.status import jurisdiction_report
 
 if TYPE_CHECKING:
@@ -190,6 +191,23 @@ class WizardOps:
                 "confirmed": bool((jurisdiction or {}).get("confirmed")),
             },
         }
+
+    def getting_started(self) -> dict[str, Any]:
+        """The checklist of a new instance, read from what the instance holds (see
+        `ops.getting_started`)."""
+        return getting_started(self._comp.engine, keyring_exported=self._keyring_exported())
+
+    def set_step_choice(self, step: str, choice: str) -> None:
+        try:
+            set_choice(self._comp.engine, step, choice)
+        except ValueError as error:
+            raise InvalidChoiceError(str(error)) from None
+
+    def clear_step_choice(self, step: str) -> None:
+        try:
+            clear_choice(self._comp.engine, step)
+        except ValueError as error:
+            raise InvalidChoiceError(str(error)) from None
 
     def _keyring_exported(self) -> bool:
         try:

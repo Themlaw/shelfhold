@@ -396,3 +396,55 @@ def test_stats_requests_per_profile_and_delivered_share(api: AuthEnv) -> None:
     assert api.login("ana", PASSWORD, client=member).status_code == 200
     denied = member.get("/api/v1/stats")
     assert denied.status_code == 403 and "requests_by_profile" not in denied.text
+
+
+# -- a new instance, the readers and the folders (admin lot 4) ---------------------------------
+
+
+@pytest.mark.req("EF-INT-025")
+def test_a_new_instance_says_how_many_steps_remain_and_has_no_reader(api: AuthEnv) -> None:
+    page = _page(api)
+    assert page["destinations"] == []
+    assert page["write_access"] == []
+    assert page["getting_started"]["remaining"] >= 1  # no source, no shelf, no backup yet
+
+
+@pytest.mark.req("EF-INT-025")
+def test_a_refused_write_is_a_destination_fact_not_an_audit_of_a_reader_account(
+    api: AuthEnv,
+) -> None:
+    """`permission_denied` comes from the probe of the file system: whatever the reader, it is
+    listed apart, with the destination it is on, and never under the audit of Kavita accounts."""
+    engine = engine_of(api.settings)
+    waiting = [
+        WaitingItem("permission_denied", "export", "01SE", "write refused",
+                    "shelfhold target recheck 01TG", False, "01TG"),
+        WaitingItem("child_exposure", "export", "01TG", "reason", "shelfhold target recheck 01TG"),
+    ]  # fmt: skip
+    try:
+        page = build_health_page(engine, api.settings, NOW, waiting=waiting)
+    finally:
+        engine.dispose()
+    assert [a["code"] for a in page["write_access"]] == ["permission_denied"]
+    assert page["write_access"][0]["destination_id"] == "01TG"
+    assert [a["code"] for a in page["kavita_audit"]] == ["child_exposure"]
+
+
+@pytest.mark.req("EF-INT-025")
+def test_the_connected_readers_are_listed_by_kind(api: AuthEnv) -> None:
+    from shelfhold.infrastructure.db import write_transaction
+    from shelfhold.infrastructure.ids import new_ulid
+    from shelfhold.infrastructure.schema import export
+
+    engine = engine_of(api.settings)
+    try:
+        with write_transaction(engine) as connection:
+            connection.execute(
+                export.export_target.insert().values(
+                    id=new_ulid(), kind="komga", name="Salon", config={}
+                )
+            )
+        page = build_health_page(engine, api.settings, NOW, waiting=[])
+    finally:
+        engine.dispose()
+    assert [(d["kind"], d["name"]) for d in page["destinations"]] == [("komga", "Salon")]

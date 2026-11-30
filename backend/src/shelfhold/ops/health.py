@@ -32,7 +32,14 @@ from shelfhold.acquisition.application.follow import OUTAGE_CYCLES
 from shelfhold.config import Settings
 from shelfhold.i18n import t
 from shelfhold.infrastructure.health import HealthProbe
-from shelfhold.infrastructure.schema import acquisition, bundle, platform, storage, webhooks
+from shelfhold.infrastructure.schema import (
+    acquisition,
+    bundle,
+    export,
+    platform,
+    storage,
+    webhooks,
+)
 from shelfhold.infrastructure.stats import DEFAULT_SINCE, compute_stats, parse_since
 from shelfhold.library.public import CachePolicy, cache_state, irreplaceability, page_issue_counts
 from shelfhold.ops.backup.run import backup_warnings
@@ -64,7 +71,11 @@ HEALTH_CACHE_TTL = 5.0
 # How long the very first probe waits for the first read of the status (it is started at start-up,
 # in a thread of its own): past it the probe answers with no paused queue rather than hold on.
 FIRST_READ_WAIT = 2.0
-KAVITA_AUDIT_STATES = ("child_exposure", "permission_denied", "target_forbidden")
+# The audit of the accounts of a reader (what a child could see there). The refusal of the file
+# system to write (`permission_denied`) is a fact about the folder of a destination, whatever the
+# reader, so it has its own list: `write_access`.
+KAVITA_AUDIT_STATES = ("child_exposure", "target_forbidden")
+WRITE_ACCESS_STATES = ("permission_denied",)
 
 
 @dataclass(frozen=True)
@@ -456,6 +467,34 @@ def _backup(engine: Engine, settings: Settings, now: datetime) -> dict[str, obje
     }
 
 
+def _write_access(waiting: Sequence[WaitingItem]) -> list[dict[str, object]]:
+    """The destinations whose folder refused a write (the probe of the file system, not an account
+    of a reader): a code, the series that was refused and the destination it is on."""
+    return [
+        {
+            "code": w.state,
+            "subject": w.subject,
+            "destination_id": w.extra or None,
+            "action": action_of_command(w.command, t("health.write_access_action")),
+        }
+        for w in waiting
+        if w.state in WRITE_ACCESS_STATES
+    ]
+
+
+def _destinations(connection: Connection) -> list[dict[str, object]]:
+    """The readers and folders Shelfhold is connected to: id, kind and the name given to it. The
+    page shows what is specific to a reader (the audit of its accounts, its library types) only
+    when that reader exists."""
+    target = export.export_target
+    return [
+        {"id": r.id, "kind": r.kind, "name": r.name}
+        for r in connection.execute(
+            sa.select(target.c.id, target.c.kind, target.c.name).order_by(target.c.name)
+        )
+    ]
+
+
 def _waits(waiting: Sequence[WaitingItem]) -> tuple[dict[str, object], list[dict[str, object]]]:
     """D24: `withdrawal_pending` is an entry (a count and the reserved command), never applied
     by the page; the audit of the Kavita accounts is what the targets say of their exposure."""
@@ -570,6 +609,7 @@ def build_health_page(
     *,
     waiting: Sequence[WaitingItem] | None = None,
     kosync_unknown: Mapping[str, Mapping[str, int]] | None = None,
+    steps_remaining: int | None = None,
 ) -> dict[str, object]:
     """The whole page, from the database. `waiting` is what `status` lists (read here when not
     given, from the database only: no root is looked at)."""
@@ -584,6 +624,9 @@ def build_health_page(
             "lost_originals": _lost_originals(connection),
             "withdrawal_pending": withdrawal,
             "kavita_audit": audit,
+            "write_access": _write_access(items),
+            "destinations": _destinations(connection),
+            "getting_started": {"remaining": steps_remaining},
             "library_type_changes": type_changes,
             "jurisdiction": _jurisdiction(connection),
             "page_map_warnings": [*_page_map_warnings(connection), *_page_issues(connection)],

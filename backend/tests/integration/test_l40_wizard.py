@@ -42,6 +42,9 @@ from tests.integration.test_l39_wizard import World, _call, _csrf, world  # noqa
 from tests.visibility_env import PASSWORD, add_profile
 
 SCREENS = Path(__file__).resolve().parents[3] / "frontend/src/routes/assistant"
+FRONT = Path(__file__).resolve().parents[3] / "frontend/src"
+QUICK = FRONT / "lib/components/QuickSetup.svelte"  # the shelves, the country, the keyring
+LIST = FRONT / "routes/mise-en-route/+page.svelte"  # the getting-started list
 CATALOG = Path(__file__).resolve().parents[3] / "frontend/src/lib/i18n/fr.json"
 STATE = "/api/v1/setup/state"
 EXPORT = "/api/v1/setup/keyring-export"
@@ -98,27 +101,32 @@ def _profiles(world: World) -> list[str]:
 
 
 @pytest.mark.req("EF-UX-001")
-def test_wizard_has_five_screens_in_all_and_no_more() -> None:
-    """Parts 1 and 2 together: the five screens of the declared order, none else under
-    `/assistant` (the sources, the jurisdiction and the kit are sections of them)."""
-    screens = sorted(
-        p.name for p in SCREENS.iterdir() if p.is_dir() and (p / "+page.svelte").exists()
+def test_the_first_run_is_one_screen_and_the_old_addresses_lead_on() -> None:
+    """The account is the only screen left under `/assistant`: the others open the screen that
+    replaced them (a redirect, nothing drawn) and the list of steps is `/mise-en-route`."""
+    drawn = sorted(
+        p.name
+        for p in SCREENS.iterdir()
+        if p.is_dir() and "<script" in (p / "+page.svelte").read_text("utf-8")
     )
-    assert screens == ["compte", "dossier", "etageres", "fin", "kavita"]
+    assert drawn == ["compte"]
+    for moved in ("dossier", "etageres", "fin", "kavita"):
+        assert "redirect(307" in (SCREENS / moved / "+page.ts").read_text("utf-8")
+    assert LIST.exists()
 
 
 @pytest.mark.req("EF-UX-001")
 def test_wizard_screens_say_nothing_that_is_not_in_the_catalogue() -> None:
-    """No text node typed in a screen of part 2: every sentence goes through `t()`, and every key
-    it names is in the catalogue."""
+    """No text node typed in a part of the first run: every sentence goes through `t()`, and every
+    key it names is in the catalogue."""
     catalog = json.loads(CATALOG.read_text("utf-8"))
-    for screen in ("etageres", "fin"):
-        source = (SCREENS / screen / "+page.svelte").read_text("utf-8")
+    for path in (QUICK, LIST):
+        source = path.read_text("utf-8")
         markup = re.sub(r"\{[^{}]*(\{[^{}]*\}[^{}]*)*\}", "", source.split("</script>", 1)[1])
         typed = [n.strip() for n in re.findall(r">([^<>]+)<", markup) if re.search(r"[^\W\d_]", n)]
-        assert typed == [], (screen, typed)
+        assert typed == [], (path.name, typed)
         keys = re.findall(r"\bt\(\s*['\"]([a-z_.]+)['\"]", source)
-        assert keys and all(key in catalog for key in keys), (screen, set(keys) - set(catalog))
+        assert keys and all(key in catalog for key in keys), (path.name, set(keys) - set(catalog))
 
 
 # -- the state the screens read ------------------------------------------------------------------
@@ -428,7 +436,7 @@ def test_recovery_kit_of_the_wizard_is_the_printable_page_and_holds_no_secret(
 def test_the_screen_opens_the_kit_by_its_route_and_writes_no_html_of_its_own() -> None:
     """The page is served with its own CSP, by hash: the screen links to it, it never copies the
     markup of an answer into a window (`document.write`)."""
-    source = (SCREENS / "fin" / "+page.svelte").read_text("utf-8")
+    source = QUICK.read_text("utf-8")
     assert "/api/v1/admin/recovery-kit" in source
     assert "document.write" not in source and "{@html" not in source
 
