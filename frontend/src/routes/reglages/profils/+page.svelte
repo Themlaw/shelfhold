@@ -68,6 +68,7 @@
 
   let newName = $state('');
   let newPassword = $state('');
+  let newPasswordError = $state<string | null>(null);
   let newRole = $state<(typeof ROLES)[number]>('member');
   let newAge = $state<number | null>(null);
   let newCanRate = $state(false);
@@ -171,9 +172,11 @@
     }
   }
 
-  function create(event: SubmitEvent): void {
-    event.preventDefault();
-    void run(async () => {
+  async function doCreate(): Promise<void> {
+    failed = false;
+    message = '';
+    newPasswordError = null;
+    try {
       const { data: made } = await createProfile({
         headers: headers(),
         body: {
@@ -190,7 +193,32 @@
       newAge = null;
       selectedId = made.id;
       creating = false;
-    }, t('profiles.created'));
+      await load();
+      message = t('profiles.created');
+    } catch (error) {
+      if (needsReauth(error)) {
+        retry = () => doCreate();
+        reauthMethods = problemOf(error).reauth_methods ?? ['password'];
+        return;
+      }
+      const reason = problemOf(error).reason;
+      if (reason === 'password_too_short') {
+        newPasswordError = t('profiles.password_too_short');
+        message = t('profiles.password_too_short');
+      } else if (reason === 'password_too_long') {
+        newPasswordError = t('profiles.password_too_long');
+        message = t('profiles.password_too_long');
+      } else {
+        newPasswordError = t('profiles.refused');
+        message = t('profiles.refused');
+      }
+      failed = true;
+    }
+  }
+
+  function create(event: SubmitEvent): void {
+    event.preventDefault();
+    void doCreate();
   }
 
   function update(profile: ProfileOut, patch: { max_age_rating?: number | null; can_rate?: boolean }): void {
@@ -266,7 +294,7 @@
     </div>
     {#if loaded && !adminOnly && !(failed && profiles.length === 0)}
       <div class="page-head__actions">
-        <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{t('profiles.new')}</Button>
+        <Button variant="primary" icon="plus" onclick={() => { creating = true; newPasswordError = null; message = ''; }}>{t('profiles.new')}</Button>
       </div>
     {/if}
   </div>
@@ -354,7 +382,7 @@
           <Field label={t('profiles.name')} required>
             {#snippet children(control)}<Input {...control} bind:value={newName} autocomplete="off" />{/snippet}
           </Field>
-          <Field label={t('profiles.password')} required>
+          <Field label={t('profiles.password')} required hint={t('profiles.password_help')} error={newPasswordError}>
             {#snippet children(control)}
               <Input {...control} type="password" bind:value={newPassword} autocomplete="new-password" />
             {/snippet}
