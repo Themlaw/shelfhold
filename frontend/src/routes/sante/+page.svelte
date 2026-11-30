@@ -1,15 +1,27 @@
 <script lang="ts">
-  // "Santé" (ENF-OBS-005, EF-INT-025): whether the instance is well, for the administrator alone. The
-  // server refuses anyone else (403, shown, never an empty page). It reads and applies nothing: each
-  // entry shows its stable code and the command that leaves it. No secret, host or path is in it.
+  // "Santé" (ENF-OBS-005, EF-INT-025): whether the instance is well, in plain words, for the
+  // administrator alone. The server refuses anyone else (403, shown, never an empty page). Each
+  // point says what is happening, why it matters and leads to the screen that settles it; the
+  // command of the host stays folded under « Détails techniques ». The page reads and applies
+  // nothing, and a new instance is not shown as ill: what it has not set up yet is the checklist.
+  // No secret, host or path is in it.
   import { onMount } from 'svelte';
   import { healthPage } from '#lib/api/index.ts';
   import HealthEntry from '#lib/components/HealthEntry.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
-  import { healthSummary, healthSummaryMessage, healthView, type HealthAction, type HealthView } from '#lib/healthPage.ts';
+  import {
+    healthSummary,
+    healthSummaryMessage,
+    healthView,
+    holdsLibrary,
+    sourceLabel,
+    type HealthAction,
+    type HealthView
+  } from '#lib/healthPage.ts';
   import { formatDate, formatNumber, t, tOr } from '#lib/i18n/index.ts';
   import { formatBytes } from '#lib/bytes.ts';
   import Alert from '#lib/ui/molecules/Alert.svelte';
+  import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -21,17 +33,26 @@
   let view = $state<HealthView | null>(null);
   let problem = $state<ProblemView | null>(null);
 
-  onMount(async () => {
+  async function load(): Promise<void> {
+    problem = null;
     const { data, error } = await healthPage();
     if (error !== undefined || data === undefined) {
       problem = problemView(error);
       return;
     }
     view = healthView(data);
-  });
+  }
+  onMount(load);
 
   // the one classification of the page, shared with the home panel: ok, attention or urgent
   const summary = $derived(view ? healthSummary(view) : null);
+  const remaining = $derived(view?.stepsRemaining ?? 0);
+
+  /** Where a destination is settled: its own screen when the server named it, else the list. */
+  const destinationHref = (id: string | null | undefined): string =>
+    id ? `/reglages/destinations/${encodeURIComponent(id)}` : '/reglages/destinations';
+  const destinationName = (id: string | null | undefined): string =>
+    view?.destinations.find((d) => d.id === id)?.name ?? t('health_page.a_destination');
 
   const figures = $derived.by<Stat[]>(() => {
     if (!view) return [];
@@ -63,8 +84,8 @@
           : t('health_page.stat_backup_never'),
         note: view.backup.lastOkAt
           ? t(backupBad ? 'health_page.stat_backup_warn' : 'health_page.stat_backup_good')
-          : t('health_page.stat_backup_missing'),
-        tone: view.backup.lastOkAt ? (backupBad ? 'warning' : 'ok') : 'warning'
+          : t(holdsLibrary(view) ? 'health_page.stat_backup_missing' : 'health_page.stat_backup_later'),
+        tone: view.backup.lastOkAt ? (backupBad ? 'warning' : 'ok') : holdsLibrary(view) ? 'warning' : undefined
       },
       {
         label: t('health_page.stat_waiting'),
@@ -76,6 +97,7 @@
 
   type AttentionItem = {
     say: string;
+    why: string;
     href?: string;
     actionLabel?: string;
     code?: string | null;
@@ -84,59 +106,116 @@
   const attentionItems = $derived.by<AttentionItem[]>(() => {
     if (!view) return [];
     const items: AttentionItem[] = [];
-    if (view.sources.length === 0) {
-      items.push({
-        say: t('health_page.say.no_sources'),
-        href: '/sources',
-        actionLabel: t('health_page.sources_link')
-      });
-    }
     for (const source of view.sources.filter((s) => s.state !== 'ok')) {
       items.push({
-        say: t('health_page.say.source_not_ok', { name: source.pluginId, state: t(`health_page.state.${source.state}`) }),
+        say: t('health_page.say.source_not_ok', {
+          name: sourceLabel(source.pluginId),
+          state: t(`health_page.state.${source.state}`)
+        }),
+        why: t('health_page.why.source_not_ok'),
         code: source.code,
         action: source.action,
-        href: '/sources',
-        actionLabel: t('health_page.sources_link')
+        href: `/sources/${encodeURIComponent(source.pluginId)}`,
+        actionLabel: t('health_page.go.source')
       });
     }
-    for (const entry of view.lostOriginals) {
-      items.push({ say: t('health_page.say.lost_originals'), code: entry.code, action: entry.action });
+    if (view.lostOriginals.length > 0) {
+      items.push({
+        say: t('health_page.say.lost_originals', { count: view.lostOriginals.length }),
+        why: t('health_page.why.lost_originals'),
+        code: view.lostOriginals[0]?.code,
+        action: view.lostOriginals[0]?.action,
+        href: '/sante/stockage',
+        actionLabel: t('health_page.go.storage')
+      });
     }
     for (const entry of view.backup.warnings) {
+      if (entry.code === 'backup_not_configured' && !holdsLibrary(view)) continue; // the checklist's matter
       items.push({
         say: tOr(`health_page.say.${entry.code}`, t('health_page.say.backup_warning')),
+        why: t('health_page.why.backup'),
         code: entry.code,
-        action: entry.action
+        action: entry.action,
+        href: '/reglages/securite',
+        actionLabel: t('health_page.go.backup')
       });
     }
-    if (!view.backup.lastOkAt && view.backup.warnings.length === 0) {
-      items.push({ say: t('health_page.say.backup_never') });
+    if (!view.backup.lastOkAt && view.backup.warnings.length === 0 && holdsLibrary(view)) {
+      items.push({
+        say: t('health_page.say.backup_never'),
+        why: t('health_page.why.backup'),
+        href: '/reglages/securite',
+        actionLabel: t('health_page.go.backup')
+      });
     }
-    for (const entry of view.kavitaAudit) {
-      items.push({ say: t('health_page.say.kavita_audit'), code: entry.code, action: entry.action });
+    for (const entry of view.writeAccess) {
+      items.push({
+        say: t('health_page.say.write_access', { name: destinationName(entry.destinationId) }),
+        why: t('health_page.why.write_access'),
+        code: entry.code,
+        action: entry.action,
+        href: destinationHref(entry.destinationId),
+        actionLabel: t('health_page.go.destination')
+      });
+    }
+    if (view.hasKavita) {
+      for (const entry of view.kavitaAudit) {
+        items.push({
+          say: t('health_page.say.kavita_audit'),
+          why: t('health_page.why.kavita_audit'),
+          code: entry.code,
+          action: entry.action,
+          href: destinationHref(entry.subject),
+          actionLabel: t('health_page.go.destination')
+        });
+      }
+      for (const entry of view.libraryTypeChanges) {
+        items.push({
+          say: t('health_page.say.library_types'),
+          why: t('health_page.why.library_types'),
+          code: entry.code,
+          action: entry.action,
+          href: destinationHref(entry.subject),
+          actionLabel: t('health_page.go.destination')
+        });
+      }
     }
     for (const entry of view.unreadableWebhooks) {
-      items.push({ say: t('health_page.say.webhooks'), code: entry.code, action: entry.action });
-    }
-    for (const entry of view.libraryTypeChanges) {
-      items.push({ say: t('health_page.say.library_types'), code: entry.code, action: entry.action });
+      items.push({
+        say: t('health_page.say.webhooks'),
+        why: t('health_page.why.webhooks'),
+        code: entry.code,
+        action: entry.action,
+        href: '/reglages/webhooks',
+        actionLabel: t('health_page.go.webhooks')
+      });
     }
     for (const cache of view.caches.filter((c) => c.over)) {
-      items.push({ say: t('health_page.say.cache_over', { kind: t(`health_page.cache_kind_${cache.kind}`) }), code: null });
+      items.push({
+        say: t('health_page.say.cache_over', { kind: t(`health_page.cache_kind_${cache.kind}`) }),
+        why: t('health_page.why.cache_over'),
+        href: '/reglages/avance',
+        actionLabel: t('health_page.go.advanced')
+      });
     }
     if (view.withdrawalPending.count > 0) {
       items.push({
         say: t('health_page.say.withdrawal', { count: view.withdrawalPending.count }),
+        why: t('health_page.why.withdrawal'),
         code: 'withdrawal_pending',
-        action: view.withdrawalPending.action
+        action: view.withdrawalPending.action,
+        href: '/reglages/etageres',
+        actionLabel: t('health_page.go.shelves')
       });
     }
-    if (view.jurisdiction && !view.jurisdiction.confirmed) {
+    if (view.jurisdiction && !view.jurisdiction.confirmed && holdsLibrary(view)) {
       items.push({
         say: t('health_page.say.jurisdiction', { country: view.jurisdiction.country }),
+        why: t('health_page.why.jurisdiction'),
         code: 'rights.jurisdiction_unconfirmed',
-        action: view.jurisdiction.action
+        action: view.jurisdiction.action,
+        href: '/reglages/securite',
+        actionLabel: t('health_page.go.jurisdiction')
       });
     }
     return items;
@@ -154,13 +233,21 @@
     lede={summary ? healthSummaryMessage(summary) : undefined}
   />
   {#if problem}
-    <ProblemAlert {problem} kind={refusalOf(problem)} />
+    <ProblemAlert {problem} kind={refusalOf(problem)} onretry={load} />
   {:else if !view}
     <div aria-busy="true">
       <p class="visually-hidden" role="status">{t('health_page.loading')}</p>
       <Skeleton shape="block" /><Skeleton /><Skeleton short />
     </div>
   {:else}
+    {#if remaining > 0}
+      <Alert tone="info" title={t('health_page.setup_left', { count: remaining })}>
+        <p>{t('health_page.setup_left_body')}</p>
+        {#snippet actions()}
+          <Button href="/mise-en-route" size="sm" iconEnd="right">{t('health_page.setup_go')}</Button>
+        {/snippet}
+      </Alert>
+    {/if}
     <StatBar stats={figures} label={t('health_page.figures')} />
     {#if attentionItems.length > 0}
       <section class="section" aria-labelledby="h-attention">
@@ -168,9 +255,10 @@
         <div class="attention-list">
           {#each attentionItems as item, i (i)}
             <Alert tone={summary?.level === 'urgent' ? 'danger' : 'warning'} title={item.say}>
+              <p class="why">{item.why}</p>
               {#snippet actions()}
                 {#if item.href && item.actionLabel}
-                  <Button href={item.href} variant="ghost" size="sm" iconEnd="right">{item.actionLabel}</Button>
+                  <Button href={item.href} variant="secondary" size="sm" iconEnd="right">{item.actionLabel}</Button>
                 {/if}
               {/snippet}
               {#if item.code || item.action}
@@ -193,22 +281,33 @@
         </div>
       </section>
     {/if}
+
     <section class="section" aria-labelledby="h-sources">
       <div class="section-head"><h2 id="h-sources">{t('health_page.sources')}</h2></div>
-      <ul class="entries">
-        {#each view.sources as source (source.pluginId)}
-          <HealthEntry
-            label={`${source.pluginId} — ${t(`health_page.state.${source.state}`)}`}
-            code={source.code}
-            action={source.action}
-          />
-        {/each}
-      </ul>
-      <p class="more"><Button href="/sources" variant="ghost" size="sm" iconEnd="right">{t('health_page.sources_link')}</Button></p>
+      {#if view.sources.length === 0}
+        <EmptyState title={t('health_page.sources_empty')} headingLevel={3} art={false}>
+          <p>{t('health_page.sources_empty_body')}</p>
+          {#snippet actions()}
+            <Button href="/sources/ajouter" icon="plus">{t('health_page.sources_add')}</Button>
+          {/snippet}
+        </EmptyState>
+      {:else}
+        <ul class="entries">
+          {#each view.sources as source (source.pluginId)}
+            <HealthEntry
+              label={`${sourceLabel(source.pluginId)} — ${t(`health_page.state.${source.state}`)}`}
+              code={source.code}
+              action={source.action}
+            />
+          {/each}
+        </ul>
+        <p class="more"><Button href="/sources" variant="ghost" size="sm" iconEnd="right">{t('health_page.sources_link')}</Button></p>
+      {/if}
     </section>
 
     <section class="section" aria-labelledby="h-irreplaceable">
       <div class="section-head"><h2 id="h-irreplaceable">{t('health_page.irreplaceable')}</h2></div>
+      <p class="muted">{t('health_page.irreplaceable_explain')}</p>
       <p>
         {t('health_page.irreplaceable_counts', {
           count: view.irreplaceable.count,
@@ -237,28 +336,68 @@
       <div class="section-head"><h2 id="h-backup">{t('health_page.backup')}</h2></div>
       <p>
         {view.backup.lastOkAt
-          ? t('health_page.backup_last', { at: view.backup.lastOkAt })
-          : t('health_page.backup_never')}
+          ? t('health_page.backup_last', { at: formatDate(new Date(view.backup.lastOkAt), { dateStyle: 'long', timeStyle: 'short' }) })
+          : t(holdsLibrary(view) ? 'health_page.backup_never' : 'health_page.backup_not_yet')}
       </p>
-      <ul class="entries">
-        {#each view.backup.warnings as entry (entry.code)}
-          <HealthEntry label="" code={entry.code} action={entry.action} />
-        {/each}
-      </ul>
-    </section>
-
-    <section class="section" aria-labelledby="h-kavita">
-      <div class="section-head"><h2 id="h-kavita">{t('health_page.kavita_audit')}</h2></div>
-      {#if view.kavitaAudit.length === 0}
-        <p class="muted">{t('health_page.kavita_audit_none')}</p>
-      {:else}
+      {#if view.backup.warnings.length > 0}
         <ul class="entries">
-          {#each view.kavitaAudit as entry, i (i)}
-            <HealthEntry label={entry.subject ?? ''} code={entry.code} action={entry.action} />
+          {#each view.backup.warnings as entry (entry.code)}
+            <HealthEntry label="" code={entry.code} action={entry.action} />
           {/each}
         </ul>
       {/if}
+      <p class="more"><Button href="/reglages/securite" variant="ghost" size="sm" iconEnd="right">{t('health_page.go.backup')}</Button></p>
     </section>
+
+    {#if view.destinations.length > 0}
+      <section class="section" aria-labelledby="h-readers">
+        <div class="section-head"><h2 id="h-readers">{t('health_page.readers')}</h2></div>
+        <p class="muted">{t('health_page.readers_explain')}</p>
+        {#if view.writeAccess.length === 0}
+          <p>{t('health_page.write_access_none')}</p>
+        {:else}
+          <ul class="entries">
+            {#each view.writeAccess as entry, i (i)}
+              <HealthEntry
+                label={t('health_page.say.write_access', { name: destinationName(entry.destinationId) })}
+                code={entry.code}
+                action={entry.action}
+              />
+            {/each}
+          </ul>
+        {/if}
+        <p class="more"><Button href="/reglages/destinations" variant="ghost" size="sm" iconEnd="right">{t('health_page.go.destinations')}</Button></p>
+      </section>
+    {/if}
+
+    {#if view.hasKavita}
+      <section class="section" aria-labelledby="h-kavita">
+        <div class="section-head"><h2 id="h-kavita">{t('health_page.kavita_audit')}</h2></div>
+        <p class="muted">{t('health_page.kavita_audit_explain')}</p>
+        {#if view.kavitaAudit.length === 0}
+          <p class="muted">{t('health_page.kavita_audit_none')}</p>
+        {:else}
+          <ul class="entries">
+            {#each view.kavitaAudit as entry, i (i)}
+              <HealthEntry label={entry.subject ?? ''} code={entry.code} action={entry.action} />
+            {/each}
+          </ul>
+        {/if}
+      </section>
+
+      <section class="section" aria-labelledby="h-types">
+        <div class="section-head"><h2 id="h-types">{t('health_page.library_types')}</h2></div>
+        {#if view.libraryTypeChanges.length === 0}
+          <p class="muted">{t('health_page.library_types_none')}</p>
+        {:else}
+          <ul class="entries">
+            {#each view.libraryTypeChanges as entry, i (i)}
+              <HealthEntry label={entry.subject ?? ''} code={entry.code} action={entry.action} />
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
 
     {#if view.unreadableWebhooks.length > 0}
       <section class="section" aria-labelledby="h-webhooks">
@@ -271,22 +410,9 @@
       </section>
     {/if}
 
-    <section class="section" aria-labelledby="h-types">
-      <div class="section-head"><h2 id="h-types">{t('health_page.library_types')}</h2></div>
-      {#if view.libraryTypeChanges.length === 0}
-        <p class="muted">{t('health_page.library_types_none')}</p>
-      {:else}
-        <ul class="entries">
-          {#each view.libraryTypeChanges as entry, i (i)}
-            <HealthEntry label={entry.subject ?? ''} code={entry.code} action={entry.action} />
-          {/each}
-        </ul>
-      {/if}
-    </section>
-
     {#if view.relay.length > 0}
       <section class="section" aria-labelledby="h-relay">
-        <div class="section-head"><h2 id="h-relay">{t('health_page.relay')}</h2></div>
+        <div class="section-head"><h2 id="h-relay">{t(view.hasKavita ? 'health_page.relay' : 'health_page.relay_readers')}</h2></div>
         <ul class="entries">
           {#each view.relay as entry, i (i)}
             <HealthEntry
@@ -335,13 +461,16 @@
         <dd>{view.stats.waitingStates}</dd>
         <dt>{t('health_page.stats_exported')}</dt>
         <dd>{view.stats.unitsExported}</dd>
-        <dt>{t('health_page.stats_arrivals')}</dt>
-        <dd>{view.stats.arrivalsPending}</dd>
+        {#if view.destinations.length > 0}
+          <dt>{t('health_page.stats_arrivals')}</dt>
+          <dd>{view.stats.arrivalsPending}</dd>
+        {/if}
       </dl>
     </section>
 
     <section class="section" aria-labelledby="h-caches">
       <div class="section-head"><h2 id="h-caches">{t('health_page.caches')}</h2></div>
+      <p class="muted">{t('health_page.caches_explain')}</p>
       <dl class="caches">
         {#each view.caches as cache (cache.kind)}
           <div class="cache">
@@ -439,6 +568,9 @@
   .attention-list {
     display: grid;
     gap: var(--space-3);
+  }
+  .why {
+    margin: 0;
   }
   .tech summary {
     min-height: 2.75rem;

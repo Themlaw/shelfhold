@@ -12,14 +12,17 @@
   let message = $state(t('health.loading'));
   let failed = $state(false);
   let level = $state<'ok' | 'attention' | 'urgent'>('ok');
+  let setupLeft = $state(0); // the getting-started steps still to do, said beside the summary
 
   onMount(async () => {
     if (admin) {
       try {
         const { data } = await healthPage({ throwOnError: true });
-        const summary = healthSummary(healthView(data));
+        const view = healthView(data);
+        const summary = healthSummary(view);
         message = healthSummaryMessage(summary);
         level = summary.level;
+        setupLeft = view.stepsRemaining ?? 0;
         return;
       } catch {
         // the health page is refused or unreadable: the light probe says what it can
@@ -48,6 +51,13 @@
     <p role="alert" class="status err">{message}</p>
   {:else}
     <p role="status" class="status" class:attention={level === 'attention'} class:urgent={level === 'urgent'}>{message}</p>
+    {#if setupLeft > 0}
+      <p class="status">
+        {t('health.setup_left', { count: setupLeft })}
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+        <a href="/mise-en-route">{t('health.setup_go')}</a>
+      </p>
+    {/if}
   {/if}
 </section>
 

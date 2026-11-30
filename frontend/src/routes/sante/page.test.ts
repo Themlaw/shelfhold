@@ -31,6 +31,9 @@ const page = (over: Record<string, unknown> = {}) => ({
   ],
   withdrawal_pending: { count: 2, action: action('shelfhold shelf withdraw', { reserved: true }) },
   kavita_audit: [{ code: 'child_exposure', subject: '01TG', action: action('shelfhold target recheck 01TG') }],
+  write_access: [],
+  destinations: [{ id: '01TG', kind: 'kavita', name: 'Kavita du salon' }],
+  getting_started: { remaining: 0 },
   unreadable_webhooks: [],
   library_type_changes: [
     { code: 'library_type_changed', subject: '01TH', action: action('shelfhold target reconnect 01TH') }
@@ -127,8 +130,8 @@ describe('Health page', () => {
     server.use(serve(page()));
     render(Page);
     const region = await screen.findByRole('region', { name: 'À traiter' });
-    expect(within(region).getByText(/La source « down » est dégradée/)).toBeInTheDocument();
-    expect(within(region).getByText(/La sauvegarde ne se déroule pas normalement/)).toBeInTheDocument();
+    expect(within(region).getByText(/La source « Down » est en panne/)).toBeInTheDocument();
+    expect(within(region).getByText(/La dernière sauvegarde réussie est trop ancienne/)).toBeInTheDocument();
     const folded = within(region)
       .getAllByText('Détails techniques')
       .map((summary) => summary.closest('details') as HTMLElement);
@@ -140,11 +143,11 @@ describe('Health page', () => {
   });
 
   // req: EF-BIB-031
-  it('says how many Units are irreplaceable, without a kept copy, and the age of the backup', async () => {
+  it('says how many chapters nothing can give back, without a copy elsewhere, and the age of the backup', async () => {
     server.use(serve(page()));
     render(Page);
-    expect(await screen.findByText(/3 Unités irremplaçables : 1 sans .* conservée, 1 avec une seule/)).toBeInTheDocument();
-    expect(screen.getByText(/il y a 4 jours/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 chapitres ou volumes sont dans ce cas.*1 sans aucune copie ailleurs, 1 avec une seule/)).toBeInTheDocument();
+    expect(screen.getByText(/signalée à Shelfhold : il y a 4 jours/)).toBeInTheDocument();
   });
 
   // req: EF-BIB-031
@@ -164,7 +167,7 @@ describe('Health page', () => {
     server.use(serve(page({ kavita_audit: [], library_type_changes: [] })));
     render(Page);
     expect(await screen.findByText(/Aucun compte Kavita ne voit plus/)).toBeInTheDocument();
-    expect(screen.getByText("Aucun type de bibliothèque n'a changé.")).toBeInTheDocument();
+    expect(screen.getByText('Aucun type de bibliothèque n’a changé.')).toBeInTheDocument();
   });
 
   // req: EF-LEC-009
@@ -232,5 +235,100 @@ describe('Health page', () => {
     render(Page);
     expect(await screen.findByText(/Aucun compte Kavita ne voit plus/)).toBeInTheDocument();
     expect(screen.queryByText('01TG')).toBeNull();
+  });
+
+  // req: ENF-OBS-005, EF-UX-001
+  it('gives each point what happens, why it matters and a button to the screen that settles it', async () => {
+    server.use(serve(page()));
+    render(Page);
+    const region = await screen.findByRole('region', { name: 'À traiter' });
+    expect(within(region).getByText(/Tant qu’elle ne répond pas/)).toBeInTheDocument();
+    expect(within(region).getByRole('link', { name: 'Ouvrir cette source' })).toHaveAttribute('href', '/sources/down');
+    expect(within(region).getAllByRole('link', { name: 'Régler la sauvegarde' })[0]).toHaveAttribute('href', '/reglages/securite');
+    expect(within(region).getByRole('link', { name: 'Ouvrir les étagères' })).toHaveAttribute('href', '/reglages/etageres');
+    // a command is never the main action: it stays folded in the technical details
+    for (const command of within(region).getAllByText(/^shelfhold /)) {
+      expect(command.closest('details')).not.toBeNull();
+    }
+    expect(screen.queryByText(/Demandez à la personne qui a installé/)).toBeNull();
+  });
+
+  // req: EF-EXP-036
+  it('shows nothing that is specific to Kavita when no Kavita is connected', async () => {
+    server.use(
+      serve(
+        page({
+          destinations: [{ id: '01KO', kind: 'komga', name: 'Komga' }],
+          kavita_audit: [{ code: 'child_exposure', subject: '01KO', action: action('shelfhold target recheck 01KO') }],
+          library_type_changes: [],
+          page_map_warnings: [{ code: 'relay.page_count_mismatch', subject: '01ED', chapters: 2 }]
+        })
+      )
+    );
+    render(Page);
+    await screen.findByRole('region', { name: 'Sources' });
+    expect(screen.queryByRole('region', { name: 'Comptes Kavita' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /Types de bibliothèque/ })).toBeNull();
+    expect(screen.queryByText(/relais vers Kavita/)).toBeNull();
+    expect(screen.queryByText(/relay\.page_count_mismatch/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'Liseuses' })).toBeInTheDocument(); // the e-readers' own warnings stay
+    expect(screen.getByText('Arrivées en attente dans le lecteur')).toBeInTheDocument();
+  });
+
+  // req: EF-EXP-036
+  it('keeps the write rights of a destination apart from the audit of the Kavita accounts', async () => {
+    server.use(
+      serve(
+        page({
+          kavita_audit: [],
+          library_type_changes: [],
+          write_access: [
+            { code: 'permission_denied', subject: '01SE', destination_id: '01TG', action: action('shelfhold target recheck 01TG') }
+          ]
+        })
+      )
+    );
+    render(Page);
+    const readers = await screen.findByRole('region', { name: 'Lecteurs et dossiers' });
+    expect(within(readers).getByText(/ne peut pas écrire dans le dossier de « Kavita du salon »/)).toBeInTheDocument();
+    const audit = screen.getByRole('region', { name: 'Comptes Kavita' });
+    expect(within(audit).queryByText('permission_denied')).toBeNull();
+    expect(within(audit).getByText(/Aucun compte Kavita ne voit plus/)).toBeInTheDocument();
+    const point = within(await screen.findByRole('region', { name: 'À traiter' })).getByRole('link', {
+      name: 'Ouvrir cette destination'
+    });
+    expect(point).toHaveAttribute('href', '/reglages/destinations/01TG');
+  });
+
+  // req: EF-UX-001, ENF-OBS-005
+  it('shows a new instance as calm: a line about the steps left, a way to add a source, no alarm', async () => {
+    server.use(
+      serve(
+        page({
+          sources: [],
+          lost_originals: [],
+          withdrawal_pending: { count: 0, action: null },
+          kavita_audit: [],
+          library_type_changes: [],
+          page_map_warnings: [],
+          kosync_unknown: [],
+          destinations: [],
+          caches: [],
+          irreplaceable: { count: 0, without_kept_copy: 0, single_copy: 0, store_backup: { declared: false, age_days: null } },
+          backup: { last_ok_at: null, age_hours: null, warnings: [{ code: 'backup_not_configured', action: action('shelfhold config set') }] },
+          jurisdiction: { country: 'FR', confirmed: false, action: action('shelfhold config set instance.jurisdiction <country>') },
+          stats: { human_interventions: {}, units_exported: 0, arrivals_pending: 0 },
+          getting_started: { remaining: 7 }
+        })
+      )
+    );
+    render(Page);
+    expect(await screen.findByText('Tout fonctionne.')).toBeInTheDocument();
+    expect(screen.getByText('Il reste 7 étapes de mise en route')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reprendre la mise en route' })).toHaveAttribute('href', '/mise-en-route');
+    expect(screen.queryByRole('region', { name: 'À traiter' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources/ajouter');
+    expect(screen.queryByRole('region', { name: 'Lecteurs et dossiers' })).toBeNull();
+    expect(screen.queryByText('Arrivées en attente dans le lecteur')).toBeNull();
   });
 });
