@@ -34,7 +34,12 @@ from shelfhold.identity.adapters.preferences import SqlNotificationPrefsStore, S
 from shelfhold.identity.adapters.user_state_store import user_state_service
 from shelfhold.identity.application.notification_prefs import NotificationPrefsService
 from shelfhold.identity.application.preferences import PreferencesService
-from shelfhold.identity.public import PasskeyRecord, local_auth, reconcile_identity_counter
+from shelfhold.identity.public import (
+    PasskeyRecord,
+    SetupCode,
+    local_auth,
+    reconcile_identity_counter,
+)
 from shelfhold.infrastructure.clock import Clock, SystemClock
 from shelfhold.infrastructure.db import create_db_engine, write_transaction
 from shelfhold.infrastructure.fsops import Fsops
@@ -42,7 +47,11 @@ from shelfhold.infrastructure.health import HealthProbe
 from shelfhold.infrastructure.idempotency_store import IdempotencyStore
 from shelfhold.infrastructure.identity_counter import IdentityCounter
 from shelfhold.infrastructure.local_socket import SOCKET_NAME, LocalSocketServer
-from shelfhold.infrastructure.logging import configure_logging, strip_url_queries
+from shelfhold.infrastructure.logging import (
+    configure_logging,
+    log_setup_code,
+    strip_url_queries,
+)
 from shelfhold.infrastructure.migrate import check_schema_not_newer
 from shelfhold.infrastructure.secrets.diagnostics import boot_check
 from shelfhold.infrastructure.secrets.errors import (
@@ -345,6 +354,7 @@ def create_app(
         network=composition.network,
     )
     ready = Readiness()
+    setup_code = SetupCode()  # in memory only: see `announce_setup_code`
     gate = AuthGate(auth, public_url=resolved.public_url, ready=ready.is_set)
 
     opened: list[tuple[object, ExportPipeline]] = []
@@ -585,7 +595,9 @@ def create_app(
         build_sync_status_router(ops_services),  # M4 L33b: the sync state, member by member
         build_edition_shelf_router(lambda: ShelfService(engine, clock=clock)),
         build_headless_router(headless_admin, lambda: resolved.public_url),
-        build_bootstrap_router(resolved.setup_token),  # the first account, behind a secret
+        build_bootstrap_router(
+            resolved.setup_token, setup_code
+        ),  # the first account, behind a secret
         build_setup_router(ops_services, headless_admin),  # L39: the first-run wizard
         build_plans_router(plans),
         build_jobs_router(ops_services),  # EF-INT-001: the URL of a 202
@@ -677,7 +689,9 @@ def create_app(
         # ENF-OBS-002: opt-in; a key of scope `metrics` alone reads it; no title, no user in it
         build_metrics_router(lambda: engine, enabled=resolved.metrics_enabled, version=__version__),
         build_status_router(ops_services),  # EF-INT-023: what waits, with the command
-        build_health_page_router(lambda: engine, resolved, clock.now),  # M3 L15: admin only
+        build_health_page_router(
+            lambda: engine, resolved, clock.now, lambda: steps_remaining(ops_services)
+        ),  # M3 L15: admin only
         build_ops_router(ops_services),  # EF-INT-023: the exits
         # M4 L29 (EF-INT-019, EF-INT-020): history, blocklist, storage and network; admin only
         build_ops_dashboard_router(lambda: engine, clock.now),
@@ -706,6 +720,30 @@ def create_app(
         health.close()  # a read of the status still running would open a connection after
         engine.dispose()
 
+    def steps_remaining(ops: Callable[[], OpsServices]) -> int | None:
+        """The steps of the checklist still to do, for the health page; None when the wizard is
+        not connected (a stand-in of the services)."""
+        try:
+            return int(ops().wizard.getting_started()["remaining"])
+        except ExitUnavailableError:
+            return None
+
+    def announce_setup_code() -> None:
+        """A new instance with no administrator and no setup secret in its compose: a code for
+        the first account, written once to the log and held in memory (a restart makes a new
+        one; it is spent with the first account). A database whose schema is not there yet (its
+        migrations pending) has no account to look for: no code now, the next start makes one."""
+        composed = resolved.setup_token is not None and resolved.setup_token.get_secret_value()
+        if composed:
+            return
+        try:
+            needed = auth.needs_admin()
+        except sa.exc.SQLAlchemyError as error:
+            structlog.get_logger().warning("setup.code_not_issued", error=type(error).__name__)
+            return
+        if needed:
+            log_setup_code(setup_code.issue(), address=resolved.public_url)
+
     def start_owned() -> None:
         """What follows the lock, in the order of the spec; also run when the lock is taken
         later, once the migration that held it has ended."""
@@ -730,6 +768,7 @@ def create_app(
         if runtime.owns_volumes:  # a migration in progress: this process writes nothing
             record_applied_public_url(engine, resolved.public_url)  # `status` compares
             sync_search()
+            announce_setup_code()
 
     def sync_search() -> None:
         """EF-BIB-010: the search index follows the catalog (a Work written by a path that does not

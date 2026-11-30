@@ -2654,6 +2654,20 @@ export type GapAckIn = {
 };
 
 /**
+ * GettingStartedOut
+ */
+export type GettingStartedOut = {
+    /**
+     * Remaining
+     */
+    remaining: number;
+    /**
+     * Steps
+     */
+    steps: Array<StepOut>;
+};
+
+/**
  * GuardsTriggered
  */
 export type GuardsTriggered = {
@@ -2687,9 +2701,21 @@ export type HealthPageOut = {
         [key: string]: unknown;
     }>;
     /**
+     * Destinations
+     */
+    destinations: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
      * Generated At
      */
     generated_at: string;
+    /**
+     * Getting Started
+     */
+    getting_started: {
+        [key: string]: unknown;
+    };
     /**
      * Irreplaceable
      */
@@ -2754,6 +2780,12 @@ export type HealthPageOut = {
     withdrawal_pending: {
         [key: string]: unknown;
     };
+    /**
+     * Write Access
+     */
+    write_access: Array<{
+        [key: string]: unknown;
+    }>;
 };
 
 /**
@@ -6875,6 +6907,10 @@ export type SettingsPatch = {
  */
 export type SetupStatusOut = {
     /**
+     * Code In Logs
+     */
+    code_in_logs: boolean;
+    /**
      * Needs Admin
      */
     needs_admin: boolean;
@@ -7610,6 +7646,34 @@ export type StatusOut = {
      * Waiting
      */
     waiting: Array<WaitingOut>;
+};
+
+/**
+ * StepChoiceIn
+ */
+export type StepChoiceIn = {
+    /**
+     * Choice
+     */
+    choice: 'later' | 'chosen';
+};
+
+/**
+ * StepOut
+ */
+export type StepOut = {
+    /**
+     * Count
+     */
+    count?: number | null;
+    /**
+     * Id
+     */
+    id: 'account' | 'sources' | 'readers' | 'shelves' | 'devices' | 'profiles' | 'backup' | 'keyring' | 'jurisdiction';
+    /**
+     * State
+     */
+    state: 'done' | 'chosen' | 'later' | 'todo';
 };
 
 /**
@@ -19163,6 +19227,115 @@ export type FirstRunStatusResponses = {
 };
 
 export type FirstRunStatusResponse = FirstRunStatusResponses[keyof FirstRunStatusResponses];
+
+export type GettingStartedData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/setup/steps';
+};
+
+export type GettingStartedErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type GettingStartedError = GettingStartedErrors[keyof GettingStartedErrors];
+
+export type GettingStartedResponses = {
+    /**
+     * Successful Response
+     */
+    200: GettingStartedOut;
+};
+
+export type GettingStartedResponse = GettingStartedResponses[keyof GettingStartedResponses];
+
+export type ClearStepChoiceData = {
+    body?: never;
+    path: {
+        /**
+         * Step
+         */
+        step: string;
+    };
+    query?: never;
+    url: '/api/v1/setup/steps/{step}';
+};
+
+export type ClearStepChoiceErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ClearStepChoiceError = ClearStepChoiceErrors[keyof ClearStepChoiceErrors];
+
+export type ClearStepChoiceResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ClearStepChoiceResponse = ClearStepChoiceResponses[keyof ClearStepChoiceResponses];
+
+export type SetStepChoiceData = {
+    body: StepChoiceIn;
+    path: {
+        /**
+         * Step
+         */
+        step: string;
+    };
+    query?: never;
+    url: '/api/v1/setup/steps/{step}';
+};
+
+export type SetStepChoiceErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SetStepChoiceError = SetStepChoiceErrors[keyof SetStepChoiceErrors];
+
+export type SetStepChoiceResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type SetStepChoiceResponse = SetStepChoiceResponses[keyof SetStepChoiceResponses];
 
 export type ShelvesData = {
     body?: never;

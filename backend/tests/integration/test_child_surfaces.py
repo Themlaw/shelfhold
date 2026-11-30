@@ -446,6 +446,11 @@ CLOSED = (
     "GET /api/v1/devices/connect",  # M3 L48: Kavita's entry points, the admin's
     "POST /api/v1/editions/{edition_id}/rating",  # M3 L48: one Edition alone, reserved `rate`
     "GET /api/v1/setup/state",  # M3 L39: the first-run wizard is the admin's, on a fresh session
+    # the getting-started list that replaced the wizard: the admin's alone, a read and two
+    # choices that change only how the list shows a step
+    "GET /api/v1/setup/steps",
+    "PUT /api/v1/setup/steps/{step}",
+    "DELETE /api/v1/setup/steps/{step}",
     "POST /api/v1/setup/adoption/confirm",
     "POST /api/v1/setup/keyring-export",  # M3 L40: the keyring leaves only as an age file
     # M4 L18b: the admin's word that a profile's list may be promoted in Kavita; refused to a
@@ -573,6 +578,7 @@ BODIES = {
     "POST /api/v1/editions/{edition_id}/source-migrations/{migration_id}/application": {
         "digest": "d" * 64
     },
+    "PUT /api/v1/setup/steps/{step}": {"choice": "later"},
     "POST /api/v1/request-lists": {"text": "A title"},
     "POST /api/v1/request-lists/for-child/{user_id}": {"text": "A title"},
     "POST /api/v1/ops/blocklist": {"source_key": "s", "remote_unit_id": "x", "reason": "other"},

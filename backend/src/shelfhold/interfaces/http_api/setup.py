@@ -16,7 +16,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from shelfhold.export.domain.bindings import BindingError
@@ -26,7 +26,7 @@ from shelfhold.headless.admin import SHELF_SUBPATH_PATTERN
 from shelfhold.headless.errors import HeadlessError
 from shelfhold.identity.public import RESERVED_ACTIONS, Principal, audit_actor
 from shelfhold.infrastructure.http_headers import attachment_disposition
-from shelfhold.interfaces.http_api.auth import reserved_action
+from shelfhold.interfaces.http_api.auth import require_admin_surface, reserved_action
 from shelfhold.interfaces.http_api.ops import refusals
 from shelfhold.interfaces.http_api.problems import ProblemError
 from shelfhold.ops import OpsServices
@@ -206,6 +206,25 @@ class SourceFamilyOut(BaseModel):
     family: list[str]
 
 
+class StepOut(BaseModel):
+    id: Literal[
+        "account", "sources", "readers", "shelves", "devices", "profiles", "backup", "keyring",
+        "jurisdiction",
+    ]  # fmt: skip
+    state: Literal["done", "chosen", "later", "todo"]
+    count: int | None = None  # what the instance holds for the step, when it is a count
+
+
+class GettingStartedOut(BaseModel):
+    steps: list[StepOut]
+    remaining: int  # the steps still to do: what the menu shows
+
+
+class StepChoiceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    choice: Literal["later", "chosen"]  # `chosen` only for the readers ("I read in Shelfhold")
+
+
 def build_setup_router(
     get_ops: Callable[[], OpsServices], get_admin: Callable[[], HeadlessAdmin]
 ) -> APIRouter:
@@ -215,6 +234,34 @@ def build_setup_router(
     def wizard_state(_admin: Admin) -> WizardStateOut:
         with refusals():
             return WizardStateOut(**get_ops().wizard.state())
+
+    @router.get("/steps")
+    def getting_started(
+        _admin: Annotated[Principal, Depends(require_admin_surface)],
+    ) -> GettingStartedOut:
+        """The checklist of a new instance, read from the instance itself. A read: no fresh
+        session. The administrator alone (a member, a child and a read-only key are refused)."""
+        with refusals():
+            return GettingStartedOut(**get_ops().wizard.getting_started())
+
+    @router.put("/steps/{step}", status_code=204)
+    def set_step_choice(
+        step: str, body: StepChoiceIn, _admin: Annotated[Principal, Depends(require_admin_surface)]
+    ) -> Response:
+        """Set a step aside, or say that one reads in Shelfhold. It changes how the checklist
+        shows the step and nothing the instance does, so it is no reserved action and leaves no
+        audit line."""
+        with refusals():
+            get_ops().wizard.set_step_choice(step, body.choice)
+        return Response(status_code=204)
+
+    @router.delete("/steps/{step}", status_code=204)
+    def clear_step_choice(
+        step: str, _admin: Annotated[Principal, Depends(require_admin_surface)]
+    ) -> Response:
+        with refusals():
+            get_ops().wizard.clear_step_choice(step)
+        return Response(status_code=204)
 
     @router.post("/shelf", status_code=201)
     def wizard_shelf(

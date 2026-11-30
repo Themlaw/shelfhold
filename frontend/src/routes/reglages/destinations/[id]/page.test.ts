@@ -103,12 +103,36 @@ describe('Reader sheet', () => {
     expect(body).toEqual({ password: 'hunter2' });
   });
 
+  // req: EF-UX-001, EF-UX-002
+  it('makes a shelf linked to this Kavita, as `shelf create --target --subpath` does', async () => {
+    const bodies: unknown[] = [];
+    serve([target({ name: 'salon' })]);
+    server.use(
+      http.post(`${BASE}/api/v1/setup/shelf`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ shelf_id: 'S1', destination_id: 'D1', created: true }, { status: 201 });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    const folder = await screen.findByLabelText("Dossier de l'étagère");
+    await user.clear(folder);
+    await user.type(folder, '../x');
+    expect(screen.getByRole('button', { name: "Créer l'étagère et la lier à Kavita" })).toHaveAttribute('aria-disabled', 'true');
+    await user.clear(folder);
+    await user.type(folder, 'romans');
+    await user.click(screen.getByRole('button', { name: "Créer l'étagère et la lier à Kavita" }));
+    expect(await screen.findByText('Étagère créée et liée à Kavita.')).toBeInTheDocument();
+    expect(bodies).toEqual([{ name: 'Livres', target: 'salon', max_age: '18+', subpath: 'romans' }]);
+  });
+
   // req: EF-UX-001
   it('offers no key rotation for a folder, and says which folder it is', async () => {
     serve([target({ kind: 'cwa', url: null, account: null, key_expires_at: null, roots: [{ local: '/library/depot', remote: '/ingest' }] })]);
     render(Page);
     expect(await screen.findByText('/library/depot')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Renouveler' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Créer l'étagère et la lier à Kavita" })).toBeNull();
   });
 
   // req: EF-UX-001

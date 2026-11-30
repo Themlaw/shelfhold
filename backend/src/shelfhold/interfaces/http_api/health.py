@@ -186,7 +186,10 @@ class HealthPageOut(BaseModel):
     irreplaceable: dict[str, Any]
     lost_originals: list[dict[str, Any]]
     withdrawal_pending: dict[str, Any]
-    kavita_audit: list[dict[str, Any]]
+    kavita_audit: list[dict[str, Any]]  # the accounts of a Kavita that see more than allowed
+    write_access: list[dict[str, Any]]  # a destination folder that refused a write
+    destinations: list[dict[str, Any]]  # the readers and folders connected: id, kind, name
+    getting_started: dict[str, Any]  # `remaining`: the steps of the checklist still to do
     library_type_changes: list[dict[str, Any]]
     jurisdiction: dict[str, Any] | None
     page_map_warnings: list[
@@ -200,7 +203,10 @@ class HealthPageOut(BaseModel):
 
 
 def build_health_page_router(
-    get_engine: Callable[[], Engine], settings: Settings, now: Callable[[], datetime]
+    get_engine: Callable[[], Engine],
+    settings: Settings,
+    now: Callable[[], datetime],
+    steps_remaining: Callable[[], int | None] | None = None,
 ) -> APIRouter:
     """`GET /api/v1/health/page`: for the administrator alone (a member, a child or a key of
     either is refused before anything is read). Read only, from the database."""
@@ -217,6 +223,7 @@ def build_health_page_router(
                 settings,
                 now(),
                 kosync_unknown=None if counter is None else counter.snapshot(),
+                steps_remaining=None if steps_remaining is None else steps_remaining(),
             )
         )
 

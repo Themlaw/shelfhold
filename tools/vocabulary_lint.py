@@ -51,8 +51,10 @@ UI_CATALOGS = ("frontend/src/lib/i18n/fr.json", "frontend/src/lib/i18n/en.json")
 # Screens only the administrator opens. `destinations.` (L45): the screen of the destinations is
 # the admin's alone (the door answers 403 to anyone else, the screen says so and lists nothing),
 # and it speaks of what it undoes: the manifest, the Kavita target, a root shared with another target.
+# `setup.`: the getting-started list (`/mise-en-route`), whose door `/api/v1/setup/steps` is the
+# admin's alone; its keyring step is the export of the keyring by its name.
 ADMIN_KEY_PREFIXES = (
-    "admin.", "add.", "toShelve.", "health_page.", "trash.", "devices.", "destinations.",
+    "admin.", "add.", "toShelve.", "health_page.", "trash.", "devices.", "destinations.", "setup.",
 )  # fmt: skip
 _PREFIX = r"(?<![\w])"
 _UI_FORBIDDEN = {

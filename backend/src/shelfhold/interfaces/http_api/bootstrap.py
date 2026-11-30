@@ -2,10 +2,12 @@
 
 Two anonymous routes, both closed by the facts of the instance and not by a session:
 
-- `GET /api/v1/setup/status`: does a new instance still wait for its first account, and did the
-  installer put a secret in the compose. It tells nothing else (no name, no count).
+- `GET /api/v1/setup/status`: does a new instance still wait for its first account, did the
+  installer put a secret in the compose, and is there a code in the log of the container instead.
+  It tells nothing else (no name, no count, never a secret).
 - `POST /api/v1/setup/admin`: makes the first administrator and signs in. It needs the secret of
-  the compose (`SHELFHOLD_SETUP_TOKEN`), it counts a wrong one like a wrong password, and it makes
+  the compose (`SHELFHOLD_SETUP_TOKEN`) or, when the compose has none, the one-time code the
+  server wrote to its log at start-up. It counts a wrong one like a wrong password, and it makes
   nothing once an administrator exists, from the wizard or from the host command.
 """
 
@@ -16,6 +18,7 @@ from pydantic import BaseModel, Field, SecretStr
 from shelfhold.identity.public import (
     MAX_PASSWORD_LENGTH,
     AdminExistsError,
+    SetupCode,
     SetupTokenInvalidError,
     SetupTokenNotConfiguredError,
     ThrottledError,
@@ -30,7 +33,8 @@ __all__ = ["build_bootstrap_router"]
 
 class SetupStatusOut(BaseModel):
     needs_admin: bool
-    token_configured: bool
+    token_configured: bool  # the secret of the compose
+    code_in_logs: bool  # no secret in the compose: a code was written to the log of the server
 
 
 class FirstAdminIn(BaseModel):
@@ -39,14 +43,26 @@ class FirstAdminIn(BaseModel):
     setup_token: str = Field(max_length=256)  # the secret of the compose, never stored or answered
 
 
-def build_bootstrap_router(setup_token: SecretStr | None) -> APIRouter:
+def build_bootstrap_router(
+    setup_token: SecretStr | None, setup_code: SetupCode | None = None
+) -> APIRouter:
     router = APIRouter()
-    expected = setup_token.get_secret_value() if setup_token is not None else None
+    composed = setup_token.get_secret_value() if setup_token is not None else None
+    code = setup_code if setup_code is not None else SetupCode()
+
+    def expected_secret() -> str | None:
+        """The secret of the compose first; without one, the code of this start (if any)."""
+        return composed or code.current()
 
     @router.get("/api/v1/setup/status", response_model=SetupStatusOut)
     def first_run_status(request: Request) -> SetupStatusOut:
+        needs_admin = gate_of(request).auth.needs_admin()
+        if not needs_admin:
+            code.clear()  # an account exists, from the wizard or from the host: the code is spent
         return SetupStatusOut(
-            needs_admin=gate_of(request).auth.needs_admin(), token_configured=bool(expected)
+            needs_admin=needs_admin,
+            token_configured=bool(composed),
+            code_in_logs=not composed and needs_admin and code.active(),
         )
 
     @router.post(SETUP_ADMIN_PATH, response_model=CsrfToken, status_code=201)
@@ -58,11 +74,12 @@ def build_bootstrap_router(setup_token: SecretStr | None) -> APIRouter:
                 body.username,
                 body.password,
                 presented_token=body.setup_token,
-                expected_token=expected,
+                expected_token=expected_secret(),
                 ip=client_ip_of(request.scope),
                 user_agent=request.headers.get("user-agent"),
             )
         except AdminExistsError:
+            code.clear()
             raise ProblemError("setup_closed") from None
         except SetupTokenNotConfiguredError:
             raise ProblemError("setup_token_not_configured") from None
@@ -76,6 +93,7 @@ def build_bootstrap_router(setup_token: SecretStr | None) -> APIRouter:
             ) from None
         except ValueError as error:  # a name or a password that is not one: nothing was made
             raise ProblemError("profile_refused", extensions={"reason": str(error)}) from None
+        code.clear()  # spent with the account it made
         response = JSONResponse({"csrf_token": issued.csrf_secret}, status_code=201)
         set_session_cookies(response, names, issued)
         return response

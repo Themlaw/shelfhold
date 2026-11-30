@@ -49,4 +49,35 @@ describe('HealthStatus', () => {
     render(HealthStatus);
     expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur est injoignable.');
   });
+
+  // req: EF-UX-001, ENF-OBS-005
+  it('tells the administrator how many getting-started steps are left, with a link, and no alarm', async () => {
+    server.use(
+      http.get('http://shelfhold.test/api/v1/health/page', () =>
+        HttpResponse.json({
+          generated_at: '2026-11-30T09:00:00Z',
+          sources: [],
+          irreplaceable: { count: 0, without_kept_copy: 0, single_copy: 0, store_backup: {} },
+          lost_originals: [],
+          withdrawal_pending: { count: 0, action: null },
+          kavita_audit: [],
+          write_access: [],
+          destinations: [],
+          getting_started: { remaining: 5 },
+          library_type_changes: [],
+          jurisdiction: null,
+          page_map_warnings: [],
+          unreadable_webhooks: [],
+          kosync_unknown: [],
+          caches: [],
+          backup: { last_ok_at: null, warnings: [{ code: 'backup_not_configured' }] },
+          stats: { human_interventions: {}, units_exported: 0, arrivals_pending: 0 }
+        })
+      )
+    );
+    render(HealthStatus, { admin: true });
+    expect(await screen.findByText('Tout fonctionne.')).toBeInTheDocument();
+    expect(screen.getByText(/Il reste 5 étapes de mise en route/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Reprendre la mise en route' })).toHaveAttribute('href', '/mise-en-route');
+  });
 });

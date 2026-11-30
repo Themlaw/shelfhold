@@ -62,9 +62,10 @@ const HEALTH_OK = {
   stats: { human_interventions: {}, units_exported: 0, arrivals_pending: 0 },
   caches: []
 };
-// one source paused, no backup yet: two points to check, none urgent
+// a library to save, one source paused, no backup yet: two points to check, none urgent
 const HEALTH_ATTENTION = {
   ...HEALTH_OK,
+  irreplaceable: { count: 4, without_kept_copy: 0, single_copy: 0, store_backup: { declared: true, age_days: 1 } },
   sources: [
     { plugin_id: 'good', state: 'ok', code: null, since: null, action: null },
     { plugin_id: 'down', state: 'paused', code: null, since: null, action: null }

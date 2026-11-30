@@ -17,7 +17,7 @@ from collections.abc import Callable
 from shelfhold.i18n import t
 from shelfhold.identity.domain.policy import SOURCE_POLICIES
 from shelfhold.identity.public import ProfileError, ProfileRecord
-from shelfhold.interfaces.cli.admin import _command, _read_password
+from shelfhold.interfaces.cli.admin import PasswordMismatchError, _command, _read_password
 from shelfhold.interfaces.local_cli import IdentityCommands
 
 ROLES = ("member", "child", "admin")
@@ -133,7 +133,9 @@ def _profile(auth: IdentityCommands, username: str) -> ProfileRecord | None:
 def run_add(args: argparse.Namespace, auth: IdentityCommands) -> int:
     try:
         password = _read_password(args.password_file)
-    except (OSError, UnicodeDecodeError) as exc:
+    except PasswordMismatchError:
+        return _fail(t("admin.password_mismatch"))
+    except (OSError, UnicodeDecodeError, EOFError) as exc:
         return _fail(t("admin.password_unreadable", detail=type(exc).__name__))
     try:
         auth.profile_add(

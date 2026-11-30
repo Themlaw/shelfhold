@@ -64,6 +64,7 @@ export type PlaceId =
   | 'collections'
   | 'offline'
   | 'profiles'
+  | 'setup'
   | 'health'
   | 'modules'
   | 'devices'
@@ -94,6 +95,7 @@ const PLACES: Record<PlaceId, Place> = {
   approve: { id: 'approve', href: '/a-approuver', labelKey: 'nav.approve', icon: 'stamp' },
   profiles: { id: 'profiles', href: '/reglages/profils', labelKey: 'nav.profiles', icon: 'users' },
   activity: { id: 'activity', href: '/activite', labelKey: 'nav.activity', icon: 'tasks' },
+  setup: { id: 'setup', href: '/mise-en-route', labelKey: 'nav.setup', icon: 'toc' },
   health: { id: 'health', href: '/sante', labelKey: 'nav.health', icon: 'pulse' },
   settings: { id: 'settings', href: '/reglages', labelKey: 'nav.settings', icon: 'gear' },
   modules: { id: 'modules', href: '/reglages/modules', labelKey: 'nav.modules', icon: 'plug' },
@@ -107,8 +109,15 @@ export function roleOf(value: unknown): Role {
   return value === 'admin' || value === 'member' || value === 'child' ? value : null;
 }
 
-/** The groups of the table of contents for the tabs `ids` the server answered and the role. */
-export function tableOfContents(ids: readonly string[], role: Role, lite: boolean = FAMILY_NAV_LITE): PlaceGroup[] {
+/** The groups of the table of contents for the tabs `ids` the server answered and the role.
+ * `setupRemaining` is the count of getting-started steps still to do: the administrator's entry
+ * « Mise en route » is offered only while it is above zero. */
+export function tableOfContents(
+  ids: readonly string[],
+  role: Role,
+  lite: boolean = FAMILY_NAV_LITE,
+  setupRemaining: number = 0
+): PlaceGroup[] {
   const tabs = new Set(navItems(ids, lite).map((item) => item.id));
   if (tabs.size === 0) return []; // nobody signed in: no place at all
   const admin = tabs.has('settings');
@@ -133,7 +142,13 @@ export function tableOfContents(ids: readonly string[], role: Role, lite: boolea
     {
       id: 'instance',
       labelKey: 'nav.group.instance',
-      items: pick([tabs.has('activity') && 'activity', admin && 'health', admin && 'settings', admin && 'modules'])
+      items: pick([
+        admin && setupRemaining > 0 && 'setup', // only while steps remain
+        tabs.has('activity') && 'activity',
+        admin && 'health',
+        admin && 'settings',
+        admin && 'modules'
+      ])
     },
     {
       id: 'account',

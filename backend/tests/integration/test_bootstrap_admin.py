@@ -47,7 +47,11 @@ def test_status_says_a_new_instance_needs_its_first_account_without_any_session(
 ) -> None:
     answer = fresh.client.get(STATUS)
     assert answer.status_code == 200, answer.text
-    assert answer.json() == {"needs_admin": True, "token_configured": True}
+    assert answer.json() == {
+        "needs_admin": True,
+        "token_configured": True,
+        "code_in_logs": False,
+    }
 
 
 @pytest.mark.req("EF-UX-001", "ENF-UX-001")
@@ -73,15 +77,19 @@ def test_a_wrong_secret_makes_nothing(fresh: AuthEnv) -> None:
 
 
 @pytest.mark.req("EF-UX-001", "ENF-SEC-008")
-def test_without_a_secret_in_the_compose_the_door_stays_shut(
+def test_without_a_secret_in_the_compose_the_door_opens_only_with_the_code_of_the_log(
     monkeypatch: pytest.MonkeyPatch, settings: Settings
 ) -> None:
     with auth_env(monkeypatch, settings, with_admin=False) as env:
-        assert env.client.get(STATUS).json() == {"needs_admin": True, "token_configured": False}
+        assert env.client.get(STATUS).json() == {
+            "needs_admin": True,
+            "token_configured": False,
+            "code_in_logs": True,
+        }
         answer = env.client.post(ROUTE, json={**BODY, "setup_token": ""})
-        assert answer.status_code in {409, 422}, answer.text
-        answer = env.client.post(ROUTE, json=BODY)
-        assert answer.status_code == 409 and answer.json()["code"] == "setup_token_not_configured"
+        assert answer.status_code in {403, 409, 422}, answer.text
+        answer = env.client.post(ROUTE, json=BODY)  # a guess, not the code of this start
+        assert answer.status_code == 403 and answer.json()["code"] == "setup_token_invalid"
         assert admins(env) == []
 
 

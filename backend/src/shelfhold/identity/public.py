@@ -87,6 +87,7 @@ from shelfhold.identity.application.service import (
     audit_actor,
 )
 from shelfhold.identity.application.sessions import SessionView, device_label
+from shelfhold.identity.application.setup_code import SetupCode
 from shelfhold.identity.domain.catalogue import (
     EXIT_ROUTES,
     RESERVED_ACTIONS,
@@ -263,6 +264,7 @@ __all__ = [
     "SessionAuth",
     "SessionPolicy",
     "SessionView",
+    "SetupCode",
     "SetupTokenInvalidError",
     "SetupTokenNotConfiguredError",
     "SourcePolicyRecord",

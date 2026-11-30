@@ -4447,6 +4447,27 @@
         "title": "GapAckIn",
         "type": "object"
       },
+      "GettingStartedOut": {
+        "properties": {
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "remaining"
+        ],
+        "title": "GettingStartedOut",
+        "type": "object"
+      },
       "GuardsTriggered": {
         "properties": {
           "foreign_writer": {
@@ -4481,9 +4502,22 @@
             "title": "Caches",
             "type": "array"
           },
+          "destinations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Destinations",
+            "type": "array"
+          },
           "generated_at": {
             "title": "Generated At",
             "type": "string"
+          },
+          "getting_started": {
+            "additionalProperties": true,
+            "title": "Getting Started",
+            "type": "object"
           },
           "irreplaceable": {
             "additionalProperties": true,
@@ -4566,6 +4600,14 @@
             "additionalProperties": true,
             "title": "Withdrawal Pending",
             "type": "object"
+          },
+          "write_access": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Write Access",
+            "type": "array"
           }
         },
         "required": [
@@ -4575,6 +4617,9 @@
           "lost_originals",
           "withdrawal_pending",
           "kavita_audit",
+          "write_access",
+          "destinations",
+          "getting_started",
           "library_type_changes",
           "jurisdiction",
           "page_map_warnings",
@@ -11428,6 +11473,10 @@
       },
       "SetupStatusOut": {
         "properties": {
+          "code_in_logs": {
+            "title": "Code In Logs",
+            "type": "boolean"
+          },
           "needs_admin": {
             "title": "Needs Admin",
             "type": "boolean"
@@ -11439,7 +11488,8 @@
         },
         "required": [
           "needs_admin",
-          "token_configured"
+          "token_configured",
+          "code_in_logs"
         ],
         "title": "SetupStatusOut",
         "type": "object"
@@ -12730,6 +12780,70 @@
           "queues"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StepChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "later",
+              "chosen"
+            ],
+            "title": "Choice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "StepChoiceIn",
+        "type": "object"
+      },
+      "StepOut": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "id": {
+            "enum": [
+              "account",
+              "sources",
+              "readers",
+              "shelves",
+              "devices",
+              "profiles",
+              "backup",
+              "keyring",
+              "jurisdiction"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "chosen",
+              "later",
+              "todo"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "StepOut",
         "type": "object"
       },
       "StorageOut": {
@@ -32284,6 +32398,177 @@
           }
         },
         "summary": "First Run Status"
+      }
+    },
+    "/api/v1/setup/steps": {
+      "get": {
+        "description": "The checklist of a new instance, read from the instance itself. A read: no fresh\nsession. The administrator alone (a member, a child and a read-only key are refused).",
+        "operationId": "getting_started",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GettingStartedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Getting Started",
+        "tags": [
+          "setup"
+        ]
+      }
+    },
+    "/api/v1/setup/steps/{step}": {
+      "delete": {
+        "operationId": "clear_step_choice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Clear Step Choice",
+        "tags": [
+          "setup"
+        ]
+      },
+      "put": {
+        "description": "Set a step aside, or say that one reads in Shelfhold. It changes how the checklist\nshows the step and nothing the instance does, so it is no reserved action and leaves no\naudit line.",
+        "operationId": "set_step_choice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Set Step Choice",
+        "tags": [
+          "setup"
+        ]
       }
     },
     "/api/v1/shelves": {

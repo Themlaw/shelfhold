@@ -28,6 +28,7 @@ class WaitingItem:
     reason: str
     command: str = ""  # filled by the service when the port leaves it empty
     reserved: bool = False
+    extra: str = ""  # the destination a write refusal is about, when the state has one
 
 
 @dataclass(frozen=True)

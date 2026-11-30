@@ -58,13 +58,16 @@ WIZARD_ROUTES = (
 
 
 @pytest.mark.req("EF-UX-001")
-def test_wizard_max_5_screens() -> None:
-    """The wizard has at most 5 screens in all; this part delivers the first three."""
-    screens = sorted(
-        p.name for p in SCREENS.iterdir() if p.is_dir() and (p / "+page.svelte").exists()
+def test_the_first_run_has_one_screen_of_its_own() -> None:
+    """The account is made on a screen of its own; the Kavita connection and the folder moved to
+    the destinations (the old addresses open them), and what follows is the getting-started list."""
+    drawn = sorted(
+        p.name
+        for p in SCREENS.iterdir()
+        if p.is_dir() and "<script" in (p / "+page.svelte").read_text("utf-8")
     )
-    assert {"compte", "kavita", "dossier"} <= set(screens)
-    assert len(screens) <= 5
+    assert drawn == ["compte"]
+    assert "/reglages/destinations/ajouter" in (SCREENS / "kavita" / "+page.ts").read_text("utf-8")
 
 
 @pytest.mark.req("EF-UX-001")

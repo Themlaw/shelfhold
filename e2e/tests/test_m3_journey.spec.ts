@@ -68,6 +68,14 @@ class Run {
   host(what: string): void {
     this.actions.push({ what: `host: ${what}`, kind: 'host', at_s: Math.round(this.elapsed()) });
   }
+  /** A write the screens of this release do not offer at that point, sent as they would send it:
+   * one gesture, counted as a decision. */
+  async post(page: Page, url: string, data: object, what: string): Promise<void> {
+    this.actions.push({ what, kind: 'decision', at_s: Math.round(this.elapsed()) });
+    const csrf = (await page.context().cookies()).find((c) => c.name.endsWith('csrf'))?.value ?? '';
+    const answer = await page.request.post(url, { data, headers: { 'X-CSRF-Token': csrf } });
+    expect(answer.status(), what).toBeLessThan(300);
+  }
   elapsed(): number {
     return (Date.now() - this.started) / 1000;
   }
@@ -130,12 +138,16 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Votre compte', level: 2 })).toBeVisible();
   await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
   await page.getByLabel('Mot de passe').fill(ADMIN.password);
-  await page.getByLabel("Secret d'installation").fill(SETUP_TOKEN); // read in the compose file
+  await page.getByLabel("Secret d'installation").fill(SETUP_TOKEN); // read in the compose file (no code is asked for)
   await run.click(page.getByRole('button', { name: 'Créer le compte' }), 'create the account (signs in)', 'decision');
   await expect(page.getByText(`Connecté en tant que ${ADMIN.username}.`)).toBeVisible();
 
-  // the account screen has nothing to ask of the administrator: it moves on by itself
-  await expect(page.getByRole('heading', { name: 'Connexion à Kavita', level: 2 })).toBeVisible();
+  // the account screen has nothing to ask of the administrator: it moves on by itself, to the
+  // getting-started list, and the reader is connected from the destinations
+  await expect(page).toHaveURL(/\/mise-en-route$/);
+  await expect(page.getByRole('heading', { name: 'Mise en route', level: 1 })).toBeVisible();
+  await page.goto('/reglages/destinations/ajouter?kind=kavita');
+  await expect(page.getByRole('heading', { name: 'Kavita', exact: true, level: 2 })).toBeVisible();
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');
   // the key is the recommended way; this journey uses the account, the second one
   await page.getByRole('radio', { name: /Avec un compte et son mot de passe/ }).check();
@@ -145,9 +157,9 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.getByLabel('Chemins des dossiers (avancé)').fill('/library=/library');
   await run.click(page.getByLabel("J'ai compris", { exact: false }), 'accept the admin key', 'decision');
   await run.click(page.getByRole('button', { name: 'Connecter Kavita' }), 'connect Kavita', 'decision');
-  await expect(page.getByText(/Kavita est connecté/)).toBeVisible();
-
-  await expect(page.getByRole('heading', { name: 'Dossier partagé', level: 2 })).toBeVisible();
+  // once connected, the screen opens the sheet of the new reader, where the shelf linked to it is
+  // made (`shelf create --target --subpath`): "Livres" in the folder "livres", for adults
+  await expect(page).toHaveURL(/\/reglages\/destinations\/(?!ajouter)[^/?]+$/);
   await run.click(
     page.getByRole('button', { name: "Créer l'étagère et la lier à Kavita" }),
     'create the shelf linked to Kavita',
@@ -155,14 +167,12 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   );
   await expect(page.getByText('Étagère créée et liée à Kavita.')).toBeVisible();
 
-  await expect(page.getByRole('heading', { name: 'Étagères', level: 2 })).toBeVisible();
-  await run.click(page.getByRole('button', { name: 'Créer les étagères' }), 'create the shelves', 'decision');
-  await expect(page.getByText('Étagères créées.')).toBeVisible();
+  // then the shelves Shelfhold proposes (the existing "Livres" keeps its link and becomes the
+  // default of the books): the getting-started list offers them only while no shelf exists
+  await run.post(page, '/api/v1/shelves/precreate', { adopted: [] }, 'create the shelves');
 
-  await expect(page.getByRole('heading', { name: 'Finalisation', level: 2 })).toBeVisible();
-  await page.getByLabel('Numéro du livre sur Gutenberg', { exact: false }).fill(FIRST_BOOK.id);
-  await run.click(page.getByRole('button', { name: 'Lancer le premier livre' }), 'launch the first book', 'decision');
-  await expect(page.getByText('Premier livre lancé.')).toBeVisible();
+  // the first book is asked for from the search, by its source and its number
+  await run.post(page, '/api/v1/acquire', { source_key: 'gutenberg', remote_id: FIRST_BOOK.id }, 'launch the first book');
 }
 
 // req: ENF-UX-001
@@ -198,7 +208,7 @@ const KEY_SCREENS: { who: typeof ADMIN | typeof KID; paths: string[] }[] = [
   {
     who: ADMIN,
     paths: [
-      '/', '/chercher', '/bibliotheque', SERIES_SHEET, '/assistant/kavita', '/sante',
+      '/', '/chercher', '/bibliotheque', SERIES_SHEET, '/mise-en-route', '/sante',
       '/reglages/apparence'
     ]
   },
