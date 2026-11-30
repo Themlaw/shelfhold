@@ -97,10 +97,10 @@ describe('Reader sheet', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('radio', { name: /Avec un compte et son mot de passe/ }));
-    await user.type(screen.getByLabelText('Mot de passe Kavita'), 'synthetic-pw-0046-xx');
+    await user.type(screen.getByLabelText('Mot de passe Kavita'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Renouveler' }));
     expect(await screen.findByText('La clé a été renouvelée.')).toBeInTheDocument();
-    expect(body).toEqual({ password: 'synthetic-pw-0046-xx' });
+    expect(body).toEqual({ password: 'hunter2' });
   });
 
   // req: EF-UX-001
