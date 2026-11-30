@@ -1952,7 +1952,7 @@
   "setup.step.backup.button": "Régler la sauvegarde",
   "setup.step.keyring.title": "Export du trousseau",
   "setup.step.keyring.why": "Le trousseau protège les secrets de Shelfhold. Sans lui, une sauvegarde ne se rouvre pas : exportez-le, protégé par une phrase de passe, et rangez-le à l’écart du serveur.",
-  "setup.step.keyring.button": "Exporter le trousseau",
+  "setup.step.keyring.button": "Télécharger le trousseau",
   "setup.step.jurisdiction.title": "Pays de référence",
   "setup.step.jurisdiction.why": "Le pays dont la loi décide si un livre est libre de droits. Shelfhold en devine un d’après votre langue ; confirmez-le ou changez-le.",
   "setup.step.jurisdiction.button": "Confirmer le pays",

@@ -1952,7 +1952,7 @@
   "setup.step.backup.button": "Set up the backup",
   "setup.step.keyring.title": "Keyring export",
   "setup.step.keyring.why": "The keyring protects Shelfhold's secrets. Without it a backup cannot be opened again: export it, protected by a passphrase, and keep it away from the server.",
-  "setup.step.keyring.button": "Export the keyring",
+  "setup.step.keyring.button": "Download the keyring",
   "setup.step.jurisdiction.title": "Country of reference",
   "setup.step.jurisdiction.why": "The country whose law decides whether a book is in the public domain. Shelfhold guesses one from your language; confirm it or change it.",
   "setup.step.jurisdiction.button": "Confirm the country",
