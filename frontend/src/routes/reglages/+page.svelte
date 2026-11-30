@@ -25,6 +25,7 @@
   let items = $state<ConfigRow[]>([]);
   let adminOnly = $state(false);
   let role = $state('');
+  let canChangePassword = $state(false);
   let providerConfigured = $state<boolean | null>(null);
   let loaded = $state(false);
   let failed = $state(false);
@@ -60,7 +61,9 @@
   // entries the server could still open, it never blocks the page.
   async function learnWho(): Promise<void> {
     try {
-      role = (await me({ throwOnError: true })).data.role;
+      const who = (await me({ throwOnError: true })).data;
+      role = who.role;
+      canChangePassword = who.can_change_password;
     } catch {
       role = '';
     }
@@ -134,6 +137,9 @@
       { href: '/reglages/notifications', label: t('settings.link.notifications'), icon: 'send' },
       { href: '/reglages/apparence', label: t('settings.link.appearance'), icon: 'sun' }
     ];
+    if (canChangePassword) {
+      entries.push({ href: '/compte/mot-de-passe', label: t('password.title'), icon: 'lock' });
+    }
     if (role !== 'child') {
       entries.push({ href: '/reglages/compte-kavita', label: t('kavita.title'), icon: 'plug' });
       if (providerConfigured !== false) {

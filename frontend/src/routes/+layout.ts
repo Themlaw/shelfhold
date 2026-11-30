@@ -125,6 +125,7 @@ export async function load({
     language: uiLanguage,
     profileId,
     user,
+    canChangePassword: me?.can_change_password === true,
     sessionLost: meRead.refused,
     signedOut,
     needsAdmin

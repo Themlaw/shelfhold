@@ -19,6 +19,7 @@
 
   let {
     user = null,
+    canChangePassword = false,
     scheme = 'auto',
     searchHref = '/chercher',
     signInHref = '/login',
@@ -29,6 +30,8 @@
     onsignout
   }: {
     user?: HeaderUser | null;
+    /** the server allows this account to change its password (an adult holding one here) */
+    canChangePassword?: boolean;
     scheme?: Scheme;
     searchHref?: string;
     signInHref?: string;
@@ -53,6 +56,7 @@
     ...(user?.role === 'child' ? [{ label: t('nav.offline'), icon: 'offline', href: '/hors-ligne' } as MenuItem] : []),
     // the server refuses the passkeys to every role but the admin, and the trackers to a child
     ...(user?.role === 'admin' ? [{ label: t('nav.passkeys'), icon: 'key', href: '/compte/passkeys' } as MenuItem] : []),
+    ...(user && canChangePassword ? [{ label: t('nav.password'), icon: 'lock', href: '/compte/mot-de-passe' } as MenuItem] : []),
     ...(user && user.role !== 'child' ? [{ label: t('nav.trackers'), icon: 'shield', href: '/compte/trackers' } as MenuItem] : []),
     { kind: 'separator' },
     { label: t('ui.account.sign_out'), icon: 'logout', onselect: () => onsignout?.() }
