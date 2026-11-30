@@ -263,9 +263,13 @@
     }
   }
   @media (max-width: 60rem) {
+    /* the masthead wraps instead of overlapping itself: at a 200 % zoom the tools go under the
+       brand, and the header grows (min-height only, never a fixed height) */
     .masthead {
+      flex-wrap: wrap;
+      row-gap: 0;
       gap: var(--space-3);
-      padding: 0 var(--space-3) 0 var(--space-4);
+      padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
     }
     .masthead :global(.masthead__search) {
       display: none;
@@ -276,13 +280,15 @@
     .brand__name {
       font-size: var(--step-1);
     }
+    /* the subtitle wraps rather than being cut with an ellipsis */
     .brand__house {
-      max-width: 10rem;
+      white-space: normal;
     }
   }
   @media (max-width: 26rem) {
+    /* below that width the subtitle is hidden, not truncated */
     .brand__house {
-      max-width: 7rem;
+      display: none;
     }
     .masthead__notice {
       display: contents;

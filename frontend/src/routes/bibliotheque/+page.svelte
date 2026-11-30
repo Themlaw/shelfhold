@@ -270,7 +270,7 @@
 
   {#if !loaded}
     <div aria-busy="true" class="library-shelf">
-      <p class="visually-hidden" role="status">{t('library.loading')}</p>
+      <p class="hint loading" role="status">{t('library.loading')}</p>
       <Shelf label={t('library.loading')} busy>
         {#each { length: 12 }, index (index)}
           <div role="listitem"><Skeleton shape="cover" /></div>
@@ -352,6 +352,9 @@
 </main>
 
 <style>
+  .loading {
+    margin: 0 0 var(--space-4);
+  }
   .toolbar__search {
     flex: 1 1 16rem;
     min-width: 0;
@@ -362,6 +365,8 @@
     align-items: end;
     gap: var(--space-4);
     margin-bottom: var(--space-4);
+    /* the sticky masthead never covers the view switch when the screen scrolls to it */
+    scroll-margin-top: calc(var(--header-h) + var(--space-4));
   }
   .toolbar__item {
     flex: 1 1 12rem;
@@ -460,6 +465,6 @@
   }
   .row__meta {
     color: var(--color-muted);
-    font: italic var(--step--1) / 1.3 var(--font-text);
+    font: var(--step--1) / 1.3 var(--font-text);
   }
 </style>
