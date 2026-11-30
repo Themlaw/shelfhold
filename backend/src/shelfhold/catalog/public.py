@@ -175,6 +175,7 @@ from shelfhold.catalog.application.queries import (
     visible_series_title,
     visible_unit_ids,
     visible_work_ids,
+    visible_work_sheet,
     visible_work_title,
     visible_works_clause,
 )
@@ -773,6 +774,7 @@ __all__ = [
     "visible_title",
     "visible_unit_ids",
     "visible_work_ids",
+    "visible_work_sheet",
     "visible_work_title",
     "visible_works_clause",
     "window",
