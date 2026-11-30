@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from shelfhold.catalog.domain.normalizers import Normalized, default_registry
+from shelfhold.catalog.domain.sort_key import pad_numbers
 
 TEXT_VERSION_NORMALIZER = "text_version"
 TEAM_LABEL_NORMALIZER = "team_label"
@@ -82,3 +83,10 @@ def normalize_team_label(raw: str) -> Normalized:
 
 def sort_title(title: str) -> str:
     return " ".join(unicodedata.normalize("NFC", title).casefold().split())
+
+
+def natural_sort_title(title: str) -> str:
+    """`sort_title` with every run of ASCII digits left-padded with zeros to a fixed width, so a
+    plain string comparison (SQL `ORDER BY`, paginated) puts "tome 2" before "tome 10". Stored in
+    `work.sort_title`; `sort_title` stays the comparison form for matching."""
+    return pad_numbers(sort_title(title))

@@ -18,7 +18,7 @@ from shelfhold.catalog.application.dto import (
 from shelfhold.catalog.application.ports import StoredVariant
 from shelfhold.catalog.application.search import index_work
 from shelfhold.catalog.domain.availability import Availability
-from shelfhold.catalog.domain.identity import sort_title
+from shelfhold.catalog.domain.identity import natural_sort_title, sort_title
 from shelfhold.catalog.domain.normalizers import (
     REMOTE_UNIT_ID_NORMALIZER_ID,
     Normalized,
@@ -41,7 +41,7 @@ class SqlWorkStore:
         work_id = new_ulid()
         self._c.execute(
             sa.insert(catalog.work).values(
-                id=work_id, kind=kind, title=title, sort_title=sort_title(title)
+                id=work_id, kind=kind, title=title, sort_title=natural_sort_title(title)
             )
         )
         if series_id is not None:

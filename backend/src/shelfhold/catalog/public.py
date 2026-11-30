@@ -289,6 +289,7 @@ from shelfhold.catalog.domain.identity import (
     TEXT_VERSION_LABELS,
     Discriminant,
     TextVersionRef,
+    natural_sort_title,
     translation_discriminant,
 )
 from shelfhold.catalog.domain.names import (
@@ -318,7 +319,7 @@ from shelfhold.catalog.domain.selection_query import (
     parse_query,
 )
 from shelfhold.catalog.domain.selection_query import dump_query as dump_selection_query
-from shelfhold.catalog.domain.sort_key import sort_key
+from shelfhold.catalog.domain.sort_key import pad_numbers, sort_key, unpad_numbers
 from shelfhold.catalog.domain.subject_filter import (
     MAX_TERM_CHARS,
     MAX_TERMS,
@@ -703,11 +704,13 @@ __all__ = [
     "lock_field",
     "matching_clause",
     "matching_work_ids",
+    "natural_sort_title",
     "normalize_external_id",
     "numbered_mark",
     "official_links",
     "open_offset_suggestion",
     "open_suggestions",
+    "pad_numbers",
     "parse_age",
     "parse_cbl",
     "parse_number",
@@ -764,6 +767,7 @@ __all__ = [
     "translation_type_for",
     "unit_place_key",
     "unlock_field",
+    "unpad_numbers",
     "unrelate_works",
     "verify_item",
     "visible_edition_ids",
