@@ -4,7 +4,7 @@
   // says names are contested), the rename plan with its warning, and its application.
   import { onDestroy, onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import PlanPreview from '#lib/components/PlanPreview.svelte';
   import ShelfBindings, { type Target } from '#lib/components/ShelfBindings.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
@@ -67,6 +67,16 @@
   const say = (text: string, kind: 'status' | 'alert') => (notice = { text, kind });
   const sameTemplate = (a: Template, b: Template) => FIELDS.every((field) => a[field] === b[field]);
   const unplaced = $derived(shelves.filter((s) => !destinations.some((d) => d.shelf_id === s.id)));
+
+  // The audience of a shelf, from the server's own rule: below 18+ the shelf is a family one,
+  // open to children within their ceiling; anything else is an adult one, adults only.
+  const isFamily = (shelf: Shelf) => shelf.max_age_rating !== null && shelf.max_age_rating < 18;
+  const ceilingLabel = (shelf: Shelf): string => {
+    const n = shelf.max_age_rating;
+    if (n === null) return t('profiles.age_none');
+    if (n >= 99) return t('age.x');
+    return hasMessage(`age.${n}`) ? t(`age.${n}` as MessageKey) : `${n}+`;
+  };
 
   function statusLabel(status: string, verified: boolean): string {
     if (!verified) return t('shelves.naming.unverified');
@@ -197,73 +207,106 @@
   {#if adminOnly}
     <Alert tone="danger" title={notice?.text ?? ''} live="assertive" />
   {:else}
-    {#each shelves as shelf (shelf.id)}
-      <ShelfBindings {shelf} {targets} />
-    {/each}
-    {#if destinations.length === 0}
-      <EmptyState title={t('shelves.empty')} art={false} />
-    {/if}
-    <ul class="dests">
-      {#each destinations as dest (dest.id)}
-        {@const st = states[dest.id]}
-        {#if st}
-          <li class="panel dest">
-            <fieldset>
-              <legend>{dest.shelf_name} <code>{dest.root_subpath}</code></legend>
-              <div class="fields">
-                {#each FIELDS as field (field)}
-                  <Field label={t(`shelves.field.${field}`)}>
-                    {#snippet children(control)}
-                      <Input
-                        {...control}
-                        type="text"
-                        mono
-                        value={st.template[field]}
-                        oninput={(event: Event) => onField(dest, field, (event.currentTarget as HTMLInputElement).value)}
-                      />
-                    {/snippet}
-                  </Field>
-                {/each}
-              </div>
-            </fieldset>
-            {#if dest.flagged_names === null}
-              <Alert tone="info" title={t('shelves.naming.unknown')} />
-            {/if}
-            <details open={st.previewOpen} ontoggle={(event) => (st.previewOpen = event.currentTarget.open)}>
-              <summary>{t('shelves.naming.title')}</summary>
-              {#if st.preview}
-                {@const verified = st.preview.verified}
-                <ul class="preview">
-                  {#each st.preview.entries as entry (entry.key)}
-                    <li><span class="path">{entry.rel_path}</span> <span class="status">{statusLabel(entry.status, verified)}</span></li>
-                  {/each}
-                </ul>
-                {#each st.preview.collisions as collision (collision.names.join('\u0000'))}
-                  <p class="collision">{collision.names.join(', ')}</p>
-                {/each}
-              {/if}
-            </details>
-            <div>
-              <Button variant="primary" disabled={sameTemplate(st.template, dest.template)} onclick={() => rename(dest)}>
-                {t('shelves.rename')}
-              </Button>
-            </div>
-            {#if st.plan}
-              <div class="plan">
-                <PlanPreview
-                  plan={st.plan}
-                  onapply={(result) => applyPlan(dest, result.confirmProgressLoss)}
-                  oncancel={() => (st.plan = null)}
-                />
-              </div>
-            {/if}
-          </li>
-        {/if}
+    <section class="section who" aria-labelledby="h-who">
+      <div class="section-head"><h2 id="h-who">{t('shelves.who_sees')}</h2></div>
+      <p class="who__lede">{t('shelves.who_sees_lede')}</p>
+      {#if shelves.length > 0}
+        <table class="who__table">
+          <caption class="visually-hidden">{t('shelves.who_sees')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('shelves.who_sees_shelf')}</th>
+              <th scope="col">{t('shelves.who_sees_ceiling')}</th>
+              <th scope="col">{t('shelves.who_sees_audience')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each shelves as shelf (shelf.id)}
+              {@const family = isFamily(shelf)}
+              <tr>
+                <th scope="row">{shelf.name}</th>
+                <td>{ceilingLabel(shelf)}</td>
+                <td>
+                  {t(family ? 'shelves.audience.family' : 'shelves.audience.adult')}
+                  <span class="muted">{t(family ? 'shelves.audience.family_note' : 'shelves.audience.adult_note')}</span>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    </section>
+    <details class="advanced">
+      <summary>{t('shelves.advanced')}</summary>
+      <p class="hint">{t('shelves.advanced_hint')}</p>
+      {#each shelves as shelf (shelf.id)}
+        <ShelfBindings {shelf} {targets} />
       {/each}
-    </ul>
-    {#each unplaced as shelf (shelf.id)}
-      <p class="muted">{t('shelves.no_destination', { name: shelf.name })}</p>
-    {/each}
+      {#if destinations.length === 0}
+        <EmptyState title={t('shelves.empty')} art={false} />
+      {/if}
+      <ul class="dests">
+        {#each destinations as dest (dest.id)}
+          {@const st = states[dest.id]}
+          {#if st}
+            <li class="panel dest">
+              <fieldset>
+                <legend>{dest.shelf_name} <code>{dest.root_subpath}</code></legend>
+                <div class="fields">
+                  {#each FIELDS as field (field)}
+                    <Field label={t(`shelves.field.${field}`)}>
+                      {#snippet children(control)}
+                        <Input
+                          {...control}
+                          type="text"
+                          mono
+                          value={st.template[field]}
+                          oninput={(event: Event) => onField(dest, field, (event.currentTarget as HTMLInputElement).value)}
+                        />
+                      {/snippet}
+                    </Field>
+                  {/each}
+                </div>
+              </fieldset>
+              {#if dest.flagged_names === null}
+                <Alert tone="info" title={t('shelves.naming.unknown')} />
+              {/if}
+              <details open={st.previewOpen} ontoggle={(event) => (st.previewOpen = event.currentTarget.open)}>
+                <summary>{t('shelves.naming.title')}</summary>
+                {#if st.preview}
+                  {@const verified = st.preview.verified}
+                  <ul class="preview">
+                    {#each st.preview.entries as entry (entry.key)}
+                      <li><span class="path">{entry.rel_path}</span> <span class="status">{statusLabel(entry.status, verified)}</span></li>
+                    {/each}
+                  </ul>
+                  {#each st.preview.collisions as collision (collision.names.join('\u0000'))}
+                    <p class="collision">{collision.names.join(', ')}</p>
+                  {/each}
+                {/if}
+              </details>
+              <div>
+                <Button variant="primary" disabled={sameTemplate(st.template, dest.template)} onclick={() => rename(dest)}>
+                  {t('shelves.rename')}
+                </Button>
+              </div>
+              {#if st.plan}
+                <div class="plan">
+                  <PlanPreview
+                    plan={st.plan}
+                    onapply={(result) => applyPlan(dest, result.confirmProgressLoss)}
+                    oncancel={() => (st.plan = null)}
+                  />
+                </div>
+              {/if}
+            </li>
+          {/if}
+        {/each}
+      </ul>
+      {#each unplaced as shelf (shelf.id)}
+        <p class="muted">{t('shelves.no_destination', { name: shelf.name })}</p>
+      {/each}
+    </details>
     {#if notice}
       <Alert tone={notice.kind === 'alert' ? 'danger' : 'success'} live={notice.kind === 'alert' ? 'assertive' : 'polite'} title={notice.text} />
     {/if}
@@ -286,6 +329,48 @@
 </main>
 
 <style>
+  .who__lede {
+    max-width: var(--measure);
+    margin: 0 0 var(--space-4);
+  }
+  .who__table {
+    border-collapse: collapse;
+    inline-size: 100%;
+    max-inline-size: 46rem;
+  }
+  .who__table th,
+  .who__table td {
+    padding: var(--space-2) var(--space-3) var(--space-2) 0;
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    text-align: left;
+    vertical-align: top;
+  }
+  .who__table thead th {
+    font-size: var(--step--1);
+    color: var(--color-muted);
+    border-bottom: var(--rule-hair) solid var(--color-ink);
+  }
+  .who__table tbody th {
+    font-weight: 600;
+  }
+  .who__table .muted {
+    display: block;
+    font-size: var(--step--1);
+  }
+  .advanced {
+    margin-top: var(--space-7);
+  }
+  .advanced > summary {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font: 600 var(--step-1) / var(--leading-tight) var(--font-text);
+  }
+  .advanced > .hint {
+    margin: 0 0 var(--space-4);
+    max-width: var(--measure);
+  }
   .dests {
     list-style: none;
     margin: var(--space-7) 0 0;
