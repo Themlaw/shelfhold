@@ -134,7 +134,9 @@ const holdTheLock = (page: Page) =>
     }));
   });
 
-const lockHeld = (page: Page) => page.waitForFunction('window.__release !== null');
+// polled with a function: Firefox refuses the string predicate of `waitForFunction` under the policy of the page
+const lockHeld = (page: Page) =>
+  expect.poll(() => page.evaluate(() => (window as unknown as { __release: unknown }).__release !== null)).toBe(true);
 const letGoOfTheLock = (page: Page) => page.evaluate(() => (window as unknown as { __release: () => void }).__release());
 
 // req: EF-LEC-012
