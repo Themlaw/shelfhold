@@ -51,6 +51,19 @@ export function problemView(body: unknown, headerRequestId: string | null = null
   return { code, title, cause: text(record.cause), action: text(record.action), requestId, status: statusOf(record.status) };
 }
 
+/** The refusals of a request that a person can do something about, told in a sentence of ours
+ * (no code, no cause, no incident number to read out): a child may not ask for a title that is not
+ * one of her results, and an approval can find nothing to fetch. Any other problem is unchanged. */
+export function requestProblem(view: ProblemView): ProblemView {
+  const sentence =
+    view.code === 'request.kind_not_allowed'
+      ? t('problem.request_kind_not_allowed')
+      : view.code === 'request.unresolved'
+        ? t('problem.request_unresolved')
+        : null;
+  return sentence === null ? view : { code: null, title: sentence, cause: null, action: null, requestId: null, status: view.status };
+}
+
 /** The view of a failed response: reads the body only when it is a problem+json, never throws. */
 export async function problemFromResponse(response: Response): Promise<ProblemView> {
   const requestId = response.headers.get(REQUEST_ID_HEADER);

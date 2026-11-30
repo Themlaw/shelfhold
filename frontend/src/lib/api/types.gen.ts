@@ -6083,6 +6083,14 @@ export type ScopeIn = {
  */
 export type SearchHitOut = {
     /**
+     * Author
+     */
+    author?: string | null;
+    /**
+     * Cover Hash
+     */
+    cover_hash?: string | null;
+    /**
      * Kind
      */
     kind: string;

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import { setUiLanguage } from '#lib/i18n/index.ts';
 import Page from './+page.svelte';
@@ -11,6 +11,9 @@ import Page from './+page.svelte';
 // where it looked, and the verbs « Ajouter à ma bibliothèque » and « Demander »; the child sees a
 // title and « Demander », nothing else. The screen decides nothing: the shape of the answer says
 // which one it is, and it makes no call the person's role has no use for (an unhandled call fails).
+// the address of the page: the router is not there under jsdom
+const address = vi.hoisted(() => ({ url: new URL('http://shelfhold.test/chercher') }));
+vi.mock('$app/state', () => ({ page: { get url() { return address.url; } } }));
 const BASE = 'http://shelfhold.test';
 const API = `${BASE}/api/v1`;
 const KAVITA = 'http://kavita.test:5000/series/7';
@@ -64,7 +67,7 @@ const family = (over: Record<string, unknown> = {}) => ({
     { title: 'Conte tranquille', action: 'request', request_ref: 'REF1' },
     { title: 'Autre conte', action: 'request', request_ref: 'REF2' }
   ],
-  local: [{ work_id: 'W9', title: 'Déjà sur l’étagère', kind: 'book' }],
+  local: [{ work_id: 'W9', title: 'Déjà sur l’étagère', kind: 'book', author: 'Jules Verne', cover_hash: null }],
   state: 'results',
   next_cursor: null,
   ...over
@@ -406,18 +409,52 @@ describe('Search screen, administrator', () => {
   });
 
   // req: EF-USR-014
-  it('a member, refused the federation, gets the catalogue and nothing to add or request', async () => {
+  it('a member, refused the federation, gets the catalogue as cards that open the sheet, and nothing to add', async () => {
     answerSearch((url) =>
       url.searchParams.get('scope') === 'all'
         ? problem(403, 'forbidden')
-        : HttpResponse.json({ items: [{ work_id: 'W1', title: 'Dans la bibliothèque', kind: 'book' }], total: 1 })
+        : HttpResponse.json({
+            items: [{ work_id: 'W1', title: 'Dans la bibliothèque', kind: 'book', author: 'Jules Verne', cover_hash: null }],
+            total: 1
+          })
     );
     render(Page);
     await search('biblio');
-    expect(await screen.findByText('Dans la bibliothèque')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dans la bibliothèque', level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dans la bibliothèque' })).toHaveAttribute('href', '/oeuvre/W1');
+    expect(screen.getByTestId('local-result')).toHaveTextContent('Jules Verne');
     expect(searches.map((u) => u.searchParams.get('scope'))).toEqual(['all', 'local']);
     expect(screen.queryByRole('button', { name: /^Ajouter|Demander/ })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Aucun résultat pour cette recherche.')).toBeNull();
+  });
+
+  // req: EF-UX-011
+  it('a member who finds nothing is told so, and may ask for the book', async () => {
+    answerSearch((url) =>
+      url.searchParams.get('scope') === 'all' ? problem(403, 'forbidden') : HttpResponse.json({ items: [], total: 0 })
+    );
+    answerRequests();
+    render(Page);
+    const user = await search('introuvable');
+    expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Demander' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]!.body).toEqual({ target_kind: 'free_text', target_value: 'introuvable' });
+  });
+
+  // req: EF-UX-011
+  it('starts the search from the address: /chercher?q=nemo', async () => {
+    answerSearch(() => HttpResponse.json(federated()));
+    address.url = new URL('http://shelfhold.test/chercher?q=nemo');
+    try {
+      render(Page);
+      await waitFor(() => expect(searches).toHaveLength(1));
+      expect(searches[0]!.searchParams.get('q')).toBe('nemo');
+      expect(screen.getByRole('searchbox', { name: 'Votre recherche' })).toHaveValue('nemo');
+    } finally {
+      address.url = new URL('http://shelfhold.test/chercher');
+    }
   });
 });
 
@@ -426,7 +463,7 @@ describe('Search screen, child', () => {
   it('test_child_search_screen_shows_title_only', async () => {
     answerSearch(() => HttpResponse.json(family()));
     answerRequests(() => HttpResponse.json(requested({ title: 'Conte tranquille' }), { status: 201 }));
-    const { container } = render(Page);
+    render(Page);
     const user = await search('conte');
 
     const items = await screen.findAllByTestId('family-result');
@@ -439,19 +476,19 @@ describe('Search screen, child', () => {
       expect(within(item).queryByRole('link')).toBeNull();
       expect(item.querySelector('img, svg, picture')).toBeNull();
     }
-    expect(container.querySelector('img, picture')).toBeNull();
     const text = document.body.textContent ?? '';
     expect(text).not.toMatch(/Ajouter|Exporter|Ouvrir|Recherché dans|Alpha|Beta|source|Officiel|Communauté|Niveau|REF1|REF2|\bformat\b|\d+\s+résultats?/i);
     expect(screen.queryByRole('region', { name: 'Recherché dans' })).toBeNull();
     expect(screen.queryByTestId('searched-source')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    // what she may already read is listed as a title, with no verb at all
+    // what she may already read is a card (cover, title, author) that opens the sheet, with no verb
     const local = screen.getAllByTestId('local-result');
     expect(local).toHaveLength(1);
     expect(local[0]).toHaveTextContent('Déjà sur l’étagère');
+    expect(local[0]).toHaveTextContent('Jules Verne');
     expect(within(local[0]!).queryByRole('button')).toBeNull();
-    expect(within(local[0]!).queryByRole('link')).toBeNull();
+    expect(within(local[0]!).getByRole('link', { name: 'Déjà sur l’étagère' })).toHaveAttribute('href', '/oeuvre/W9');
 
     // « Demander » sends the opaque reference, and only that
     await user.click(within(items[0]!).getByRole('button', { name: 'Demander' }));
@@ -488,17 +525,38 @@ describe('Search screen, child', () => {
   });
 
   // req: EF-UX-011, EF-USR-014
-  it('with nothing found, says so without a list of sources or a count, and lets her ask', async () => {
+  it('with nothing found, says so without a list of sources or a count, and sends her to a parent', async () => {
     answerSearch(() => HttpResponse.json(family({ items: [], local: [], state: 'empty' })));
-    answerRequests();
     render(Page);
-    const user = await search('introuvable');
+    await search('introuvable');
     expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
+    expect(screen.getByText('Demande à un parent de l’ajouter, ou essaie un autre mot.')).toBeInTheDocument();
     expect(screen.queryByTestId('searched-source')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Recherché dans' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Demander' }));
-    await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]!.body).toEqual({ target_kind: 'free_text', target_value: 'introuvable' });
+    // the server refuses a free text from a child: no button that cannot work
+    expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull();
+    expect(posted).toEqual([]);
+  });
+
+  // req: EF-UX-011
+  it('never says « Aucun résultat » under a title the library already holds', async () => {
+    answerSearch(() => HttpResponse.json(family({ items: [], state: 'empty' })));
+    render(Page);
+    await search('nemo');
+    expect(await screen.findByTestId('local-result')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun résultat pour cette recherche.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull();
+  });
+
+  // req: EF-USR-014
+  it('tells the refusal of a free text in a sentence, with no code and no incident number', async () => {
+    answerSearch(() => HttpResponse.json(family()));
+    answerRequests(() => problem(403, 'request.kind_not_allowed', { request_id: 'INC-1' }));
+    render(Page);
+    const user = await search('conte');
+    await user.click((await screen.findAllByRole('button', { name: 'Demander' }))[0]!);
+    expect(await screen.findByText('Demande à un parent de l’ajouter.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/kind_not_allowed|INC-1|Titre request/);
   });
 
   // req: EF-USR-014

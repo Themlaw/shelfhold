@@ -9,12 +9,14 @@ the articles Le, La, Les, L', The (and their kin) are ignored.
 """
 
 import json
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 
 import sqlalchemy as sa
 
 from shelfhold.catalog.application.queries import (
     ReaderScope,
+    list_visible_works,
     names_in,
     visible_editions_clause,
     visible_works_clause,
@@ -43,6 +45,8 @@ __all__ = [
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
+FUZZY_MIN_LENGTH = 4  # a shorter word is exact: one slip would match half the dictionary
+_WORDS = re.compile(r"\w+")
 
 
 @dataclass(frozen=True)
@@ -51,6 +55,8 @@ class SearchHit:
     title: str
     kind: str
     sort_key: str
+    author: str | None = None  # the first author and the cover a card shows, for a reader's scope
+    cover_ref: str | None = None
 
 
 def _by_match(connection: sa.Connection, table: str, term: Term, *, trigram: bool) -> set[str]:
@@ -136,6 +142,51 @@ def _matching(
     return result or set()
 
 
+def _one_slip(a: str, b: str) -> bool:
+    """`a` and `b` differ by one letter changed, added, dropped or swapped with its neighbour."""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    i = 0
+    while i < min(len(a), len(b)) and a[i] == b[i]:
+        i += 1
+    a, b = a[i:], b[i:]
+    return (
+        a[1:] == b[1:]  # changed (or, with a one-letter tail, both ends)
+        or a[1:] == b  # dropped from `a`
+        or a == b[1:]  # dropped from `b`
+        or (len(a) > 1 and len(b) > 1 and a[0] == b[1] and a[1] == b[0] and a[2:] == b[2:])
+    )
+
+
+def _within_one(typed: str, word: str) -> bool:
+    """`typed` is `word`, or the start of it, give or take one slip."""
+    n = len(typed)
+    return word.startswith(typed) or any(_one_slip(typed, word[:m]) for m in (n - 1, n, n + 1))
+
+
+def _fuzzy_ids(
+    connection: sa.Connection,
+    terms: list[Term],
+    scope: ReaderScope | None,
+    credited: dict[str, str],
+) -> set[str]:
+    """The visible Works in which every word of the query is, within one slip, a word of the title
+    or of an author (a small typo, an accent that is missing is already folded). Only run when the
+    exact search found nothing for this reader, and only over what she may see: a hidden Work and
+    an absent one give the same answer at the same cost."""
+    w = catalog.work.c
+    wanted = [] if scope is None else [visible_works_clause(scope)]
+    wanted_terms = [fold_title(t) for t in terms]
+    if any(len(t) < FUZZY_MIN_LENGTH for t in wanted_terms):
+        return set()
+    found: set[str] = set()
+    for row in connection.execute(sa.select(w.id, w.title).where(*wanted)):
+        words = _WORDS.findall(fold_title(row.title) + " " + credited.get(str(row.id), ""))
+        if all(any(_within_one(t, word) for word in words) for t in wanted_terms):
+            found.add(str(row.id))
+    return found
+
+
 def matching_work_ids(
     connection: sa.Connection, query: str, scope: ReaderScope | None
 ) -> set[str] | None:
@@ -189,7 +240,8 @@ def search_page(
     terms = terms_of(query)
     if not terms:
         return SearchPage([], 0)
-    ids = _matching(connection, terms, search_capability(connection))
+    credited = _credited_names(connection, scope)
+    ids = _matching(connection, terms, search_capability(connection), credited=credited)
     # no early return on "nothing matched": a hidden title and an absent one cost the same
     # statements, so the time of an answer tells nothing about which of the two it is
     w = catalog.work.c
@@ -209,6 +261,32 @@ def search_page(
             sa.select(w.id, w.title, w.kind).where(w.id.in_(ordered[start : start + 500]), *wanted)
         )
         hits += [SearchHit(r.id, r.title, r.kind, sort_key(r.title, langs.get(r.id))) for r in rows]
+    if not hits:  # nothing the reader may see held the words as typed: allow one small slip
+        again = sorted(_fuzzy_ids(connection, terms, scope, credited))
+        for start in range(0, len(again), 500):
+            rows = connection.execute(
+                sa.select(w.id, w.title, w.kind).where(w.id.in_(again[start : start + 500]))
+            )
+            hits += [
+                SearchHit(r.id, r.title, r.kind, sort_key(r.title, langs.get(r.id))) for r in rows
+            ]
     hits.sort(key=lambda hit: (hit.sort_key, hit.work_id))
     start = max(0, offset)
-    return SearchPage(hits[start : start + max(0, min(limit, MAX_LIMIT))], len(hits))
+    page = hits[start : start + max(0, min(limit, MAX_LIMIT))]
+    if scope is not None and page:  # what a card shows, read through the same filter
+        shown = {
+            v.work_id: v
+            for v in list_visible_works(
+                connection,
+                scope,
+                limit=len(page),
+                offset=0,
+                extra=[w.id.in_([h.work_id for h in page])],
+            )
+        }
+        page = [
+            replace(h, author=shown[h.work_id].author, cover_ref=shown[h.work_id].cover_ref)
+            for h in page
+            if h.work_id in shown
+        ]
+    return SearchPage(page, len(hits))

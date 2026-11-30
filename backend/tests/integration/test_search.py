@@ -5,6 +5,7 @@ on the query syntax. The parental filter is at the query (L19 and L09 build the 
 import json
 import sqlite3
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 import sqlalchemy as sa
@@ -20,6 +21,7 @@ from shelfhold.catalog.public import (
 from shelfhold.config import Settings
 from shelfhold.identity.public import local_auth, scope_of
 from shelfhold.infrastructure.db import create_db_engine
+from shelfhold.infrastructure.schema import catalog
 from tests.auth_env import PASSWORD, AuthEnv, auth_env, db_rows, run_cli
 from tests.catalog_env import Harness, harness
 from tests.search_env import alt_title, credit, index_rows, rate, shelve_rated
@@ -199,6 +201,49 @@ def test_search_filters_child_at_query_not_index(h: Harness) -> None:
     assert _ids(h, "dragon", scope=child("ghost", None)) == []  # an unknown profile sees nothing
 
 
+def _name_in_metadata(h: Harness, work_id: str, *names: str) -> None:
+    h.connection.execute(
+        sa.insert(catalog.metadata_field).values(
+            entity_type="work",
+            entity_id=work_id,
+            field="contributors",
+            value=json.dumps(names),
+            provider="test",
+            provenance="embedded",
+            fetched_at=datetime(2026, 11, 1, tzinfo=UTC),
+        )
+    )
+
+
+@pytest.mark.req("EF-BIB-010")
+def test_search_finds_a_word_in_the_title_and_the_author_named_in_the_metadata(
+    h: Harness,
+) -> None:
+    verne = h.work(title="Vingt mille lieues sous les mers")
+    other = h.work(title="Le Tour du monde")
+    _name_in_metadata(h, verne, "Jules Verne")
+    sync_search_index(h.connection)
+    assert _ids(h, "jules") == [verne]
+    assert _ids(h, "Jules Verne") == [verne]
+    assert _ids(h, "VERNE lieues") == [verne]
+    assert _ids(h, "mers") == [verne]  # a word of the middle of the title
+    assert other not in _ids(h, "verne")
+
+
+@pytest.mark.req("EF-BIB-010")
+def test_search_forgives_one_slip_and_a_missing_accent(h: Harness) -> None:
+    verne = h.work(title="Vingt mille lieues sous les mers")
+    miserables = h.work(title="Les Misérables")
+    _name_in_metadata(h, verne, "Jules Verne")
+    sync_search_index(h.connection)
+    assert _ids(h, "vingt mile lieus") == [verne]
+    assert _ids(h, "jule vern") == [verne]
+    assert _ids(h, "miserables") == [miserables]  # the accent folded, no slip needed
+    assert _ids(h, "miserable") == [miserables]
+    assert _ids(h, "zzzz") == []
+    assert _ids(h, "vex") == []  # a short word is exact: no slip is forgiven under four letters
+
+
 ATTACKS = [
     '"', '""', '"unterminated', "*", "a*", "NEAR", "NEAR(a b)", "NEAR(a b, 2)", "a OR b", "OR",
     "a AND", "NOT a", "a NOT b", "-", "-secret", "- secret", "^secret", "title:secret",
@@ -373,3 +418,38 @@ def test_purged_work_leaves_the_index_in_the_same_transaction(h: Harness) -> Non
             ).scalar_one()
             == 0
         )
+
+
+@pytest.mark.req("EF-BIB-010", "EF-USR-006")
+def test_a_child_searching_by_the_author_of_a_hidden_work_learns_nothing(
+    monkeypatch: pytest.MonkeyPatch, api: AuthEnv
+) -> None:
+    """Search by author goes through the same filter as search by title: the child gets, for the
+    author of a Work above her ceiling (or a slip of it), the very answer she gets for an author
+    that does not exist. The adult finds it."""
+    _seed_users(api)
+    connection = sqlite3.connect(api.settings.database_path)
+    try:
+        connection.execute(
+            "INSERT INTO metadata_field (entity_type, entity_id, field, lang, value, provider, "
+            "provenance, fetched_at) VALUES ('work', '01J0000000000000000000WRKK', 'contributors',"
+            " 'und', '[\"Jules Verne\"]', 'test', 'embedded', '2026-11-01 00:00:00')"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    assert run_cli(monkeypatch, api.settings, "search", "rebuild") == 0
+    assert api.login().status_code == 200
+    for query in ("verne", "Jules Verne", "jule vern"):
+        found = api.client.get("/api/v1/search", params={"q": query})
+        assert [hit["title"] for hit in found.json()["items"]] == ["Quiet Gardens"], query
+    kid = api.other_client("10.0.0.30")
+    assert api.login("kid", PASSWORD, client=kid).status_code == 200
+    absent = kid.get("/api/v1/search", params={"q": "nobodyhere"})
+    assert absent.status_code == 200
+    for query in ("verne", "Jules Verne", "jule vern"):
+        answer = kid.get("/api/v1/search", params={"q": query})
+        assert answer.status_code == absent.status_code
+        assert answer.json() == absent.json() == {"items": [], "total": 0}
+        wide = kid.get("/api/v1/search", params={"q": query, "scope": "all"})
+        assert "Quiet" not in wide.text and "local" in wide.json() and wide.json()["local"] == []
