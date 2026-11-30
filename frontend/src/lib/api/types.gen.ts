@@ -3606,6 +3606,10 @@ export type MaintenanceStatusOut = {
  */
 export type MeOut = {
     /**
+     * Can Change Password
+     */
+    can_change_password: boolean;
+    /**
      * Id
      */
     id: string;
@@ -4262,6 +4266,20 @@ export type PasskeyRegistration = {
      * Name
      */
     name: string;
+};
+
+/**
+ * PasswordChange
+ */
+export type PasswordChange = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
 };
 
 /**
@@ -14696,6 +14714,39 @@ export type PutNotificationsResponses = {
 };
 
 export type PutNotificationsResponse = PutNotificationsResponses[keyof PutNotificationsResponses];
+
+export type ChangePasswordData = {
+    body: PasswordChange;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/password';
+};
+
+export type ChangePasswordErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
+
+export type ChangePasswordResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
 export type GetPreferencesData = {
     body?: never;

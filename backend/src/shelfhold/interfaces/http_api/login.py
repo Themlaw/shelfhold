@@ -16,15 +16,19 @@ from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from shelfhold.i18n import negotiate, t_lang
 from shelfhold.identity.public import (
     MAX_PASSWORD_LENGTH,
+    ChildPasswordError,
     InvalidCredentialsError,
+    NoLocalPasswordError,
+    NotAllowedError,
     PasswordLoginSuspendedError,
     Principal,
     RememberNeedsConfirmationError,
+    SamePasswordError,
     ThrottledError,
     UnknownReauthMethodError,
 )
@@ -202,6 +206,12 @@ class LoginRequest(BaseModel):
     )
 
 
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    new_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+
+
 class CsrfToken(BaseModel):
     csrf_token: str
 
@@ -357,6 +367,46 @@ def build_login_router(source_url: str) -> APIRouter:
             }
         )
         set_session_cookies(response, gate.cookies_for(request.scope), issued)
+        return response
+
+    @router.post("/api/v1/me/password", status_code=204, tags=["me"])
+    def change_password(
+        body: PasswordChange,
+        request: Request,
+        principal: Annotated[Principal, Depends(require_session)],
+    ) -> Response:
+        """A signed-in adult changes their own password. The other sessions opened by a password
+        are closed and this browser gets a new one (its cookies are set here); passkeys, API keys
+        and e-reader tokens stay valid."""
+        gate = gate_of(request)
+        names = gate.cookies_for(request.scope)
+        try:
+            issued = gate.auth.change_own_password(
+                principal,
+                body.current_password,
+                body.new_password,
+                ip=_client_ip(request),
+                presented_token=request.cookies.get(names.session),
+                user_agent=request.headers.get("user-agent"),
+            )
+        except ThrottledError as error:
+            raise _throttled(error) from None
+        except InvalidCredentialsError:
+            raise ProblemError("wrong_password") from None
+        except PasswordLoginSuspendedError:
+            raise ProblemError("password_login_suspended") from None
+        except ChildPasswordError:
+            raise ProblemError("password_change_child") from None
+        except NoLocalPasswordError:
+            raise ProblemError("no_local_password") from None
+        except NotAllowedError:
+            raise ProblemError("credential_not_allowed") from None
+        except SamePasswordError:
+            raise ProblemError("password_refused", extensions={"reason": "same_password"}) from None
+        except ValueError as error:  # `check_password_shape`: too short, too long
+            raise ProblemError("password_refused", extensions={"reason": str(error)}) from None
+        response = Response(status_code=204)
+        set_session_cookies(response, names, issued)
         return response
 
     @router.get("/api/v1/auth/session", response_model=SessionInfo)

@@ -6065,6 +6065,10 @@
       },
       "MeOut": {
         "properties": {
+          "can_change_password": {
+            "title": "Can Change Password",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -6089,7 +6093,8 @@
           "id",
           "username",
           "role",
-          "nav"
+          "nav",
+          "can_change_password"
         ],
         "title": "MeOut",
         "type": "object"
@@ -7162,6 +7167,29 @@
           "credential"
         ],
         "title": "PasskeyRegistration",
+        "type": "object"
+      },
+      "PasswordChange": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange",
         "type": "object"
       },
       "PasswordReauth": {
@@ -24554,6 +24582,61 @@
         ]
       }
     },
+    "/api/v1/me/password": {
+      "post": {
+        "description": "A signed-in adult changes their own password. The other sessions opened by a password\nare closed and this browser gets a new one (its cookies are set here); passkeys, API keys\nand e-reader tokens stay valid.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/preferences": {
       "get": {
         "operationId": "get_preferences",
@@ -38517,6 +38600,10 @@
       "code": "mount.sentinel_missing",
       "status": 503
     },
+    "/api/v1/problems/no-local-password": {
+      "code": "no_local_password",
+      "status": 409
+    },
     "/api/v1/problems/no-readable-copy": {
       "code": "no_readable_copy",
       "status": 409
@@ -38665,9 +38752,17 @@
       "code": "passkey_unavailable",
       "status": 409
     },
+    "/api/v1/problems/password-change-child": {
+      "code": "password_change_child",
+      "status": 403
+    },
     "/api/v1/problems/password-login-suspended": {
       "code": "password_login_suspended",
       "status": 409
+    },
+    "/api/v1/problems/password-refused": {
+      "code": "password_refused",
+      "status": 422
     },
     "/api/v1/problems/plan.applying": {
       "code": "plan.applying",
@@ -39404,6 +39499,10 @@
     "/api/v1/problems/work.merge-refused": {
       "code": "work.merge_refused",
       "status": 409
+    },
+    "/api/v1/problems/wrong-password": {
+      "code": "wrong_password",
+      "status": 400
     }
   },
   "x-webhooks": {

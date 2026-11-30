@@ -19,6 +19,15 @@ de commande. Toutes les sessions, toutes les clés d'accès (passkeys) et toutes
 autres comptes ne changent pas. L'action est journalisée (sans mot de passe). Aucune route web ne
 fait cela.
 
+Cette commande sert à l'**oubli**. Un membre ou un administrateur qui connaît son mot de passe le
+change lui-même dans **Mon compte → Mot de passe** (ou **Réglages → Mon espace**) : il saisit
+l'actuel puis le nouveau (10 caractères minimum). Les sessions ouvertes par un mot de passe sont
+fermées, y compris sur les autres navigateurs, et le navigateur courant reste connecté ; les clés
+d'accès, les clés d'API et les liseuses appairées restent valides, car rien n'a été perdu. Un profil
+enfant n'a pas ce formulaire (les parents gèrent son accès), ni un compte qui se connecte par un
+fournisseur d'identité. L'essai est compté comme une connexion (même limite d'essais), et l'action
+est journalisée (`user.password_changed`), sans mot de passe.
+
 ## Voir et fermer les sessions
 
 Chaque profil voit ses **propres** sessions dans son compte : l'appareil (« Firefox · Linux »,

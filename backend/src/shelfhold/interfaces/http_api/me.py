@@ -12,7 +12,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from shelfhold.identity.application.user_state import (
@@ -22,7 +22,7 @@ from shelfhold.identity.application.user_state import (
 )
 from shelfhold.identity.domain.user_state import UserStateError
 from shelfhold.identity.public import Principal
-from shelfhold.interfaces.http_api.auth import require_session
+from shelfhold.interfaces.http_api.auth import gate_of, require_session
 from shelfhold.interfaces.http_api.problems import ProblemError
 
 __all__ = ["build_me_router"]
@@ -46,6 +46,7 @@ class MeOut(BaseModel):
     username: str
     role: str
     nav: list[str]  # destination ids, in display order (the screen maps them to labels)
+    can_change_password: bool  # an adult with a password held here: the screen shows the form
 
 
 class StateIn(BaseModel):
@@ -112,12 +113,13 @@ def build_me_router(get_service: Callable[[], UserStateService]) -> APIRouter:
             raise _problem(error) from None
 
     @router.get("", response_model=MeOut)
-    def me(principal: Session) -> MeOut:
+    def me(principal: Session, request: Request) -> MeOut:
         return MeOut(
             id=principal.user_id,
             username=principal.username,
             role=principal.role,
             nav=navigation_for(principal.role),
+            can_change_password=gate_of(request).auth.can_change_password(principal),
         )
 
     @router.get("/state", response_model=StateList)

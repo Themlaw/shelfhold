@@ -16,6 +16,13 @@ CODES: tuple[ErrorCode, ...] = (
     ErrorCode("remember_needs_confirmation", 422, "user"),
     ErrorCode("too_many_attempts", 429, "user"),
     ErrorCode("password_login_suspended", 409, "admin"),  # a restore: passwords may be old ones
+    # Changing one's own password: a child has none to change; a provider-only account holds none
+    # here; the current one was wrong (400, not 401: the screen must not read it as a lost
+    # session); the new one is refused, the rule is in the `reason` extension
+    ErrorCode("password_change_child", 403, "user"),
+    ErrorCode("no_local_password", 409, "user"),
+    ErrorCode("wrong_password", 400, "user"),
+    ErrorCode("password_refused", 422, "user"),
     ErrorCode("csrf_failed", 403, "user"),
     # The first account made in the wizard (M3 ENF-UX-001): behind the secret of the compose
     ErrorCode("setup_token_invalid", 403, "user"),

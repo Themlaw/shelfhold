@@ -133,7 +133,7 @@
 {#if !data.signedOut}
 <a class="skip" href="#contenu">{t('ui.layout.skip')}</a>
 <div class="app" class:app--toc={toc.length > 0}>
-  <AppHeader {user} {scheme} needsAdmin={data.needsAdmin} onscheme={(next) => void chooseScheme(next)} onsignout={() => void leave()}>
+  <AppHeader {user} canChangePassword={data.canChangePassword === true} {scheme} needsAdmin={data.needsAdmin} onscheme={(next) => void chooseScheme(next)} onsignout={() => void leave()}>
     {#snippet notice()}<Toast />{/snippet}
   </AppHeader>
   {#if toc.length > 0}
