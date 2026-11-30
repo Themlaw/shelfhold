@@ -70,6 +70,7 @@ from shelfhold.ops.resplit import ResplitOps
 from shelfhold.ops.restore import RestoreCredentialsExit, RestoreGuardExit
 from shelfhold.ops.revisions import RevisionOps
 from shelfhold.ops.roots import RootOps
+from shelfhold.ops.security import SecurityOps
 from shelfhold.ops.series_migration import SeriesMigrationOps
 from shelfhold.ops.services import OpsServices
 from shelfhold.ops.sheet import SheetOps
@@ -215,4 +216,5 @@ def open_ops(
         teardown=DetachOps(composition, lazy_headless, flagged_names=flagged_names),
         window=window,
         cache_policy=CachePolicy.from_settings(settings),  # M6 L12: the state of the caches
+        security=SecurityOps(composition),
     )  # fmt: skip

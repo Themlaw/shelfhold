@@ -6,6 +6,7 @@
   import {
     addPluginRepo,
     attest,
+    installPlugin,
     disablePlugin,
     enablePlugin,
     pinPlugin,
@@ -13,6 +14,7 @@
     readPluginRepos,
     readPlugins,
     refreshPluginRepo,
+    removePlugin,
     removePluginRepo,
     rollbackPlugin,
     unpinPlugin,
@@ -57,6 +59,12 @@
 
   let addUrl = $state('');
   let addPubkey = $state('');
+
+  let installUrl = $state('');
+  let installKey = $state('');
+  let addOpen = $state(false);
+  let installOpen = $state(false);
+  let attestOpen = $state(false);
 
   let attestKey = $state('');
   let attestField = $state('content_trust');
@@ -242,6 +250,53 @@
     await call();
   }
 
+  async function install(): Promise<void> {
+    busy = true;
+    const call = async (): Promise<void> => {
+      try {
+        const { data, error } = await installPlugin({
+          headers: headers(),
+          body: { index_url: installUrl, key: installKey.trim() },
+          throwOnError: false
+        });
+        if (error) {
+          if (reauth.askAgain(error, call)) return;
+          say(t('modules.install_refused'), 'alert');
+          return;
+        }
+        if (data) {
+          plugins = [...plugins.filter((p) => p.name !== data.plugin.name), data.plugin];
+          if (data.plugin.key) await loadAttestations(data.plugin.key);
+        }
+        installKey = '';
+        installOpen = false;
+        say(data?.held ? t('modules.installed_held') : t('modules.installed_ok'), 'status');
+      } finally {
+        busy = false;
+      }
+    };
+    await call();
+  }
+
+  async function uninstall(plugin: PluginOut): Promise<void> {
+    busy = true;
+    const call = async (): Promise<void> => {
+      try {
+        const { error } = await removePlugin({ path: { name: plugin.name }, headers: headers(), throwOnError: false });
+        if (error) {
+          if (reauth.askAgain(error, call)) return;
+          say(t('modules.remove_refused'), 'alert');
+          return;
+        }
+        plugins = plugins.filter((p) => p.name !== plugin.name);
+        say(t('modules.removed_ok'), 'status');
+      } finally {
+        busy = false;
+      }
+    };
+    await call();
+  }
+
   async function loadAttestations(key: string): Promise<void> {
     const { data } = await readAttestations({ path: { key }, throwOnError: false });
     attestations = { ...attestations, [key]: data?.items ?? [] };
@@ -289,6 +344,14 @@
     await call();
   }
 
+  const keys = $derived(plugins.flatMap((p) => (p.key ? [p.key] : [])));
+  $effect(() => {
+    if (!keys.includes(attestKey)) attestKey = keys[0] ?? '';
+  });
+  $effect(() => {
+    if (!repos.some((r) => r.url === installUrl)) installUrl = repos[0]?.url ?? '';
+  });
+
   function trustOf(plugin: PluginOut): TrustCardOut {
     const atts = attestations[plugin.key ?? ''] ?? [];
     const publisher = atts.some((a) => a.field === 'content_trust' && a.value === 'publisher');
@@ -321,10 +384,25 @@
       <Skeleton shape="block" /><Skeleton /><Skeleton short />
     </div>
   {:else}
+    <section class="intro" aria-label={t('modules.intro_title')} data-testid="modules-intro">
+      <p>{t('modules.intro_what')}</p>
+      <p>{t('modules.intro_index')}</p>
+      <p>
+        {t('modules.intro_settings')}
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+        <a href="/sources">{t('modules.sources_link')}</a>
+      </p>
+    </section>
+
     <section class="section" aria-labelledby="indexes">
       <div class="section-head"><h2 id="indexes">{t('modules.indexes')}</h2></div>
       {#if repos.length === 0}
-        <EmptyState title={t('modules.no_indexes')} headingLevel={3} art={false} />
+        <EmptyState title={t('modules.no_indexes')} headingLevel={3} art={false}>
+          <p>{t('modules.no_indexes_body')}</p>
+          {#snippet actions()}
+            <Button variant="primary" icon="plus" onclick={() => (addOpen = true)}>{t('modules.add_index_open')}</Button>
+          {/snippet}
+        </EmptyState>
       {:else}
         <ul class="cards">
           {#each repos as repo (repo.url)}
@@ -359,21 +437,34 @@
         </ul>
       {/if}
 
-      <form class="panel form" aria-label={t('modules.add_index')} onsubmit={(e) => { e.preventDefault(); void addRepo(); }}>
-        <Field label={t('modules.index_url')}>
-          {#snippet children(control)}<Input {...control} mono bind:value={addUrl} />{/snippet}
-        </Field>
-        <Field label={t('modules.index_pubkey')}>
-          {#snippet children(control)}<Input {...control} mono bind:value={addPubkey} />{/snippet}
-        </Field>
-        <div><Button type="submit" variant="primary" icon="plus" loading={busy}>{t('modules.add_index')}</Button></div>
-      </form>
+      <details class="fold" bind:open={addOpen}>
+        <summary>{t('modules.add_index_open')}</summary>
+        <p class="muted">{t('modules.add_index_help')}</p>
+        <form class="panel form" aria-label={t('modules.add_index')} onsubmit={(e) => { e.preventDefault(); void addRepo(); }}>
+          <Field label={t('modules.index_url')} hint={t('modules.index_url_help')}>
+            {#snippet children(control)}<Input {...control} mono bind:value={addUrl} />{/snippet}
+          </Field>
+          <Field label={t('modules.index_pubkey')} hint={t('modules.index_pubkey_help')}>
+            {#snippet children(control)}<Input {...control} mono bind:value={addPubkey} />{/snippet}
+          </Field>
+          <div><Button type="submit" variant="primary" icon="plus" loading={busy}>{t('modules.add_index')}</Button></div>
+        </form>
+      </details>
     </section>
 
     <section class="section" aria-labelledby="installed">
       <div class="section-head"><h2 id="installed">{t('modules.installed')}</h2></div>
       {#if plugins.length === 0}
-        <EmptyState title={t('modules.no_plugins')} headingLevel={3} art={false} />
+        <EmptyState title={t('modules.no_plugins')} headingLevel={3} art={false}>
+          <p>{repos.length === 0 ? t('modules.no_plugins_need_index') : t('modules.no_plugins_body')}</p>
+          {#snippet actions()}
+            {#if repos.length === 0}
+              <Button variant="primary" icon="plus" onclick={() => (addOpen = true)}>{t('modules.add_index_open')}</Button>
+            {:else}
+              <Button variant="primary" icon="download" onclick={() => (installOpen = true)}>{t('modules.install_open')}</Button>
+            {/if}
+          {/snippet}
+        </EmptyState>
       {:else}
         <ul class="cards">
           {#each plugins as plugin (plugin.name)}
@@ -419,6 +510,18 @@
                   })}
                   disabled={busy || !plugin.key}>{t('modules.rollback')}</Button
                 >
+                <Button
+                  size="sm"
+                  variant="danger-ghost"
+                  icon="trash"
+                  onclick={() => ask({
+                    title: t('modules.uninstall_title', { name: plugin.name }),
+                    message: t('modules.uninstall_message'),
+                    label: t('modules.uninstall_confirm'),
+                    run: () => uninstall(plugin)
+                  })}
+                  disabled={busy}>{t('modules.uninstall')}</Button
+                >
               </div>
 
               <TrustCard trust={trustOf(plugin)} />
@@ -453,28 +556,54 @@
         </ul>
       {/if}
 
-      <form class="panel form" aria-label={t('modules.attest')} onsubmit={(e) => { e.preventDefault(); void doAttest(); }}>
-        <Field label={t('modules.attest_key')}>
-          {#snippet children(control)}<Input {...control} mono bind:value={attestKey} />{/snippet}
-        </Field>
-        <Field label={t('modules.attest_field')}>
-          {#snippet children(control)}
-            <Select
-              {...control}
-              bind:value={attestField}
-              options={[
-                { value: 'content_trust', label: t('modules.field.content_trust') },
-                { value: 'access_partitioning', label: t('modules.field.access_partitioning') },
-                { value: 'egress', label: t('modules.field.egress') }
-              ]}
-            />
-          {/snippet}
-        </Field>
-        <Field label={t('modules.attest_value')}>
-          {#snippet children(control)}<Input {...control} bind:value={attestValue} />{/snippet}
-        </Field>
-        <div><Button type="submit" variant="primary" loading={busy}>{t('modules.attest')}</Button></div>
-      </form>
+      {#if repos.length > 0}
+        <details class="fold" bind:open={installOpen}>
+          <summary>{t('modules.install_open')}</summary>
+          <p class="muted">{t('modules.install_help')}</p>
+          <form class="panel form" aria-label={t('modules.install')} onsubmit={(e) => { e.preventDefault(); void install(); }}>
+            <Field label={t('modules.install_index')}>
+              {#snippet children(control)}
+                <Select {...control} bind:value={installUrl} options={repos.map((r) => ({ value: r.url, label: r.url }))} />
+              {/snippet}
+            </Field>
+            <Field label={t('modules.install_key')} hint={t('modules.install_key_help')}>
+              {#snippet children(control)}<Input {...control} mono bind:value={installKey} />{/snippet}
+            </Field>
+            <div><Button type="submit" variant="primary" icon="download" loading={busy} disabled={installKey.trim() === ''}>{t('modules.install')}</Button></div>
+          </form>
+        </details>
+      {/if}
+
+      {#if keys.length > 0}
+        <details class="fold" bind:open={attestOpen}>
+          <summary>{t('modules.attest_open')}</summary>
+          <p class="muted">{t('modules.attest_help')}</p>
+          <form class="panel form" aria-label={t('modules.attest')} onsubmit={(e) => { e.preventDefault(); void doAttest(); }}>
+            <Field label={t('modules.attest_key')}>
+              {#snippet children(control)}
+                <Select {...control} bind:value={attestKey} options={keys.map((k) => ({ value: k, label: k }))} />
+              {/snippet}
+            </Field>
+            <Field label={t('modules.attest_field')}>
+              {#snippet children(control)}
+                <Select
+                  {...control}
+                  bind:value={attestField}
+                  options={[
+                    { value: 'content_trust', label: t('modules.field.content_trust') },
+                    { value: 'access_partitioning', label: t('modules.field.access_partitioning') },
+                    { value: 'egress', label: t('modules.field.egress') }
+                  ]}
+                />
+              {/snippet}
+            </Field>
+            <Field label={t('modules.attest_value')}>
+              {#snippet children(control)}<Input {...control} bind:value={attestValue} />{/snippet}
+            </Field>
+            <div><Button type="submit" variant="primary" loading={busy}>{t('modules.attest')}</Button></div>
+          </form>
+        </details>
+      {/if}
     </section>
   {/if}
 
@@ -554,6 +683,25 @@
     justify-content: space-between;
     gap: var(--space-2);
     padding: var(--space-2) 0;
+  }
+  .intro {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 46rem;
+    margin-bottom: var(--space-5);
+  }
+  .intro p {
+    margin: 0;
+  }
+  .fold {
+    margin-top: var(--space-4);
+  }
+  .fold summary {
+    cursor: pointer;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
   }
   .form {
     display: grid;

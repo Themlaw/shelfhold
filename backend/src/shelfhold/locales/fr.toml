@@ -1947,6 +1947,16 @@ title = "Le retour arrière du plugin est refusé."
 action = "Vérifiez l'épingle et la version précédente gardée, puis réessayez."
 cause = "Le retour arrière a été refusé : version épinglée, aucune version précédente gardée, ou sa roue introuvable."
 
+[errors."plugin.install_refused"]
+title = "L'installation du plugin est refusée."
+action = "Vérifiez que l'index est bien celui que vous avez ajouté, que le nom du plugin y figure et qu'il n'est pas révoqué, puis réessayez."
+cause = "L'installation a été refusée : plugin absent de l'index, clé ou roue révoquée, signature ou empreinte invalide, clé déjà installée, ou données d'une installation précédente qu'il faut d'abord retenir."
+
+[errors."plugin.remove_refused"]
+title = "Le retrait du plugin est refusé."
+action = "Vérifiez le nom du plugin installé, puis réessayez."
+cause = "Le retrait a été refusé : plugin inconnu, ou fichiers que le garde n'a pas pu retirer."
+
 [errors."plugin.pin_refused"]
 title = "L'épinglage du plugin est refusé."
 action = "Vérifiez que le plugin est bien installé, puis réessayez."

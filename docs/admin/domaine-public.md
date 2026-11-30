@@ -27,6 +27,10 @@ shelfhold config set instance.jurisdiction FR
 confirmée en attendant. Quand la langue du système ne nomme aucun pays, la valeur de départ est
 `FR`.
 
+Depuis l'interface, **Réglages → Sécurité → Pays de référence** propose la liste des pays par leur
+nom, et enregistre le code (`PATCH /api/v1/config`, la même règle que `config set`) ; l'écran dit si
+le pays est encore à confirmer.
+
 ## Ce que le calcul regarde
 
 - **Toutes les contributions** qui ont un droit propre : auteur, illustrateur, traducteur,

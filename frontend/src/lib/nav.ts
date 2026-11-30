@@ -66,6 +66,8 @@ export type PlaceId =
   | 'profiles'
   | 'setup'
   | 'health'
+  | 'security'
+  | 'advanced'
   | 'modules'
   | 'devices'
   | 'passkeys'
@@ -100,6 +102,8 @@ const PLACES: Record<PlaceId, Place> = {
   setup: { id: 'setup', href: '/mise-en-route', labelKey: 'nav.setup', icon: 'toc' },
   health: { id: 'health', href: '/sante', labelKey: 'nav.health', icon: 'pulse' },
   settings: { id: 'settings', href: '/reglages', labelKey: 'nav.settings', icon: 'gear' },
+  security: { id: 'security', href: '/reglages/securite', labelKey: 'nav.security', icon: 'shield' },
+  advanced: { id: 'advanced', href: '/reglages/avance', labelKey: 'nav.advanced', icon: 'gear' },
   modules: { id: 'modules', href: '/reglages/modules', labelKey: 'nav.modules', icon: 'plug' },
   devices: { id: 'devices', href: '/appareils', labelKey: 'nav.devices', icon: 'device' },
   passkeys: { id: 'passkeys', href: '/compte/passkeys', labelKey: 'nav.passkeys', icon: 'key' },
@@ -151,6 +155,8 @@ export function tableOfContents(
         tabs.has('activity') && 'activity',
         admin && 'health',
         admin && 'settings',
+        admin && 'security',
+        admin && 'advanced',
         admin && 'import',
         admin && 'modules'
       ])

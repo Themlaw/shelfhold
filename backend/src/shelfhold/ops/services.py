@@ -100,6 +100,7 @@ from shelfhold.ops.rating import RatingOps
 from shelfhold.ops.resplit import ResplitOps
 from shelfhold.ops.revisions import RevisionOps
 from shelfhold.ops.roots import RootOps
+from shelfhold.ops.security import SecurityOps
 from shelfhold.ops.series_migration import SeriesMigrationOps
 from shelfhold.ops.sheet import SheetOps
 from shelfhold.ops.source_list import SourceListOps
@@ -265,6 +266,7 @@ class OpsServices:
         teardown: DetachOps | None = None,
         window: MaintenanceWindow | None = None,
         cache_policy: CachePolicy | None = None,
+        security: SecurityOps | None = None,
     ) -> None:
         self._window = window or DEFAULT_WINDOW
         self._engine = engine
@@ -318,6 +320,7 @@ class OpsServices:
         self._destination_accounts = destination_accounts
         self._teardown = teardown
         self._cache_policy = cache_policy
+        self._security = security
 
     @property
     def _fsops(self) -> Fsops | None:
@@ -906,6 +909,13 @@ class OpsServices:
         if self._export_all is None:
             raise ExitUnavailableError("the open export is not connected")
         return self._export_all
+
+    @property
+    def security(self) -> SecurityOps:
+        """The backup, the keyring status, `update check` and the periodic jobs (L6)."""
+        if self._security is None:
+            raise ExitUnavailableError("the security screens are not connected")
+        return self._security
 
     @property
     def wizard(self) -> WizardOps:

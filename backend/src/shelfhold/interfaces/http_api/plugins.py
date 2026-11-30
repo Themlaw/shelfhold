@@ -40,6 +40,7 @@ from sqlalchemy import Engine
 from shelfhold.headless.actor import Actor
 from shelfhold.i18n import negotiate, t_lang
 from shelfhold.identity.public import RESERVED_ACTIONS, Credential, Principal, audit_actor
+from shelfhold.integrations.trackers import purge_plugin
 from shelfhold.interfaces.http_api.auth import (
     require_admin_surface,
     reserved_action,
@@ -54,6 +55,7 @@ from shelfhold.plugin_host.attestation import (
 )
 from shelfhold.plugin_host.index import PluginIndexError, RepoStore
 from shelfhold.plugin_host.settings import (
+    PluginDataError,
     SecretState,
     SettingsSchema,
     SettingsView,
@@ -80,6 +82,10 @@ _DISABLE_ISOLATED = reserved_action(RESERVED_ACTIONS["plugin.disable_isolated"],
 # the gate checks the credentials and writes no line, the route writes its own once the
 # previous kept version is back (a refusal leaves no "allowed" row)
 _ROLLBACK = reserved_action(RESERVED_ACTIONS["plugin.rollback"], audit=False)
+# M7 L6: installing what a pinned signed index vouches for, and removing it: the route writes its
+# own line (the plugin and its digest as the target) once the guard has agreed, a refusal its own
+_INSTALL = reserved_action(RESERVED_ACTIONS["plugin.install"], audit=False)
+_REMOVE = reserved_action(RESERVED_ACTIONS["plugin.remove"], audit=False)
 
 
 class SecretStateOut(BaseModel):
@@ -199,6 +205,26 @@ class PluginsOut(BaseModel):
     items: list[PluginOut]
 
 
+class InstallIn(BaseModel):
+    """What the index vouches for: the repository (its address, as pinned) and the plugin's key.
+    No wheel and no digest travel: the signed index says both."""
+
+    index_url: str = Field(min_length=1, max_length=2048)
+    key: str = Field(min_length=1, max_length=100)
+
+
+class InstalledOut(BaseModel):
+    plugin: PluginOut
+    held: str | None = None  # a previous install's data, held aside under its signer
+    deprecated: bool = False  # the index's own word, shown and never acted on
+    replaced_by: str | None = None
+
+
+class RemovedOut(BaseModel):
+    removed: str
+    orphaned: int  # bindings of its sources, marked orphaned (nothing they hold is lost)
+
+
 def _state(state: SecretState) -> SecretStateOut:
     return SecretStateOut(set=state.set, fingerprint=state.fingerprint)
 
@@ -246,6 +272,7 @@ def build_plugins_router(
     repos: Callable[[], RepoStore],
     index_fetcher_for: Callable[[], Any],
     installed_for: Callable[[], Mapping[str, Any]],
+    vault_for: Callable[[], Any] | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["sources"])
 
@@ -625,6 +652,85 @@ def build_plugins_router(
         attestations().sync_installed(installed_for())
         # the guard's view speaks the distribution name, the route was addressed by the key
         return _one(layout, dist)
+
+    # -- install and remove from the screen (M7 L6): the CLI's `plugin install --index` and ------
+    # `plugin remove`. A wheel given by hand (a file and its digest) has no signer and stays on the
+    # host: no route takes one.
+
+    def _vault() -> Any:
+        if vault_for is None:
+            return None
+        try:
+            return vault_for()
+        except Exception:  # the keyring is unreadable: only a move of secrets needs it, and
+            return None  # that move refuses on its own (fail closed), as the CLI does
+
+    @router.post("/plugins/install", status_code=201)
+    async def install_plugin(
+        body: InstallIn,
+        principal: Principal = Depends(_INSTALL),  # noqa: B008
+    ) -> InstalledOut:
+        layout = guard.Layout.of(data_dir())
+        record = next((r for r in repos().list() if r.url == body.index_url), None)
+        if record is None:
+            _audit(principal, "plugin.install_refused", f"{body.key}:not_found")
+            raise ProblemError("plugin.index_not_found")
+        actor = _actor(principal)
+        fetcher = index_fetcher_for()
+        try:
+            done = await repos().install_from(
+                record,
+                body.key,
+                layout,
+                fetcher,
+                vault=_vault(),
+                held_audit=lambda held, connection: write_audit(
+                    connection, "plugin.state_held", held, actor
+                ),
+            )
+        except (PluginIndexError, guard.PluginInstallError, PluginDataError) as exc:
+            code = getattr(exc, "code", "install_failed")
+            _audit(principal, "plugin.install_refused", f"{body.key}:{code}")
+            raise ProblemError("plugin.install_refused", detail=exc.detail) from None
+        finally:
+            await fetcher.aclose()
+        installed = done.installed
+        target = f"{installed.name}@{installed.version}:{installed.wheel_sha256}"
+        try:
+            _audit(principal, "plugin.install", target)
+        except Exception:
+            guard.remove_plugin(layout, installed.name)  # no audit row, no installation
+            raise
+        attestations().sync_installed(installed_for())  # a new version: the old word lapses
+        return InstalledOut(
+            plugin=_one(layout, installed.name),
+            held=done.held,
+            deprecated=done.deprecated,
+            replaced_by=done.replaced_by,
+        )
+
+    @router.delete("/plugins/{name}")
+    def remove_plugin(
+        name: str,
+        principal: Principal = Depends(_REMOVE),  # noqa: B008
+    ) -> RemovedOut:
+        layout = guard.Layout.of(data_dir())
+        dist = guard.normalise_name(name)
+        if dist not in guard.read_state(layout).installed:
+            raise ProblemError("plugin.unknown")
+        keys = [k for k, found in installed_for().items() if found.dist == dist]
+        _audit(principal, "plugin.remove", dist)  # before the change, as the CLI does
+        try:
+            guard.remove_plugin(layout, dist)
+        except guard.PluginInstallError as exc:
+            raise ProblemError("plugin.remove_refused", detail=exc.detail) from None
+        orphans = 0
+        store = attestations()
+        for key in keys:  # a reinstall later is new code: nothing attested survives the removal
+            store.revoke(key)
+            orphans += lifecycle.retire_install(engine(), layout, key)
+        purge_plugin(engine(), keys)  # nor a tracker link, nor an allowance said in its name
+        return RemovedOut(removed=dist, orphaned=orphans)
 
     @router.post("/plugins/{name}/rollback")
     def rollback_plugin(name: str, principal: Principal = Depends(_ROLLBACK)) -> PluginOut:  # noqa: B008

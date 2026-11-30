@@ -33,6 +33,7 @@ The backup directory is opened for writing by `store` alone (import-linter contr
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import sqlite3
 import stat
@@ -69,6 +70,7 @@ from shelfhold.ops.backup.archive import (
     KEYRING_MEMBER,
     MAX_TAR_BYTES,
     BackupArchiveError,
+    BackupCostError,
     Source,
     iter_tar,
     write_archive,
@@ -81,16 +83,18 @@ from shelfhold.ops.backup.scratch import (
     stage_file,
     sweep_orphans,
 )
-from shelfhold.ops.backup.store import BackupDirectory, DirectoryError, archive_name
+from shelfhold.ops.backup.store import ARCHIVE_NAME, BackupDirectory, DirectoryError, archive_name
 from shelfhold.ops.backup.verify import Checked, check_file
 
 __all__ = [
+    "ARCHIVE_PATTERN",
     "BACKUP_FAILURES",
     "BackupError",
     "BackupReport",
     "BackupService",
     "DiskSpace",
     "StaleReport",
+    "archive_names",
     "backup_warnings",
     "destination_of",
     "passphrase_path_of",
@@ -122,6 +126,7 @@ BACKUP_FAILURES: Final = frozenset(
 COLOCATED_KEY: Final = "backup.colocated_passphrase"
 SAME_DEVICE_KEY: Final = "backup.same_device"
 STALE_KEY: Final = "backup.stale_announced"
+VERIFIED_KEY: Final = "backup.last_verified"
 GATE_WAIT_S: Final = 600.0
 MAX_META_BYTES: Final = 4 * 1024**3
 MAX_FILE_BYTES: Final = 64 * 1024 * 1024
@@ -500,6 +505,36 @@ class BackupService:
 
     # -- verify, stale, status ---------------------------------------------------------------
 
+    def verify(self, name: str | None = None) -> Checked:
+        """Check an archive of the backup directory (the newest, or `name`) and keep the outcome
+        for the screen: the name, the instant, and the cause of a failure, never a path or a
+        phrase. The causes are the CLI's own: a closed list."""
+        record: dict[str, object] = {"at": self._clock.now().isoformat(), "name": name}
+        try:
+            chosen, checked = verify_latest(self._settings, name=name)
+        except BackupError as error:
+            self._remember_verify(record | {"ok": False, "cause": error.reason})
+            raise
+        except BackupCostError:
+            self._remember_verify(record | {"ok": False, "cause": "too_costly"})
+            raise
+        except BackupArchiveError:
+            self._remember_verify(record | {"ok": False, "cause": "damaged"})
+            raise
+        self._remember_verify(
+            record | {"ok": True, "name": chosen, "members": checked.member_count}
+        )
+        return checked
+
+    def _remember_verify(self, record: dict[str, object]) -> None:
+        value = json.dumps(record, ensure_ascii=False)
+        with write_transaction(self._engine) as connection:
+            connection.execute(
+                sqlite_insert(_setting)
+                .values(key=VERIFIED_KEY, value=value)
+                .on_conflict_do_update(index_elements=["key"], set_={"value": value})
+            )
+
     def last_ok(self) -> datetime | None:
         with self._engine.connect() as connection:
             return connection.execute(
@@ -528,6 +563,22 @@ class BackupService:
         hours = self._settings.backup_stale_hours
         self._announce("backup.stale", {"hours": hours})
         return True
+
+
+ARCHIVE_PATTERN: Final = ARCHIVE_NAME.pattern  # for a route that names an archive
+
+
+def archive_names(settings: Settings) -> tuple[list[str], str]:
+    """The archives of the backup folder (oldest first, names only: nothing is opened or
+    decrypted) and the state of the folder: `ok`, `not_set`, `not_distinct` or `unavailable`."""
+    try:
+        destination = destination_of(settings)
+    except BackupError as error:
+        return [], {"destination_missing": "not_set"}.get(error.reason, "not_distinct")
+    try:
+        return BackupDirectory.open_existing(destination).names(), "ok"
+    except (DirectoryError, OSError):
+        return [], "unavailable"
 
 
 def passphrase_path_of(settings: Settings) -> Path:

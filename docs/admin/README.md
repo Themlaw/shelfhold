@@ -25,6 +25,8 @@ et ne change rien à l'installation (voir [vérifier les images](verifier-les-im
 | Voir l'historique d'activité, bloquer un chapitre que la source repropose, suivre l'espace par étagère et le trafic par source | [historique-et-stockage.md](historique-et-stockage.md) |
 | Envoyer les événements de Shelfhold à un autre outil (webhooks signés, adresse privée autorisée, versions) | [webhooks.md](webhooks.md) |
 | Épingler un dépôt d'index signé et installer un plugin qu'il vaut | [index.md](index.md) |
+| Savoir ce qui reste en ligne de commande, et pourquoi (opérations de secours) | [ligne-de-commande-seulement.md](ligne-de-commande-seulement.md) |
+| Les écrans Sécurité (sauvegarde, trousseau, pays) et Avancé (modules, mise à jour, file des tâches, réglages un par un) | [ecrans-securite-et-avance.md](ecrans-securite-et-avance.md) |
 | Trackers de lecture : lier un profil à un service distant | [trackers.md](trackers.md) |
 | Kobo : synchronisation minimale de la bibliothèque | [kobo.md](kobo.md) |
 | Caches dérivés (vignettes, dérivés de lecture, cache HTTP, métadonnées) : quotas et rétention | [caches.md](caches.md) || Importer une liste de livres voulus (texte, CLI ou écran), étagère de lecture d'un enfant, un seul écran de validation | [listes-importees.md](listes-importees.md) |

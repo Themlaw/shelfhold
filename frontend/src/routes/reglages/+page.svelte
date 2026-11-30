@@ -1,31 +1,18 @@
 <script lang="ts">
-  // Settings in three levels (EF-UX-009). The server decides what each row is: its level, whether
-  // it is locked (set by the environment or fixed by this release) and whether it is secret. The
-  // screen draws that and decides nothing, so a new setting needs no change here.
+  // The settings hub (EF-UX-009): what this role can open, grouped. The settings of the instance,
+  // key by key, live under « Avancé » (/reglages/avance), so the hub stays a map.
   import { onMount } from 'svelte';
   import { listTargets } from '#lib/admin/api.ts';
   import { client } from '#lib/api/client.gen.ts';
-  import { gettingStarted, me, oidcIdentities, readConfig, patchConfig } from '#lib/api/index.ts';
-  import type { ConfigRow } from '#lib/api/types.gen.ts';
-  import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
-  import { isForbidden, needsReauth, problemOf } from '#lib/triage.ts';
-  import { csrfToken } from '#lib/passkeys.ts';
-  import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import { gettingStarted, me, oidcIdentities } from '#lib/api/index.ts';
+  import { t } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/atoms/Icon.svelte';
   import type { IconName } from '#lib/ui/atoms/icons.ts';
-  import Input from '#lib/ui/atoms/Input.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
-  import Alert from '#lib/ui/molecules/Alert.svelte';
   import ErrorState from '#lib/ui/molecules/ErrorState.svelte';
-  import SettingRow from '#lib/ui/molecules/SettingRow.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
-  import SettingsForm from '#lib/ui/organisms/SettingsForm.svelte';
 
-  const LEVELS = ['essential', 'advanced', 'expert'] as const;
-
-  let items = $state<ConfigRow[]>([]);
-  let adminOnly = $state(false);
   let role = $state('');
   let canChangePassword = $state(false);
   let providerConfigured = $state<boolean | null>(null);
@@ -34,34 +21,6 @@
   let hasKavita = $state<boolean | null>(null);
   let loaded = $state(false);
   let setupRemaining = $state(0); // the getting-started steps still to do (the admin's hub entry)
-  let failed = $state(false);
-  let message = $state('');
-  let reauthMethods = $state<string[] | null>(null);
-  let retry: (() => Promise<void>) | null = null;
-
-  const headers = () => ({ 'X-CSRF-Token': csrfToken() });
-
-  const originOf = (row: ConfigRow): string => row.overridden_by ?? row.source;
-  const originText = (row: ConfigRow): string => {
-    const key = `settings.origin.${originOf(row)}`;
-    return t('settings.origin', { origin: hasMessage(key) ? t(key) : originOf(row) });
-  };
-  const helpOf = (row: ConfigRow): string | null => {
-    const key = `settings.help.${row.key}`;
-    return hasMessage(key) ? t(key) : null;
-  };
-  const labelOf = (row: ConfigRow): string => {
-    const key = `settings.label.${row.key}`;
-    if (hasMessage(key)) return t(key);
-    if (row.key.startsWith('path_map.')) return `${t('settings.label.path_map')} — ${row.key.slice('path_map.'.length)}`;
-    return row.key;
-  };
-  const shown = (value: unknown): string => {
-    if (typeof value === 'string' && hasMessage(`settings.value.${value}`)) {
-      return t(`settings.value.${value}` as MessageKey);
-    }
-    return typeof value === 'string' ? value : JSON.stringify(value ?? '');
-  };
 
   // What the account sections need to know, asked beside the config: a failure only keeps the
   // entries the server could still open, it never blocks the page.
@@ -100,62 +59,20 @@
   }
 
   async function load(): Promise<void> {
-    const who = learnWho();
-    try {
-      const { data } = await readConfig({ throwOnError: true });
-      items = data.items;
+    await learnWho();
+    if (role === 'admin') {
       try {
         setupRemaining = (await gettingStarted({ throwOnError: true })).data.remaining;
       } catch {
         setupRemaining = 0; // the entry is simply not offered
       }
-    } catch (error) {
-      failed = true;
-      if (isForbidden(error)) adminOnly = true;
-      message = isForbidden(error) ? t('settings.admin_only') : t('settings.error');
     }
-    await who;
     loaded = true;
   }
 
   onMount(load);
 
-  async function save(key: string, value: string): Promise<void> {
-    failed = false;
-    message = '';
-    try {
-      const { data } = await patchConfig({
-        headers: headers(),
-        body: { values: { [key]: value } },
-        throwOnError: true
-      });
-      items = data.items;
-      message = t('settings.saved');
-    } catch (error) {
-      if (needsReauth(error)) {
-        retry = () => save(key, value);
-        reauthMethods = problemOf(error).reauth_methods ?? ['password'];
-        return;
-      }
-      failed = true;
-      message =
-        problemOf(error).code === 'config.key_readonly'
-          ? t('settings.locked_refused')
-          : t('settings.refused');
-    }
-  }
-
-  function afterReauth(): void {
-    const again = retry;
-    retry = null;
-    reauthMethods = null;
-    if (again) void again();
-  }
-
-  function cancelReauth(): void {
-    retry = null;
-    reauthMethods = null;
-  }
+  const isAdmin = $derived(role === 'admin');
 
   type Entry = { href: string; label: string; icon: IconName };
   // Only what the server lets this role open (it refuses nothing here that is drawn): a child
@@ -200,7 +117,8 @@
         { href: '/activite/historique', label: t('settings.link.history'), icon: 'clock' },
         { href: '/sources', label: t('settings.link.sources'), icon: 'antenna' },
         { href: '/reglages/webhooks', label: t('webhooks.title'), icon: 'plug' },
-        { href: '/reglages/avance/cles-api', label: t('admin.keys.title'), icon: 'key' }
+        { href: '/reglages/securite', label: t('security.title'), icon: 'shield' },
+        { href: '/reglages/avance', label: t('advanced.title'), icon: 'gear' }
       ]
     },
     {
@@ -212,15 +130,6 @@
     }
   ]);
 
-  const groups = $derived.by(() => {
-    const grouped: Record<ConfigRow['level'], ConfigRow[]> = {
-      essential: [],
-      advanced: [],
-      expert: []
-    };
-    for (const row of items) grouped[row.level].push(row);
-    return grouped;
-  });
 </script>
 
 <svelte:head>
@@ -230,13 +139,13 @@
 <main class="page">
   <!-- nothing of the settings is drawn before the server answered: a role it refuses never sees the headings -->
   {#if loaded}
-    <PageHead title={t('settings.title')} lede={adminOnly ? undefined : t('settings.lede')} />
+    <PageHead title={t('settings.title')} lede={isAdmin ? t('settings.lede') : undefined} />
   {/if}
 
   {#if loaded}
   <nav aria-label={t('settings.mine')} class="hub">
     <h2 class="visually-hidden">{t('settings.mine')}</h2>
-    {#if !adminOnly}
+    {#if isAdmin}
       {#if setupRemaining > 0}
         <section class="hub__group hub__setup">
           <h3>{t('settings.link.setup')}</h3>
@@ -285,61 +194,17 @@
   </nav>
   {/if}
 
-  {#if message && !adminOnly}
-    <Alert tone={failed ? 'danger' : 'success'} title={message} live={failed ? 'assertive' : 'polite'} />
-  {/if}
-
   {#if !loaded}
     <div aria-busy="true">
       <p class="visually-hidden" role="status">{t('settings.loading')}</p>
       <Skeleton /><Skeleton /><Skeleton short />
     </div>
-  {:else if adminOnly}
+  {:else if !isAdmin && mine.length === 0}
     <!-- the refusal only when nothing of the page is open to this role: no entry above, no contradiction -->
-    {#if mine.length === 0}
-      <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
-        <p>{t('error.forbidden.body')}</p>
-        {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
-      </ErrorState>
-    {/if}
-  {:else}
-    {#each LEVELS as level (level)}
-      <section class="section" data-level={level} aria-labelledby={`level-${level}`}>
-        <div class="section-head"><h2 id={`level-${level}`}>{t(`settings.level.${level}`)}</h2></div>
-        <SettingsForm label={t(`settings.level.${level}`)}>
-          {#each groups[level] as row (row.key)}
-            <div data-testid="setting-field" data-key={row.key}>
-              <SettingRow label={labelOf(row)} meta={row.key} help={helpOf(row) ?? undefined}>
-                {#snippet children(control)}
-                  {#if row.secret}
-                    <p class="origin"><Icon name="lock" size="sm" />{t('settings.secret')}</p>
-                  {:else}
-                    <Input
-                      {...control}
-                      mono
-                      type="text"
-                      value={shown(row.value)}
-                      disabled={row.locked}
-                      onchange={(e: Event) => save(row.key, (e.target as HTMLInputElement).value)}
-                    />
-                    {#if row.locked}
-                      <p class="origin"><Icon name="lock" size="sm" />{originText(row)}</p>
-                    {/if}
-                  {/if}
-                  {#if row.warning}
-                    <p class="warn"><Icon name="alert" size="sm" />{row.warning}</p>
-                  {/if}
-                {/snippet}
-              </SettingRow>
-            </div>
-          {/each}
-        </SettingsForm>
-      </section>
-    {/each}
-  {/if}
-
-  {#if reauthMethods}
-    <ReauthPrompt methods={reauthMethods} ondone={afterReauth} oncancel={cancelReauth} />
+    <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
+      <p>{t('error.forbidden.body')}</p>
+      {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
+    </ErrorState>
   {/if}
 </main>
 
@@ -373,21 +238,5 @@
   .hub a:hover {
     color: var(--color-accent-text);
     text-decoration: underline;
-  }
-  .origin {
-    display: flex;
-    gap: var(--space-1);
-    align-items: flex-start;
-    margin: var(--space-1) 0 0;
-    font-size: var(--step--1);
-    color: var(--color-muted);
-    overflow-wrap: anywhere;
-  }
-  .warn {
-    display: flex;
-    gap: var(--space-1);
-    margin: var(--space-1) 0 0;
-    color: var(--color-warn);
-    font-size: var(--step--1);
   }
 </style>

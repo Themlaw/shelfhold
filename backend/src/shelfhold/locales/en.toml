@@ -1978,6 +1978,16 @@
     action = "Check the pin and the previous kept version, then try again."
     cause = "The rollback was refused: pinned version, no previous kept version, or its wheel is missing."
 
+  [errors."plugin.install_refused"]
+    title = "The plugin install is refused."
+    action = "Check that the index is the one you added, that the plugin is listed in it and not revoked, then try again."
+    cause = "The install was refused: plugin missing from the index, revoked key or wheel, invalid signature or digest, key already installed, or data of a previous install that has to be held first."
+
+  [errors."plugin.remove_refused"]
+    title = "The plugin removal is refused."
+    action = "Check the name of the installed plugin, then try again."
+    cause = "The removal was refused: unknown plugin, or files the guard could not remove."
+
   [errors."plugin.pin_refused"]
     title = "Pinning the plugin is refused."
     action = "Check that the plugin is still installed, then try again."
