@@ -3,7 +3,7 @@
   // profile. The secret comes back once, in the answer of the creation, and lives in this
   // component's memory only: never in the address, the browser's storage or a log, and it is
   // dropped when the person says they noted it, or leaves the screen.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import {
     deviceList,
     deviceRemove,
@@ -46,10 +46,12 @@
   let devices = $state<DeviceOut[]>([]);
   let profiles = $state<ProfileOut[]>([]);
   let role = $state('');
+  let ownName = $state('');
   let subject = $state('');
   let name = $state('');
-  let kind = $state<DeviceOut['kind']>('other');
-  let shown = $state<{ publicId: string; secret: string } | null>(null);
+  let kind = $state<DeviceOut['kind']>('koreader'); // the first real type, never « other » by default
+  let shown = $state<{ publicId: string; secret: string; madeFor?: string } | null>(null);
+  let secretBox = $state<HTMLElement | null>(null);
   let message = $state('');
   let failed = $state(false);
   let busy = $state(false);
@@ -86,6 +88,7 @@
         deviceList({ throwOnError: true })
       ]);
       role = me_.data.role;
+      ownName = me_.data.username;
       setup = setup_.data;
       devices = list.data.items;
       if (role === 'admin') {
@@ -103,6 +106,14 @@
 
   function forget(): void {
     shown = null;
+  }
+
+  /** The frame sits above the form: bring it into view (at once: a smooth scroll is refused to
+   * those who ask for less motion) and give it the focus, so nobody takes the creation for lost. */
+  async function showSecret(): Promise<void> {
+    await tick();
+    secretBox?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    secretBox?.focus({ preventScroll: true });
   }
 
   /** An answer the screen says in place (a refused profile, a server error); a stale password, no
@@ -131,8 +142,11 @@
             },
             throwOnError: true
           });
-          shown = { publicId: data.public_id, secret: data.secret };
+          const madeFor =
+            role === 'admin' ? profiles.find((p) => p.id === subject)?.username : ownName;
+          shown = { publicId: data.public_id, secret: data.secret, madeFor };
           name = '';
+          void showSecret();
           const list = await deviceList({ throwOnError: true });
           devices = list.data.items;
         } catch (error) {
@@ -154,6 +168,7 @@
         throwOnError: true
       });
       shown = { publicId: data.public_id, secret: data.secret };
+      void showSecret();
       notify({ title: t('deviceTokens.rotated', { name: labelOf(device) }), tone: 'info' });
     });
   }
@@ -213,7 +228,10 @@
     {/if}
 
     {#if shown}
-      <div class="secret">
+      <div class="secret" bind:this={secretBox} tabindex="-1">
+        {#if shown.madeFor}
+          <p class="secret__made" role="status">{t('deviceTokens.created_for', { name: shown.madeFor })}</p>
+        {/if}
         <SecretOnce
           title={t('deviceTokens.once_title')}
           note={t('deviceTokens.once_note')}
@@ -278,7 +296,7 @@
             {/snippet}
           </Field>
           <div class="btn-row">
-            <Button type="submit" variant="primary" icon="plus" disabled={role === 'admin' && !subject} loading={busy}>
+            <Button type="submit" variant="primary" icon="plus" disabled={busy || (role === 'admin' && !subject)} loading={busy}>
               {t('deviceTokens.create')}
             </Button>
           </div>
@@ -345,6 +363,10 @@
   .secret,
   .notes {
     margin-bottom: var(--space-5);
+  }
+  .secret__made {
+    margin: 0 0 var(--space-3);
+    font-weight: 600;
   }
   .technical {
     margin-top: var(--space-5);

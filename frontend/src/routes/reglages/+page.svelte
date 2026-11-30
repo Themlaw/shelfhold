@@ -3,7 +3,7 @@
   // it is locked (set by the environment or fixed by this release) and whether it is secret. The
   // screen draws that and decides nothing, so a new setting needs no change here.
   import { onMount } from 'svelte';
-  import { readConfig, patchConfig } from '#lib/api/index.ts';
+  import { me, oidcIdentities, readConfig, patchConfig } from '#lib/api/index.ts';
   import type { ConfigRow } from '#lib/api/types.gen.ts';
   import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import { isForbidden, needsReauth, problemOf } from '#lib/triage.ts';
@@ -24,6 +24,8 @@
 
   let items = $state<ConfigRow[]>([]);
   let adminOnly = $state(false);
+  let role = $state('');
+  let providerConfigured = $state<boolean | null>(null);
   let loaded = $state(false);
   let failed = $state(false);
   let message = $state('');
@@ -54,7 +56,24 @@
     return typeof value === 'string' ? value : JSON.stringify(value ?? '');
   };
 
+  // What the account sections need to know, asked beside the config: a failure only keeps the
+  // entries the server could still open, it never blocks the page.
+  async function learnWho(): Promise<void> {
+    try {
+      role = (await me({ throwOnError: true })).data.role;
+    } catch {
+      role = '';
+    }
+    if (role === 'child') return; // the provider link is refused to a child: nothing to ask
+    try {
+      providerConfigured = (await oidcIdentities({ throwOnError: true })).data.configured_issuer != null;
+    } catch {
+      providerConfigured = null;
+    }
+  }
+
   async function load(): Promise<void> {
+    const who = learnWho();
     try {
       const { data } = await readConfig({ throwOnError: true });
       items = data.items;
@@ -63,6 +82,7 @@
       if (isForbidden(error)) adminOnly = true;
       message = isForbidden(error) ? t('settings.admin_only') : t('settings.error');
     }
+    await who;
     loaded = true;
   }
 
@@ -106,12 +126,22 @@
   }
 
   type Entry = { href: string; label: string; icon: IconName };
-  const MINE: Entry[] = [
-    { href: '/reglages/notifications', label: t('settings.link.notifications'), icon: 'send' },
-    { href: '/reglages/apparence', label: t('settings.link.appearance'), icon: 'sun' },
-    { href: '/reglages/compte-kavita', label: t('kavita.title'), icon: 'plug' },
-    { href: '/reglages/compte/oidc', label: t('oidc.title'), icon: 'key' }
-  ];
+  // Only what the server lets this role open (it refuses nothing here that is drawn): a child
+  // has no Kavita key of their own nor a provider to link, and nobody sees a provider that is
+  // not configured.
+  const mine = $derived.by((): Entry[] => {
+    const entries: Entry[] = [
+      { href: '/reglages/notifications', label: t('settings.link.notifications'), icon: 'send' },
+      { href: '/reglages/apparence', label: t('settings.link.appearance'), icon: 'sun' }
+    ];
+    if (role !== 'child') {
+      entries.push({ href: '/reglages/compte-kavita', label: t('kavita.title'), icon: 'plug' });
+      if (providerConfigured !== false) {
+        entries.push({ href: '/reglages/compte/oidc', label: t('oidc.title'), icon: 'key' });
+      }
+    }
+    return entries;
+  });
   const ADMIN: { title: string; entries: Entry[] }[] = [
     {
       title: t('settings.group.library'),
@@ -162,7 +192,7 @@
 <main class="page">
   <!-- nothing of the settings is drawn before the server answered: a role it refuses never sees the headings -->
   {#if loaded}
-    <PageHead title={t('settings.title')} lede={t('settings.lede')} />
+    <PageHead title={t('settings.title')} lede={adminOnly ? undefined : t('settings.lede')} />
   {/if}
 
   {#if loaded}
@@ -195,7 +225,7 @@
     <section class="hub__group">
       <h3>{t('settings.group.mine')}</h3>
       <ul>
-        {#each MINE as entry (entry.href)}
+        {#each mine as entry (entry.href)}
           <li>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
             <a href={entry.href}><Icon name={entry.icon} />{entry.label}</a>
@@ -216,10 +246,13 @@
       <Skeleton /><Skeleton /><Skeleton short />
     </div>
   {:else if adminOnly}
-    <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
-      <p>{t('error.forbidden.body')}</p>
-      {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
-    </ErrorState>
+    <!-- the refusal only when nothing of the page is open to this role: no entry above, no contradiction -->
+    {#if mine.length === 0}
+      <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
+        <p>{t('error.forbidden.body')}</p>
+        {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
+      </ErrorState>
+    {/if}
   {:else}
     {#each LEVELS as level (level)}
       <section class="section" data-level={level} aria-labelledby={`level-${level}`}>

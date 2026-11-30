@@ -73,6 +73,9 @@
       return;
     }
     links = data?.items ?? [];
+    // a child links only where the admin allowed a tracker, and the server shows no list of those
+    // words: a child with no link of their own has nothing to open here, so no form is drawn
+    if (role === 'child' && links.length === 0) notAllowed = true;
   }
 
   onMount(load);
@@ -178,8 +181,9 @@
     </div>
   {:else if notAllowed}
     <div role="alert">
-      <ErrorState kind="forbidden" title={t('trackers.child_title')} headingLevel={2}>
-        {t('trackers.child_refused')}
+      <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
+        <p>{t('error.forbidden.body')}</p>
+        {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
       </ErrorState>
     </div>
   {:else if failed}

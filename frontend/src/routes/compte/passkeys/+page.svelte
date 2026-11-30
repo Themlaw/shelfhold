@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    me,
     passkeyRegister,
     passkeyRegistrationOptions,
     passkeyRevoke,
@@ -14,6 +15,7 @@
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import ConfirmDialog from '#lib/ui/molecules/ConfirmDialog.svelte';
+  import ErrorState from '#lib/ui/molecules/ErrorState.svelte';
   import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
   import { createPasskey, csrfToken, passkeysSupported } from '#lib/passkeys.ts';
@@ -27,6 +29,8 @@
   let failed = $state(false);
   let busy = $state(false);
   let loaded = $state(false);
+  // the server keeps adding and removing a passkey for the admin: a child has nothing to do here
+  let notAllowed = $state(false);
   let revoking = $state<PasskeyItem | null>(null);
   let revokeOpen = $state(false);
   let reauthMethods = $state<string[] | null>(null);
@@ -36,6 +40,12 @@
 
   async function load(): Promise<void> {
     try {
+      const { data: who } = await me({ throwOnError: true });
+      if (who.role === 'child') {
+        notAllowed = true;
+        loaded = true;
+        return;
+      }
       const { data } = await passkeysList({ throwOnError: true });
       items = data.items;
       available = data.available && passkeysSupported();
@@ -133,7 +143,7 @@
   <div class="page-head">
     <div class="page-head__text">
       <h1 class="page-title">{t('passkeys.title')}</h1>
-      <p class="lede">{t('passkeys.lede')}</p>
+      {#if !notAllowed}<p class="lede">{t('passkeys.lede')}</p>{/if}
     </div>
   </div>
 
@@ -142,6 +152,11 @@
       <p class="visually-hidden" role="status">{t('passkeys.loading')}</p>
       <Skeleton /><Skeleton short />
     </div>
+  {:else if notAllowed}
+    <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
+      <p>{t('error.forbidden.body')}</p>
+      {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
+    </ErrorState>
   {:else}
     <section class="section" aria-labelledby="pk-list">
       <div class="section-head"><h2 id="pk-list">{t('passkeys.list')}</h2></div>

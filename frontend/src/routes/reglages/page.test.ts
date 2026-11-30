@@ -29,12 +29,28 @@ beforeAll(() => {
 });
 beforeEach(() => {
   document.cookie = 'csrf=tok123';
+  as('admin');
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 const serve = (items: unknown[]) =>
   server.use(http.get(`${BASE}/api/v1/config`, () => HttpResponse.json({ items })));
+const refuse = () =>
+  server.use(
+    http.get(`${BASE}/api/v1/config`, () =>
+      HttpResponse.json({ type: '/api/v1/problems/forbidden', title: 'x', status: 403,
+                          code: 'forbidden' }, { status: 403 })
+    )
+  );
+// who is asking, and whether the instance has a provider to link
+const as = (role: string, issuer: string | null = 'https://id.example') =>
+  server.use(
+    http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'u1', role, username: 'x', nav: [] })),
+    http.get(`${BASE}/api/v1/auth/oidc/identities`, () =>
+      HttpResponse.json({ configured_issuer: issuer, last_unlinked: null, items: [] })
+    )
+  );
 
 describe('Réglages', () => {
   // req: EF-UX-009
@@ -169,21 +185,43 @@ describe('Réglages', () => {
   });
 
   // req: EF-UX-009, ENF-SEC-010
-  it('tells a member that the settings are for the administrator, and offers their own', async () => {
-    server.use(
-      http.get(`${BASE}/api/v1/config`, () =>
-        HttpResponse.json({ type: '/api/v1/problems/forbidden', title: 'x', status: 403,
-                            code: 'forbidden' }, { status: 403 })
-      )
-    );
+  it('offers a member their own entries and no refusal, since something is open to them', async () => {
+    as('member');
+    refuse();
     render(Page);
-    expect(await screen.findByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Notifications/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.getByRole('link', { name: /Notifications/ }).getAttribute('href')).toBe(
       '/reglages/notifications'
     );
     expect(screen.getByRole('link', { name: /Apparence/ }).getAttribute('href')).toBe('/reglages/apparence');
+    expect(screen.getByRole('link', { name: /Kavita/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /fournisseur/i })).toBeInTheDocument();
+  });
+
+  // req: EF-UX-009, ENF-SEC-010
+  it('draws for a child only the entries the server opens to them, and no refusal', async () => {
+    as('child');
+    refuse();
+    render(Page);
+    await screen.findByRole('link', { name: /Apparence/ });
+    expect(screen.getByRole('link', { name: /Notifications/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Kavita/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /fournisseur/i })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  // req: EF-UX-009
+  it('hides the identity provider for any role while none is configured', async () => {
+    as('member', null);
+    refuse();
+    render(Page);
+    await screen.findByRole('link', { name: /Apparence/ });
+    expect(screen.queryByRole('link', { name: /fournisseur/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /Kavita/ })).toBeInTheDocument();
   });
 
   // req: EF-UX-009, ENF-SEC-010

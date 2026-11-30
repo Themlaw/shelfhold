@@ -72,8 +72,42 @@
   let newFormError = $state<string | null>(null);
   let newForm = $state<HTMLFormElement | null>(null);
   let newRole = $state<(typeof ROLES)[number]>('member');
-  let newAge = $state<number | null>(null);
+  let newAge = $state<string>(''); // a mark of the age rule (a list, never a free number), '' while unchosen
+  let newNameError = $state<string | null>(null);
+  let newAgeError = $state<string | null>(null);
   let newCanRate = $state(false);
+  let creatingNow = $state(false);
+  // told under the table, next to the row it is about
+  let createdNotice = $state('');
+  const MIN_PASSWORD = 10; // the rule of the server (credentials.py), told before it is asked
+
+  // A name that differs from a profile of the house only by case or accents reads the same on the
+  // sign-in screen: warned about in the form, never refused here (the server decides).
+  const plain = (text: string): string =>
+    text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase();
+  const lookalike = $derived(
+    newName.trim() === '' ? undefined : profiles.find((profile) => plain(profile.username) === plain(newName))
+  );
+  // the ceiling follows the role: the text and the field are about the chosen one
+  const newChild = $derived(newRole === 'child');
+
+  // a correction clears the complaint about it
+  $effect(() => {
+    void newName;
+    newNameError = null;
+    newFormError = null;
+  });
+  $effect(() => {
+    void newPassword;
+    newPasswordError = null;
+    newFormError = null;
+  });
+  $effect(() => {
+    void newAge;
+    void newRole;
+    newAgeError = null;
+    newFormError = null;
+  });
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
 
@@ -174,46 +208,69 @@
     }
   }
 
+  /** Every complaint at once, on the first submit: nothing waits for the server to be told. */
+  function validate(): boolean {
+    newNameError = newName.trim() === '' ? t('profiles.name_required') : null;
+    newPasswordError =
+      newPassword.length === 0
+        ? t('profiles.password_required')
+        : newPassword.length < MIN_PASSWORD
+          ? t('profiles.password_too_short')
+          : null;
+    newAgeError = newChild && newAge === '' ? t('profiles.age_required') : null;
+    newFormError = newNameError || newPasswordError || newAgeError ? t('profiles.form_invalid') : null;
+    return newFormError === null;
+  }
+
+  function resetForm(): void {
+    newName = '';
+    newPassword = ''; // a secret never stays in the field once it is sent
+    newRole = 'member';
+    newAge = '';
+    newCanRate = false;
+  }
+
   async function doCreate(): Promise<void> {
     failed = false;
     message = '';
-    newPasswordError = null;
-    newFormError = null;
+    createdNotice = '';
+    if (!validate()) return;
+    creatingNow = true;
     try {
       const { data: made } = await createProfile({
         headers: headers(),
         body: {
-          username: newName,
+          username: newName.trim(),
           password: newPassword,
           role: newRole,
-          max_age_rating: newAge,
-          can_rate: newCanRate
+          max_age_rating: newChild ? Number(newAge) : null,
+          can_rate: newChild ? false : newCanRate
         },
         throwOnError: true
       });
-      newName = '';
-      newPassword = '';
-      newAge = null;
+      resetForm();
       selectedId = made.id;
       creating = false;
       await load();
-      message = t('profiles.created', { name: made.username });
+      createdNotice = t('profiles.created', { name: made.username });
+      void tick().then(() =>
+        document
+          .querySelector<HTMLElement>(`[data-profile="${made.id}"]`)
+          ?.scrollIntoView?.({ block: 'center', behavior: 'instant' })
+      );
     } catch (error) {
       if (needsReauth(error)) {
         retry = () => doCreate();
         reauthMethods = problemOf(error).reauth_methods ?? ['password'];
         return;
       }
+      // the field tells its own refusal; a short sentence near the button tells that it failed
       const reason = problemOf(error).reason;
-      if (reason === 'password_too_short') {
-        newPasswordError = t('profiles.password_too_short');
-      } else if (reason === 'password_too_long') {
-        newPasswordError = t('profiles.password_too_long');
-      } else {
-        newFormError = t('profiles.refused');
-      }
-      newFormError = newFormError ?? newPasswordError;
-      failed = true;
+      if (reason === 'password_too_short') newPasswordError = t('profiles.password_too_short');
+      else if (reason === 'password_too_long') newPasswordError = t('profiles.password_too_long');
+      newFormError = newPasswordError ? t('profiles.form_invalid') : t('profiles.refused');
+    } finally {
+      creatingNow = false;
     }
   }
 
@@ -222,6 +279,7 @@
     creating = true;
     newPasswordError = null;
     newFormError = null;
+    createdNotice = '';
     message = '';
     void tick().then(() => {
       newForm?.scrollIntoView?.({ block: 'start' });
@@ -356,6 +414,7 @@
               type="button"
               class="pick"
               data-testid="profile-row"
+              data-profile={profile.id}
               aria-pressed={!creating && profile.id === selectedId}
               onclick={() => {
                 creating = false;
@@ -392,14 +451,23 @@
       </DataTable>
     </section>
 
+    {#if createdNotice}
+      <div class="notice"><Alert tone="success" title={createdNotice} live="polite" /></div>
+    {/if}
+
     {#if creating}
       <section class="section editor" aria-labelledby="profiles-new">
         <div class="section-head">
           <h2 id="profiles-new">{t('profiles.new')}</h2>
         </div>
         <p class="hint">{t('profiles.new_help')}</p>
-        <form class="new" bind:this={newForm} onsubmit={create} aria-labelledby="profiles-new">
-          <Field label={t('profiles.name')} required>
+        <form class="new" bind:this={newForm} onsubmit={create} aria-labelledby="profiles-new" novalidate>
+          <Field
+            label={t('profiles.name')}
+            required
+            error={newNameError}
+            hint={lookalike ? t('profiles.lookalike', { name: lookalike.username }) : undefined}
+          >
             {#snippet children(control)}<Input {...control} bind:value={newName} autocomplete="off" />{/snippet}
           </Field>
           <Field label={t('profiles.password')} required hint={t('profiles.password_help')} error={newPasswordError}>
@@ -412,13 +480,26 @@
               <Select {...control} bind:value={newRole} options={ROLES.map((value) => ({ value, label: roleName(value) }))} />
             {/snippet}
           </Field>
-          <Field label={t('profiles.age')} hint={t('profiles.age_field_help')}>
-            {#snippet children(control)}<Input {...control} type="number" min="0" bind:value={newAge} width="short" />{/snippet}
-          </Field>
-          <Checkbox bind:checked={newCanRate} label={t('profiles.can_rate')} />
-          {#if newFormError}<Alert tone="danger" title={newFormError} live="assertive" />{/if}
+          {#if newChild}
+            <Field label={t('profiles.age')} hint={t('profiles.age_field_help_child')} error={newAgeError} required>
+              {#snippet children(control)}
+                <Select
+                  {...control}
+                  bind:value={newAge}
+                  options={[
+                    { value: '', label: t('profiles.age_choose'), disabled: true },
+                    ...MARKS.map((mark) => ({ value: String(mark), label: ageText(mark) }))
+                  ]}
+                />
+              {/snippet}
+            </Field>
+          {:else}
+            <p class="hint">{t('profiles.age_field_help_adult')}</p>
+            <Checkbox bind:checked={newCanRate} label={t('profiles.can_rate')} />
+          {/if}
+          {#if newFormError}<p class="new__summary" role="alert">{newFormError}</p>{/if}
           <!-- direct children of the form: on a phone the main action of a long form stays in reach -->
-          <Button type="submit" variant="primary" icon="plus" class="main-action new__submit">{t('profiles.create')}</Button>
+          <Button type="submit" variant="primary" icon="plus" class="main-action new__submit" loading={creatingNow}>{t('profiles.create')}</Button>
           <Button variant="ghost" class="new__cancel" onclick={() => (creating = false)}>{t('profiles.cancel')}</Button>
         </form>
       </section>
@@ -568,6 +649,11 @@
   }
   .muted {
     color: var(--color-muted);
+  }
+  .new__summary {
+    margin: 0;
+    color: var(--color-danger-text, var(--color-danger));
+    font-weight: 600;
   }
   .new :global(.new__submit),
   .new :global(.new__cancel) {

@@ -27,8 +27,13 @@ beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
   client.setConfig({ baseUrl: BASE });
 });
+const asRole = (role: string) =>
+  server.use(
+    http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'u1', role, username: 'x', nav: [] }))
+  );
 beforeEach(() => {
   document.cookie = 'csrf=tok123';
+  asRole('admin');
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -63,5 +68,17 @@ describe('Clés d\'accès', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await vi.waitFor(() => expect(registered).toBe(1));
     expect(options).toBe(2);
+  });
+
+  // req: EF-USR-022
+  it('shows a child the refusal screen, with no form and no call to the list', async () => {
+    let listed = 0;
+    asRole('child');
+    server.use(http.get(`${BASE}/api/v1/auth/passkeys`, () => { listed += 1; return HttpResponse.json({}); }));
+    render(Page);
+    expect(await screen.findByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ajouter|Enregistrer/ })).toBeNull();
+    expect(listed).toBe(0);
   });
 });

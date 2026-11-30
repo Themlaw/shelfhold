@@ -33,8 +33,15 @@ beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
   client.setConfig({ baseUrl: BASE });
 });
+const profiles = (...names: [string, string][]) =>
+  server.use(
+    http.get(`${BASE}/api/v1/profiles`, () =>
+      HttpResponse.json({ items: names.map(([id, username]) => ({ id, username, role: 'child', visibility: 'private', max_age_rating: 10, can_rate: false })) })
+    )
+  );
 beforeEach(() => {
   document.cookie = 'csrf=tok123';
+  profiles(['U1', 'Camille']);
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -151,5 +158,40 @@ describe('To approve screen', () => {
     expect(await screen.findByText('Déjà décidée')).toBeInTheDocument();
     const list = screen.getByRole('list');
     expect(within(list).getByRole('button', { name: /Titre A/ })).toBeInTheDocument();
+  });
+
+  // req: EF-USR-010
+  it('says who asked, titles the sheet after them, and hides an empty size', async () => {
+    server.use(
+      queue(entry('A', { requester_role: 'child', needs_age: true })),
+      http.get(`${BASE}/api/v1/requests/A/approval`, () => HttpResponse.json(view({ needs_age: true, units: 0, size_bytes: 0 })))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    expect(await screen.findByText(/Demandé par Camille le/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Titre A/ }));
+    expect(await screen.findByRole('dialog', { name: 'Demande de Camille' })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: /Pour quel âge ce livre convient-il/ })).toBeInTheDocument();
+    expect(screen.queryByText(/0 volume/)).toBeNull();
+    // no age chosen: the button looks and is off
+    expect(screen.getByRole('button', { name: 'Approuver' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // req: EF-USR-010
+  it('after a refusal closes the sheet, takes the row off and tells who will see the reason', async () => {
+    server.use(
+      queue(entry('A')),
+      http.get(`${BASE}/api/v1/requests/A/approval`, () => HttpResponse.json(view())),
+      http.post(`${BASE}/api/v1/requests/A/reject`, () => HttpResponse.json({ id: 'A', state: 'rejected' }))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Titre A/ }));
+    await user.type(await screen.findByLabelText('Motif du refus'), 'Pas pour ton âge');
+    server.use(queue());
+    await user.click(screen.getByRole('button', { name: 'Refuser' }));
+    expect(await screen.findByText('Demande refusée. Camille verra le motif.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText('Titre A')).toBeNull();
   });
 });

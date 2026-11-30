@@ -3,7 +3,7 @@
   // alone (403 for anyone else, which is shown, never an empty list) and withholds the title of a
   // private request of an adult: the screen says "Titre masqué" and never shows an id instead.
   import { onMount } from 'svelte';
-  import { notFound, queue as loadQueue, reject } from '#lib/api/index.ts';
+  import { listProfiles, notFound, queue as loadQueue, reject } from '#lib/api/index.ts';
   import type { QueueItemOut } from '#lib/api/types.gen.ts';
   import ApproveSheet from '#lib/components/ApproveSheet.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
@@ -13,6 +13,7 @@
   import Button from '#lib/ui/atoms/Button.svelte';
   import Cover from '#lib/ui/atoms/Cover.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
+  import Alert from '#lib/ui/molecules/Alert.svelte';
   import Dialog from '#lib/ui/molecules/Dialog.svelte';
   import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
@@ -25,6 +26,11 @@
   let selected = $state<QueueItemOut | null>(null);
   let decisionProblem = $state<ProblemView | null>(null);
   let reason = $state('');
+  // who asked, by id: the queue gives the id and the role, the names come from the profiles (the
+  // admin's own list); without it the screen falls back to the role
+  let names = $state<Record<string, string>>({});
+  let done = $state('');
+  const nameOf = (item: QueueItemOut): string | undefined => names[item.requester_id];
   // a refusal of the queue is the whole screen: no lede nor action above it
   const refused = $derived(problem !== null && refusalOf(problem) !== null);
 
@@ -46,38 +52,67 @@
     loaded = true;
   }
 
+  async function loadNames(): Promise<void> {
+    try {
+      const { data } = await listProfiles({ throwOnError: true });
+      names = Object.fromEntries(data.items.map((profile) => [profile.id, profile.username]));
+    } catch {
+      names = {};
+    }
+  }
+
   function close(): void {
     selected = null;
     reason = '';
     decisionProblem = null;
   }
 
-  async function decided(): Promise<void> {
+  /** Closes the sheet, takes the row off at once, and says what was done and who will know. */
+  async function decided(outcome: 'approved' | 'rejected' | 'not_found'): Promise<void> {
+    const gone = selected;
+    const name = gone ? nameOf(gone) : undefined;
     close();
+    if (gone) items = items.filter((item) => item.id !== gone.id);
+    done =
+      outcome === 'approved'
+        ? t('approve.done_approved')
+        : outcome === 'not_found'
+          ? t('approve.done_not_found')
+          : name
+            ? t('approve.done_rejected_name', { name })
+            : t('approve.done_rejected');
     await load();
   }
 
   /** Refuse or mark not found: the server's refusal is shown and the request stays in the queue. */
-  async function decide(send: (id: string) => Promise<{ error?: unknown }>): Promise<void> {
+  async function decide(
+    send: (id: string) => Promise<{ error?: unknown }>,
+    outcome: 'rejected' | 'not_found'
+  ): Promise<void> {
     if (!selected) return;
     const { error } = await send(selected.id);
     if (error !== undefined) {
       decisionProblem = problemView(error);
       return;
     }
-    await decided();
+    await decided(outcome);
   }
 
   const doReject = () =>
     decide((id) =>
-      reject({ headers: { 'X-CSRF-Token': csrfToken() }, path: { request_id: id }, body: { reason } })
-    );
+      reject({ headers: { 'X-CSRF-Token': csrfToken() }, path: { request_id: id }, body: { reason } }),
+    'rejected'
+  );
   const doNotFound = () =>
     decide((id) =>
-      notFound({ headers: { 'X-CSRF-Token': csrfToken() }, path: { request_id: id } })
-    );
+      notFound({ headers: { 'X-CSRF-Token': csrfToken() }, path: { request_id: id } }),
+    'not_found'
+  );
 
-  onMount(load);
+  onMount(() => {
+    void loadNames();
+    void load();
+  });
 </script>
 
 <svelte:head>
@@ -94,6 +129,10 @@
       {#if !refused}<Button href="/a-approuver/liste" icon="list">{t('approve.import_list')}</Button>{/if}
     {/snippet}
   </PageHead>
+
+  {#if done}
+    <div class="done"><Alert tone="success" title={done} live="polite" /></div>
+  {/if}
 
   {#if !loaded}
     <div aria-busy="true">
@@ -116,10 +155,17 @@
           <div class="entry__text">
             <p class="entry__title">{item.title ?? t('approve.masked')}</p>
             <p class="entry__meta">
-              {t('approve.requested_on', {
-                role: t(ROLES[item.requester_role] ?? 'approve.role.member'),
-                date: formatDate(item.created_at, { day: 'numeric', month: 'long' })
-              })}
+              {#if nameOf(item)}
+                {t('approve.requested_by_on', {
+                  name: nameOf(item) ?? '',
+                  date: formatDate(item.created_at, { day: 'numeric', month: 'long' })
+                })}
+              {:else}
+                {t('approve.requested_on', {
+                  role: t(ROLES[item.requester_role] ?? 'approve.role.member'),
+                  date: formatDate(item.created_at, { day: 'numeric', month: 'long' })
+                })}
+              {/if}
               {#if item.needs_age}<Badge tone="warning" icon={null}>{t('approve.needs_age')}</Badge>{/if}
             </p>
           </div>
@@ -133,9 +179,15 @@
 </main>
 
 {#if selected}
-  <Dialog open={true} title={t('approve.title')} description={t('approve.dialog_help')} onclose={close}>
+  {@const who = nameOf(selected)}
+  <Dialog
+    open={true}
+    title={who ? t('approve.request_of', { name: who }) : (selected.title ?? t('approve.title'))}
+    description={t('approve.dialog_help')}
+    onclose={close}
+  >
     {#key selected.id}
-      <ApproveSheet item={selected} onapproved={decided} />
+      <ApproveSheet item={selected} onapproved={() => decided('approved')} hideTitle={!who && selected.title !== null} />
     {/key}
     <DecisionPanel bind:reason onreject={doReject} onnotfound={doNotFound} onclose={close} />
     {#if decisionProblem}
@@ -145,6 +197,9 @@
 {/if}
 
 <style>
+  .done {
+    margin-bottom: var(--space-4);
+  }
   .entry {
     display: grid;
     grid-template-columns: 3.5rem minmax(0, 1fr) auto;

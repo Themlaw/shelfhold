@@ -87,16 +87,29 @@ describe('Écran des trackers', () => {
       http.get(`${BASE}/api/v1/profiles/k1/trackers`, () => childRefused())
     );
     render(Page);
-    expect(await screen.findByText("Ce tracker n'est pas permis à un profil enfant.")).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeTruthy();
     expect(screen.queryByRole('form')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Lier' })).toBeNull();
   });
 
   // req: EF-INT-010
-  it('an authorized child sees the screen', async () => {
+  it('a child with no link of their own gets the refusal screen, not the form', async () => {
     server.use(
       http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'k1', role: 'child', username: 'kid', nav: [] })),
       http.get(`${BASE}/api/v1/profiles/k1/trackers`, () => HttpResponse.json({ items: [] }))
+    );
+    render(Page);
+    expect(await screen.findByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lier' })).toBeNull();
+  });
+
+  // req: EF-INT-010
+  it('a child the admin allowed, who already has a link, sees the screen', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'k1', role: 'child', username: 'kid', nav: [] })),
+      http.get(`${BASE}/api/v1/profiles/k1/trackers`, () =>
+        HttpResponse.json({ items: [{ plugin_key: 'anilist', linked_at: '2026-01-01T00:00:00Z', push_enabled: false }] })
+      )
     );
     render(Page);
     expect(await screen.findByRole('heading', { name: 'Trackers', level: 1 })).toBeTruthy();

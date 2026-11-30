@@ -21,8 +21,14 @@
 
   let {
     item,
-    onapproved
-  }: { item: QueueItemOut; onapproved: () => void | Promise<void> } = $props();
+    onapproved,
+    hideTitle = false
+  }: {
+    item: QueueItemOut;
+    onapproved: () => void | Promise<void>;
+    /** the dialog around it already says the title of the book */
+    hideTitle?: boolean;
+  } = $props();
 
   let preview = $state<ApprovalOut | null>(null);
   let problem = $state<ProblemView | null>(null);
@@ -69,6 +75,8 @@
 
   const needsAge = $derived(preview?.needs_age ?? item.needs_age);
   const missingAge = $derived(needsAge && age === null);
+  // « 0 volume, 0 o » says nothing: the line is for a request whose size is known
+  const sized = $derived(preview !== null && (preview.units > 0 || (preview.size_bytes ?? 0) > 0));
   const canApprove = $derived(!busy && (!preview?.confirmation_required || confirmed));
 
   /** The way the server reads a tier: X is the top tier with the X flag. */
@@ -103,9 +111,10 @@
 </script>
 
 <section class="approve-sheet" aria-label={t('approve.sheet')}>
-  <h3 class="approve-sheet__title">{item.title ?? t('approve.masked')}</h3>
+  {#if !hideTitle}<h3 class="approve-sheet__title">{item.title ?? t('approve.masked')}</h3>{/if}
 
   {#if preview}
+    {#if sized}
     <p class="approve-sheet__summary">
       {t('approve.size_summary', {
         volumes: preview.units,
@@ -113,6 +122,7 @@
       })}
       {#if preview.units_minimum}({t('approve.more_to_come')}){/if}
     </p>
+    {/if}
 
     {#if needsAge}
       <AgePicker name={`age-${item.id}`} legend={t('approve.age_for_child')} bind:value={age} />
@@ -141,7 +151,7 @@
     {/if}
 
     <div class="btn-row">
-      <Button variant="primary" icon="check" disabled={!canApprove} loading={busy} onclick={send}>{t('approve.approve')}</Button>
+      <Button variant="primary" icon="check" disabled={!canApprove || missingAge} loading={busy} onclick={send}>{t('approve.approve')}</Button>
     </div>
   {:else if !problem}
     <div aria-busy="true"><Skeleton /><Skeleton short /></div>

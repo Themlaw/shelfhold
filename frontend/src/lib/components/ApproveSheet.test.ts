@@ -71,14 +71,16 @@ describe('ApproveSheet', () => {
     answer(preview());
     const onapproved = vi.fn();
     render(ApproveSheet, { item: item(), onapproved });
-    const group = await screen.findByRole('group', { name: 'Âge pour cette demande' });
+    const group = await screen.findByRole('group', { name: /Pour quel âge ce livre convient-il/ });
     expect(screen.getByText('Choisissez un âge pour pouvoir approuver.')).toBeInTheDocument();
-    expect(approveButton()).not.toHaveAttribute('aria-disabled');
+    // the button is visibly off until an age is chosen
+    expect(approveButton()).toHaveAttribute('aria-disabled', 'true');
     const user = userEvent.setup();
     // a click without a chosen age asks the server for nothing
     await user.click(approveButton());
     expect(posted).toEqual([]);
     await user.click(within(group).getByRole('radio', { name: '13+' }));
+    expect(approveButton()).not.toHaveAttribute('aria-disabled');
     await user.click(approveButton());
     await vi.waitFor(() => expect(onapproved).toHaveBeenCalledOnce());
     expect(posted).toEqual([
