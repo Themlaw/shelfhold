@@ -80,7 +80,8 @@ describe("Écran des modules", () => {
     expect(
       await screen.findByRole("heading", { name: "Modules", level: 1 }),
     ).toBeTruthy();
-    expect(await screen.findByText(REPO_URL)).toBeTruthy();
+    // the card of the index (its address is also a choice of the install form)
+    expect((await screen.findAllByText(REPO_URL)).some((el) => el.closest("li"))).toBe(true);
     expect(await screen.findByText(/key-1/)).toBeTruthy();
   });
 
@@ -115,7 +116,7 @@ describe("Écran des modules", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /Ajouter l.index/ }),
     );
-    expect(await screen.findByText(REPO_URL)).toBeTruthy();
+    expect((await screen.findAllByText(REPO_URL)).length).toBeGreaterThan(0);
   });
 
   // req: EF-SRC-017
@@ -213,7 +214,8 @@ describe("Écran des modules", () => {
     );
     render(Page);
     await screen.findByRole("heading", { name: "Modules", level: 1 });
-    await userEvent.type(await screen.findByLabelText("Module"), KEY);
+    // the module is chosen among the installed ones, never typed
+    expect((await screen.findByLabelText("Module") as HTMLSelectElement).value).toBe(KEY);
     await userEvent.click(screen.getByRole("button", { name: "Attester" }));
     expect(posted).toMatchObject({
       field: "content_trust",
@@ -335,5 +337,86 @@ describe("Écran des modules", () => {
     expect(
       await screen.findByRole("region", { name: "Confirmez votre identité" }),
     ).toBeTruthy();
+  });
+
+  // req: EF-SRC-017, EF-UX-011
+  it("explains what a module and an index are, and says what to do when there is none", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/plugin-repos`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/plugins`, () => HttpResponse.json({ items: [] })),
+    );
+    render(Page);
+    const intro = await screen.findByTestId("modules-intro");
+    expect(intro.textContent).toMatch(/extension facultative/);
+    expect(intro.textContent).toMatch(/index/);
+    expect(within(intro).getByRole("link", { name: /sources/ }).getAttribute("href")).toBe("/sources");
+    expect(await screen.findByText(/ajoutez d.abord un index/)).toBeTruthy();
+    // no form to install from an index that does not exist, nor to attest a module that is not there
+    expect(screen.queryByText("Installer depuis un index")).toBeNull();
+    expect(screen.queryByText("Attester un module")).toBeNull();
+    const add = screen.getAllByRole("button", { name: "Ajouter un index" })[0]!;
+    await userEvent.click(add);
+    expect((screen.getByText("Ajouter un index", { selector: "summary" }).closest("details") as HTMLDetailsElement).open).toBe(true);
+  });
+
+  // req: EF-SRC-017
+  it("installs a module from a pinned index, then uninstalls it after a confirmation", { timeout: 30000 }, async () => {
+    let installed: Record<string, unknown> | null = null;
+    let removed = false;
+    const plugin = { name: PLUGIN, key: KEY, version: "1.0.0", mode: "isolated", status: "disabled" };
+    server.use(
+      http.get(`${BASE}/api/v1/plugin-repos`, () =>
+        HttpResponse.json({
+          items: [{ url: REPO_URL, key_id: "key-1", last_version: 3, expires: null, added_at: "2026-11-01T00:00:00Z" }],
+        }),
+      ),
+      http.get(`${BASE}/api/v1/plugins`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/plugins/${KEY}/attestations`, () => HttpResponse.json({ items: [] })),
+      http.post(`${BASE}/api/v1/plugins/install`, async ({ request }) => {
+        installed = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ plugin, held: null, deprecated: false, replaced_by: null }, { status: 201 });
+      }),
+      http.delete(`${BASE}/api/v1/plugins/${PLUGIN}`, () => {
+        removed = true;
+        return HttpResponse.json({ removed: PLUGIN, orphaned: 0 });
+      }),
+    );
+    render(Page);
+    expect(await screen.findByText(/choisissez-le dans un de vos index/)).toBeTruthy();
+    await userEvent.type(await screen.findByLabelText(/Nom du module/), KEY);
+    await userEvent.click(screen.getByRole("button", { name: "Installer" }));
+    expect(installed).toEqual({ index_url: REPO_URL, key: KEY });
+    expect(await screen.findByText(/Module installé/)).toBeTruthy();
+    await userEvent.click(await screen.findByRole("button", { name: "Désinstaller" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Désinstaller le module" }));
+    expect(await screen.findByText("Module désinstallé.")).toBeTruthy();
+    expect(removed).toBe(true);
+  });
+
+  // req: EF-SRC-017
+  it("asks for the password again before installing", { timeout: 30000 }, async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${BASE}/api/v1/plugin-repos`, () =>
+        HttpResponse.json({
+          items: [{ url: REPO_URL, key_id: "key-1", last_version: 3, expires: null, added_at: "2026-11-01T00:00:00Z" }],
+        }),
+      ),
+      http.get(`${BASE}/api/v1/plugins`, () => HttpResponse.json({ items: [] })),
+      http.post(`${BASE}/api/v1/plugins/install`, () => {
+        calls += 1;
+        return calls === 1
+          ? stale()
+          : HttpResponse.json(
+              { type: "/api/v1/problems/plugin-install-refused", title: "x", status: 422, code: "plugin.install_refused" },
+              { status: 422 },
+            );
+      }),
+    );
+    render(Page);
+    await userEvent.type(await screen.findByLabelText(/Nom du module/), KEY);
+    await userEvent.click(screen.getByRole("button", { name: "Installer" }));
+    expect(await screen.findByRole("region", { name: "Confirmez votre identité" })).toBeTruthy();
+    expect(calls).toBe(1);
   });
 });

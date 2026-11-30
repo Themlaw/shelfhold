@@ -53,8 +53,12 @@ UI_CATALOGS = ("frontend/src/lib/i18n/fr.json", "frontend/src/lib/i18n/en.json")
 # and it speaks of what it undoes: the manifest, the Kavita target, a root shared with another target.
 # `setup.`: the getting-started list (`/mise-en-route`), whose door `/api/v1/setup/steps` is the
 # admin's alone; its keyring step is the export of the keyring by its name.
+# `security.`, `modules.`, `rawsettings.`, `jobs.`, `update.` (lot 6): the screens Sécurité and
+# Avancé, opened by the administrator alone (the page refuses another role before drawing them);
+# they name the export of the keyring and what a module shares, as the CLI does.
 ADMIN_KEY_PREFIXES = (
     "admin.", "add.", "toShelve.", "health_page.", "trash.", "devices.", "destinations.", "setup.",
+    "security.", "modules.", "rawsettings.", "jobs.", "update.",
 )  # fmt: skip
 _PREFIX = r"(?<![\w])"
 _UI_FORBIDDEN = {
