@@ -30,5 +30,7 @@ export const handleError: HandleClientError = (input) => {
  * the browser's until the profile's preference is known (the shell sets it as soon as it is). */
 export const init: ClientInit = () => {
   setUiLanguage(detectLanguage(typeof navigator === 'undefined' ? undefined : navigator.languages));
-  showBoot();
+  // one task later: drawn before the first answer of the server, but never in the middle of the start of
+  // the router (Firefox then refuses the string predicates of a test run on the page, under our policy)
+  setTimeout(showBoot, 0);
 };
