@@ -12,12 +12,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
+from sqlalchemy import Engine
 
 from shelfhold.identity.public import RESERVED_ACTIONS, Principal
 from shelfhold.interfaces.http_api.auth import reserved_action
 from shelfhold.interfaces.http_api.ops import EditionSuggestionOut, RatedOut, RateIn, refusals
 from shelfhold.interfaces.http_api.stats import require_admin
 from shelfhold.ops import OpsServices
+from shelfhold.ops.naming_waits import read_naming_waits
 
 __all__ = ["build_triage_router"]
 
@@ -53,6 +55,27 @@ class ToShelveOut(BaseModel):
     items: list[ToShelveItem]
 
 
+class NamingLanguageWait(BaseModel):
+    edition_id: str
+    work_id: str
+    title: str
+    lang_raw: str | None  # what the source said, when it said something
+
+
+class NamingSeriesWait(BaseModel):
+    edition_id: str
+    work_id: str
+    title: str
+    taken_name: str | None  # the name another series already bears
+
+
+class ToNameOut(BaseModel):
+    languages: list[NamingLanguageWait]
+    language_count: int  # all of them; the list is capped
+    names: list[NamingSeriesWait]
+    name_count: int
+
+
 class RateBatchIn(BaseModel):
     age: str = Field(min_length=1, max_length=8, examples=["13+", "18+", "X"])
     confirm: str = Field(min_length=1, max_length=64)
@@ -67,7 +90,9 @@ class RateBatchOut(BaseModel):
     rated: list[BatchRatedOut]
 
 
-def build_triage_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
+def build_triage_router(
+    get_ops: Callable[[], OpsServices], get_engine: Callable[[], Engine]
+) -> APIRouter:
     router = APIRouter(prefix="/api/v1", tags=["triage"])
 
     @router.get("/to-rate", response_model=ToRateOut)
@@ -83,6 +108,13 @@ def build_triage_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
         """The Editions on no shelf: not exported, kept as received (EF-EXP-046)."""
         with refusals():
             return ToShelveOut(items=[ToShelveItem(**i) for i in get_ops().rating.unshelved()])
+
+    @router.get("/to-name", response_model=ToNameOut, operation_id="to_name_list")
+    def to_name_list(_admin: Annotated[Principal, Depends(require_admin)]) -> ToNameOut:
+        """The Editions that wait for a language (`edition set-lang`) or for a series name
+        (`edition set-series-name`): the two answers are given from the same screen, one by one
+        or in a batch, each to the route of its command."""
+        return ToNameOut(**read_naming_waits(get_engine()))
 
     @router.post("/works/rating-batch", response_model=RateBatchOut)
     def rate_batch(

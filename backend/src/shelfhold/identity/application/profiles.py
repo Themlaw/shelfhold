@@ -207,6 +207,17 @@ class ProfileService:
             raise ProfileError("not_found")
         self._audit("profile.removed", by, pseudonym)
 
+    def reset_target(self, profile_id: str, *, by: Principal | None = None) -> ProfileRecord:
+        """The profile whose password an admin sets (`admin reset-password`, by the profile
+        management rule: an admin session or the host, never a key). Her own password is not set
+        here: the reset closes every session of the account, the caller's included, and the way to
+        change one's own is the account page."""
+        self._manager(by)
+        profile = self._existing(profile_id)
+        if self._is_self(by, profile_id):
+            raise ProfileError("cannot_reset_self")
+        return profile
+
     def export(self, profile_id: str, *, by: Principal | None = None) -> dict[str, Any]:
         """Everything that is hers, as one document (EF-USR-013): a profile management action (an
         admin session or the host, never a key, never the person herself nor a child). The audit

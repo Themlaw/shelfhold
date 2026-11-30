@@ -10,6 +10,7 @@
     attachPlan,
     editionSheet,
     fieldLock,
+    fieldUnlock,
     followCheck,
     preferredTeamSet,
     upstreamStatusSet,
@@ -23,6 +24,7 @@
     UpstreamStatusIn
   } from '#lib/api/types.gen.ts';
   import Bindings from '#lib/components/Bindings.svelte';
+  import FollowControl from '#lib/components/FollowControl.svelte';
   import Gaps from '#lib/components/Gaps.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
@@ -41,6 +43,7 @@
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
   import { roleOf } from '#lib/nav.ts';
+  import Backfill from './Backfill.svelte';
   import BundleSlices from './BundleSlices.svelte';
   import Chapters from './Chapters.svelte';
   import Exports from './Exports.svelte';
@@ -200,6 +203,22 @@
             }),
           async () => {
             message = t('sheet.saved');
+            await load();
+          }
+        )
+      : Promise.resolve();
+
+  const unlockField = () =>
+    selected
+      ? guarded(
+          () =>
+            fieldUnlock({
+              headers: headers(),
+              path: { edition_id: editionId, field: selected.field },
+              body: { lang: selected.lang, on: selected.on }
+            }),
+          async () => {
+            message = t('admin.fields.unlocked');
             await load();
           }
         )
@@ -456,9 +475,19 @@
             <Input {...control} bind:value={fieldValue} />
           {/snippet}
         </Field>
-        <Button variant="primary" disabled={!selected} onclick={lockField}>{t('sheet.fields.lock')}</Button>
+        <div class="btn-row">
+          <Button variant="primary" disabled={!selected} onclick={lockField}>{t('sheet.fields.lock')}</Button>
+          {#if selected?.locked}
+            <Button variant="secondary" icon="lock" onclick={unlockField}>{t('admin.fields.unlock')}</Button>
+          {/if}
+        </div>
       </div>
     </section>
+  {/if}
+
+  {#if canExports}
+    <FollowControl bindings={sheet.bindings} followed={sheet.followed} onchanged={load} />
+    <Backfill {editionId} />
   {/if}
 
   {#if sheet.can.separate && merge}

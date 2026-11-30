@@ -2877,6 +2877,16 @@
     action = "Drop --read-only for an admin or request key, or choose --scope read (or metrics)."
     cause = "Read-only and a scope that writes contradict each other: no key was created."
 
+  [errors.api_key_not_found]
+    title = "This key does not exist or is already revoked."
+    action = "Reload the list of keys: it shows the active ones."
+    cause = "No active key carries this prefix."
+
+  [errors.api_key_refused]
+    title = "This key cannot be created as asked."
+    action = "Check the scope, the account it acts for and the duration, then try again."
+    cause = "A rule of the access keys refuses the request; no key was created or changed."
+
   [errors.session_not_found]
     title = "This session does not exist or is already closed."
     action = "Refresh the session list."

@@ -48,6 +48,10 @@ CODES: tuple[ErrorCode, ...] = (
     # SEC-1: a read-only key asked with a scope that writes (`admin`, `request`): refused, never
     # made with a scope that would quietly write
     ErrorCode("key_scope_read_only_conflict", 422, "admin"),
+    # The API keys of the settings screen: an unknown prefix, or a request the rules refuse (the
+    # rule is in the `reason` extension, never a key)
+    ErrorCode("api_key_not_found", 404, "user"),
+    ErrorCode("api_key_refused", 422, "user"),
     # Household profiles (M3 L05): the rule that refused is in the `reason` extension
     ErrorCode("profile_not_found", 404, "user"),
     ErrorCode("profile_conflict", 409, "user"),

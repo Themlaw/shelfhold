@@ -288,6 +288,116 @@ export type AllowanceOut = {
 };
 
 /**
+ * ApiKeyCreated
+ *
+ * What is shown once. `value` is the whole key, to be copied now.
+ */
+export type ApiKeyCreated = {
+    /**
+     * Expires At
+     */
+    expires_at: string | null;
+    /**
+     * Prefix
+     */
+    prefix: string;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * ApiKeyIn
+ */
+export type ApiKeyIn = {
+    /**
+     * Expires Days
+     */
+    expires_days?: number | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Scope
+     */
+    scope?: 'read' | 'request' | 'admin' | 'metrics';
+    /**
+     * Subject
+     */
+    subject?: string | null;
+};
+
+/**
+ * ApiKeyList
+ */
+export type ApiKeyList = {
+    /**
+     * Items
+     */
+    items: Array<ApiKeyOut>;
+};
+
+/**
+ * ApiKeyOut
+ *
+ * What a list shows of a key: never the secret, never what verifies it.
+ */
+export type ApiKeyOut = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string | null;
+    /**
+     * Last Used At
+     */
+    last_used_at: string | null;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Prefix
+     */
+    prefix: string;
+    /**
+     * Read Only
+     */
+    read_only: boolean;
+    /**
+     * Revoked At
+     */
+    revoked_at: string | null;
+    /**
+     * Scopes
+     */
+    scopes: Array<string>;
+    /**
+     * Subject
+     */
+    subject: string | null;
+};
+
+/**
+ * ApiKeyRotateIn
+ */
+export type ApiKeyRotateIn = {
+    /**
+     * Expires Days
+     */
+    expires_days?: number | null;
+};
+
+/**
  * AppliedOut
  */
 export type AppliedOut = {
@@ -2889,6 +2999,64 @@ export type HumanInterventions = {
 };
 
 /**
+ * ImportEntryOut
+ */
+export type ImportEntryOut = {
+    /**
+     * Decided At
+     */
+    decided_at: string | null;
+    /**
+     * First Seen At
+     */
+    first_seen_at: string;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Size
+     */
+    size: number;
+    /**
+     * State
+     */
+    state: 'refused' | 'seen' | 'stored' | 'removed';
+};
+
+/**
+ * ImportFolderOut
+ */
+export type ImportFolderOut = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Counts
+     */
+    counts: {
+        [key: string]: number;
+    };
+    /**
+     * Entries
+     */
+    entries: Array<ImportEntryOut>;
+    /**
+     * Truncated
+     */
+    truncated: boolean;
+};
+
+/**
  * ImportIn
  */
 export type ImportIn = {
@@ -2904,6 +3072,100 @@ export type ImportIn = {
      * Scope
      */
     scope?: 'shared' | 'profile';
+};
+
+/**
+ * ImportOutcomeOut
+ */
+export type ImportOutcomeOut = {
+    /**
+     * Code
+     */
+    code: string | null;
+    /**
+     * Kind
+     */
+    kind: string | null;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * State
+     */
+    state: string;
+};
+
+/**
+ * ImportScanOut
+ */
+export type ImportScanOut = {
+    /**
+     * Queued
+     */
+    queued?: boolean;
+};
+
+/**
+ * ImportTreeIn
+ */
+export type ImportTreeIn = {
+    /**
+     * Dry Run
+     */
+    dry_run?: boolean;
+    /**
+     * Path
+     */
+    path: string;
+};
+
+/**
+ * ImportTreeOut
+ */
+export type ImportTreeOut = {
+    /**
+     * Dry Run
+     */
+    dry_run: boolean;
+    /**
+     * Outcomes
+     */
+    outcomes: Array<ImportOutcomeOut>;
+    /**
+     * Ready
+     */
+    ready: Array<string>;
+    /**
+     * Refused
+     */
+    refused: Array<ImportVerdictOut>;
+    /**
+     * Waiting
+     */
+    waiting: Array<ImportVerdictOut>;
+};
+
+/**
+ * ImportVerdictOut
+ */
+export type ImportVerdictOut = {
+    /**
+     * Code
+     */
+    code: string | null;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Path
+     */
+    path: string;
 };
 
 /**
@@ -3856,6 +4118,28 @@ export type NameEntryOut = {
 };
 
 /**
+ * NamingLanguageWait
+ */
+export type NamingLanguageWait = {
+    /**
+     * Edition Id
+     */
+    edition_id: string;
+    /**
+     * Lang Raw
+     */
+    lang_raw: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Work Id
+     */
+    work_id: string;
+};
+
+/**
  * NamingPreviewIn
  */
 export type NamingPreviewIn = {
@@ -3884,6 +4168,28 @@ export type NamingPreviewOut = {
      * Verified
      */
     verified: boolean;
+};
+
+/**
+ * NamingSeriesWait
+ */
+export type NamingSeriesWait = {
+    /**
+     * Edition Id
+     */
+    edition_id: string;
+    /**
+     * Taken Name
+     */
+    taken_name: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Work Id
+     */
+    work_id: string;
 };
 
 /**
@@ -4838,6 +5144,28 @@ export type ProfileOverviewOut = {
      * Works
      */
     works: number;
+};
+
+/**
+ * ProfilePasswordIn
+ *
+ * The new password, typed by the admin. It is never read back, logged or audited.
+ */
+export type ProfilePasswordIn = {
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * ProfilePasswordResetOut
+ */
+export type ProfilePasswordResetOut = {
+    /**
+     * Sessions Closed
+     */
+    sessions_closed: number;
 };
 
 /**
@@ -6967,6 +7295,10 @@ export type SheetBindingOut = {
      */
     rank: number;
     /**
+     * Remote Id
+     */
+    remote_id: string;
+    /**
      * Source Key
      */
     source_key: string;
@@ -7276,9 +7608,21 @@ export type ShelfIn = {
  */
 export type ShelfItemOut = {
     /**
+     * Allowed Profiles
+     */
+    allowed_profiles: Array<string>;
+    /**
+     * Hold Until Rated
+     */
+    hold_until_rated: boolean;
+    /**
      * Id
      */
     id: string;
+    /**
+     * Link Mode
+     */
+    link_mode: 'copy' | 'hardlink';
     /**
      * Max Age Rating
      */
@@ -7287,6 +7631,34 @@ export type ShelfItemOut = {
      * Name
      */
     name: string;
+    /**
+     * Purge Upstream
+     */
+    purge_upstream: boolean;
+    /**
+     * Skip Read Upgrades
+     */
+    skip_read_upgrades: boolean;
+};
+
+/**
+ * ShelfLinkModeIn
+ */
+export type ShelfLinkModeIn = {
+    /**
+     * Link Mode
+     */
+    link_mode: 'copy' | 'hardlink';
+};
+
+/**
+ * ShelfPurgeUpstreamIn
+ */
+export type ShelfPurgeUpstreamIn = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
 };
 
 /**
@@ -8023,6 +8395,28 @@ export type TitleOut = {
 };
 
 /**
+ * ToNameOut
+ */
+export type ToNameOut = {
+    /**
+     * Language Count
+     */
+    language_count: number;
+    /**
+     * Languages
+     */
+    languages: Array<NamingLanguageWait>;
+    /**
+     * Name Count
+     */
+    name_count: number;
+    /**
+     * Names
+     */
+    names: Array<NamingSeriesWait>;
+};
+
+/**
  * ToRateItem
  */
 export type ToRateItem = {
@@ -8161,7 +8555,8 @@ export type TrafficOut = {
 /**
  * TrashEntryOut
  *
- * One deletion of one Unit in the bins: never a path, never a title.
+ * One deletion of one Unit in the bins: never a path. The Work and its title are there while
+ * the Unit still has a row, so that the admin recognises what she restores or erases.
  */
 export type TrashEntryOut = {
     /**
@@ -8193,9 +8588,17 @@ export type TrashEntryOut = {
      */
     purge_after: string;
     /**
+     * Title
+     */
+    title?: string | null;
+    /**
      * Unit Id
      */
     unit_id: string;
+    /**
+     * Work Id
+     */
+    work_id?: string | null;
 };
 
 /**
@@ -10505,6 +10908,151 @@ export type UnmaskResponses = {
 };
 
 export type UnmaskResponse = UnmaskResponses[keyof UnmaskResponses];
+
+export type ApiKeysListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/keys';
+};
+
+export type ApiKeysListErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ApiKeysListError = ApiKeysListErrors[keyof ApiKeysListErrors];
+
+export type ApiKeysListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApiKeyList;
+};
+
+export type ApiKeysListResponse = ApiKeysListResponses[keyof ApiKeysListResponses];
+
+export type ApiKeysCreateData = {
+    body: ApiKeyIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/keys';
+};
+
+export type ApiKeysCreateErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ApiKeysCreateError = ApiKeysCreateErrors[keyof ApiKeysCreateErrors];
+
+export type ApiKeysCreateResponses = {
+    /**
+     * Successful Response
+     */
+    201: ApiKeyCreated;
+};
+
+export type ApiKeysCreateResponse = ApiKeysCreateResponses[keyof ApiKeysCreateResponses];
+
+export type ApiKeysRevokeData = {
+    body?: never;
+    path: {
+        /**
+         * Prefix
+         */
+        prefix: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/keys/{prefix}';
+};
+
+export type ApiKeysRevokeErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ApiKeysRevokeError = ApiKeysRevokeErrors[keyof ApiKeysRevokeErrors];
+
+export type ApiKeysRevokeResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ApiKeysRevokeResponse = ApiKeysRevokeResponses[keyof ApiKeysRevokeResponses];
+
+export type ApiKeysRotateData = {
+    /**
+     * Body
+     */
+    body?: ApiKeyRotateIn | null;
+    path: {
+        /**
+         * Prefix
+         */
+        prefix: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/keys/{prefix}/rotate';
+};
+
+export type ApiKeysRotateErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ApiKeysRotateError = ApiKeysRotateErrors[keyof ApiKeysRotateErrors];
+
+export type ApiKeysRotateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApiKeyCreated;
+};
+
+export type ApiKeysRotateResponse = ApiKeysRotateResponses[keyof ApiKeysRotateResponses];
 
 export type RecoveryKitData = {
     body?: never;
@@ -14354,6 +14902,39 @@ export type HealthPageResponses = {
 
 export type HealthPageResponse = HealthPageResponses[keyof HealthPageResponses];
 
+export type ImportFolderStateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/folder';
+};
+
+export type ImportFolderStateErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ImportFolderStateError = ImportFolderStateErrors[keyof ImportFolderStateErrors];
+
+export type ImportFolderStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportFolderOut;
+};
+
+export type ImportFolderStateResponse = ImportFolderStateResponses[keyof ImportFolderStateResponses];
+
 export type RegroupData = {
     body: RegroupIn;
     path?: never;
@@ -14386,6 +14967,39 @@ export type RegroupResponses = {
 };
 
 export type RegroupResponse = RegroupResponses[keyof RegroupResponses];
+
+export type ImportScanNowData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/scan';
+};
+
+export type ImportScanNowErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ImportScanNowError = ImportScanNowErrors[keyof ImportScanNowErrors];
+
+export type ImportScanNowResponses = {
+    /**
+     * Successful Response
+     */
+    202: ImportScanOut;
+};
+
+export type ImportScanNowResponse = ImportScanNowResponses[keyof ImportScanNowResponses];
 
 export type PreviewBackupData = {
     body: Blob | File;
@@ -14500,6 +15114,39 @@ export type ApplyImportResponses = {
 };
 
 export type ApplyImportResponse = ApplyImportResponses[keyof ApplyImportResponses];
+
+export type ImportTreeData = {
+    body: ImportTreeIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/tree';
+};
+
+export type ImportTreeErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ImportTreeError = ImportTreeErrors[keyof ImportTreeErrors];
+
+export type ImportTreeResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportTreeOut;
+};
+
+export type ImportTreeResponse = ImportTreeResponses[keyof ImportTreeResponses];
 
 export type IntentsListData = {
     body?: never;
@@ -16883,6 +17530,44 @@ export type LinkAccountResponses = {
 };
 
 export type LinkAccountResponse = LinkAccountResponses[keyof LinkAccountResponses];
+
+export type ProfileResetPasswordData = {
+    body: ProfilePasswordIn;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/api/v1/profiles/{profile_id}/password';
+};
+
+export type ProfileResetPasswordErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ProfileResetPasswordError = ProfileResetPasswordErrors[keyof ProfileResetPasswordErrors];
+
+export type ProfileResetPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfilePasswordResetOut;
+};
+
+export type ProfileResetPasswordResponse = ProfileResetPasswordResponses[keyof ProfileResetPasswordResponses];
 
 export type SourcePoliciesData = {
     body?: never;
@@ -19643,6 +20328,44 @@ export type BindDestinationResponses = {
 
 export type BindDestinationResponse = BindDestinationResponses[keyof BindDestinationResponses];
 
+export type SetLinkModeData = {
+    body: ShelfLinkModeIn;
+    path: {
+        /**
+         * Shelf Id
+         */
+        shelf_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shelves/{shelf_id}/link-mode';
+};
+
+export type SetLinkModeErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SetLinkModeError = SetLinkModeErrors[keyof SetLinkModeErrors];
+
+export type SetLinkModeResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShelfLinkModeIn;
+};
+
+export type SetLinkModeResponse = SetLinkModeResponses[keyof SetLinkModeResponses];
+
 export type SetMaxAgeData = {
     body: CeilingIn;
     path: {
@@ -19684,6 +20407,44 @@ export type SetMaxAgeResponses = {
 };
 
 export type SetMaxAgeResponse = SetMaxAgeResponses[keyof SetMaxAgeResponses];
+
+export type SetPurgeUpstreamData = {
+    body: ShelfPurgeUpstreamIn;
+    path: {
+        /**
+         * Shelf Id
+         */
+        shelf_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shelves/{shelf_id}/purge-upstream';
+};
+
+export type SetPurgeUpstreamErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SetPurgeUpstreamError = SetPurgeUpstreamErrors[keyof SetPurgeUpstreamErrors];
+
+export type SetPurgeUpstreamResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShelfPurgeUpstreamIn;
+};
+
+export type SetPurgeUpstreamResponse = SetPurgeUpstreamResponses[keyof SetPurgeUpstreamResponses];
 
 export type SetSkipReadUpgradesData = {
     body: SkipReadUpgradesIn;
@@ -20949,6 +21710,39 @@ export type ThumbnailResponses = {
      */
     200: unknown;
 };
+
+export type ToNameListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/to-name';
+};
+
+export type ToNameListErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ToNameListError = ToNameListErrors[keyof ToNameListErrors];
+
+export type ToNameListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ToNameOut;
+};
+
+export type ToNameListResponse = ToNameListResponses[keyof ToNameListResponses];
 
 export type ToRateListData = {
     body?: never;

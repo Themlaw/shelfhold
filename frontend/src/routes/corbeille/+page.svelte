@@ -4,7 +4,7 @@
   // server compares it: the button is only a convenience. A stale password is asked for in place.
   // The list shows no path and no title: an identifier, a size and a term.
   import { onMount } from 'svelte';
-  import { emptyTrash, purgeUnit, trashList } from '#lib/api/index.ts';
+  import { deletionRestore, emptyTrash, purgeUnit, purgeWork, trashList } from '#lib/api/index.ts';
   import type { TrashEntryOut } from '#lib/api/types.gen.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Guard } from '#lib/guard.svelte.ts';
@@ -31,6 +31,8 @@
   let emptyOpen = $state(false);
   let purgeOpen = $state(false);
   let purging = $state<string | null>(null);
+  let purgingWork = $state<TrashEntryOut | null>(null);
+  let purgeWorkOpen = $state(false);
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
 
@@ -83,6 +85,35 @@
       });
       message = t('trash.purged');
       purging = null;
+      await load();
+    });
+  }
+
+  async function restore(entry: TrashEntryOut): Promise<void> {
+    await guard.run(async () => {
+      await deletionRestore({
+        headers: headers(),
+        path: { unit_id: entry.unit_id },
+        body: { deletion_id: entry.deletion_id },
+        throwOnError: true
+      });
+      message = t('trash.restored', { title: entry.title ?? entry.unit_id });
+      await load();
+    });
+  }
+
+  function startPurgeWork(entry: TrashEntryOut): void {
+    purgingWork = entry;
+    purgeWorkOpen = true;
+  }
+
+  async function purgeWorkNow(typedWork: string | undefined, work: string): Promise<void> {
+    const typed = (typedWork ?? '').trim();
+    if (typed !== work) return;
+    await guard.run(async () => {
+      await purgeWork({ headers: headers(), path: { work_id: work }, body: { typed }, throwOnError: true });
+      message = t('trash.work_purged');
+      purgingWork = null;
       await load();
     });
   }
@@ -145,7 +176,9 @@
           </div>
         </div>
       {:else if loaded && entries.length === 0}
-        <EmptyState title={t('trash.none')} />
+        <EmptyState title={t('trash.none')}>
+          {t('trash.none_next')}
+        </EmptyState>
       {:else if entries.length > 0}
         <p class="folio">{t('trash.total', { size: size(totalBytes) })}</p>
         <DataTable
@@ -160,6 +193,7 @@
           {#snippet cell(column, entry)}
             {#if column.key === 'unit'}
               <span class="unit">
+                {#if entry.title}<strong class="long">{entry.title}</strong>{/if}
                 <code class="long">{entry.unit_id}</code>
                 {#if entry.irreplaceable}
                   <Badge tone="danger">{t('trash.irreplaceable')}</Badge>
@@ -174,9 +208,17 @@
             {:else if column.key === 'purge_after'}
               {formatDate(entry.purge_after)}
             {:else}
-              <Button variant="danger-ghost" size="sm" onclick={() => startPurge(entry.unit_id)}>
-                {t('trash.purge')}
-              </Button>
+              <span class="row-actions">
+                <Button size="sm" icon="undo" onclick={() => restore(entry)}>{t('trash.restore')}</Button>
+                <Button variant="danger-ghost" size="sm" onclick={() => startPurge(entry.unit_id)}>
+                  {t('trash.purge')}
+                </Button>
+                {#if entry.work_id}
+                  <Button variant="danger-ghost" size="sm" onclick={() => startPurgeWork(entry)}>
+                    {t('trash.purge_work')}
+                  </Button>
+                {/if}
+              </span>
             {/if}
           {/snippet}
         </DataTable>
@@ -204,6 +246,16 @@
       oncancel={() => (purging = null)}
     />
     <ConfirmDialog
+      bind:open={purgeWorkOpen}
+      title={t('trash.purge_work_title', { title: purgingWork?.title ?? purgingWork?.work_id ?? '' })}
+      message={t('trash.purge_work_warning')}
+      confirmLabel={t('trash.purge_confirm')}
+      cancelLabel={t('trash.purge_cancel')}
+      phrase={purgingWork?.work_id ?? undefined}
+      onconfirm={(typed) => purgeWorkNow(typed, purgingWork?.work_id ?? '')}
+      oncancel={() => (purgingWork = null)}
+    />
+    <ConfirmDialog
       bind:open={emptyOpen}
       title={t('trash.empty_title')}
       message={t('trash.empty_hint', { word: EMPTY_WORD })}
@@ -228,6 +280,11 @@
   }
   .long {
     overflow-wrap: anywhere;
+  }
+  .row-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
   .empty {
     display: grid;

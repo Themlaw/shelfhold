@@ -1,0 +1,165 @@
+<script lang="ts">
+  // « Import »: what the import folder received, what waits and what was refused (with the
+  // reason in words), a button to look at the folder now, the import of a Suwayomi tree and of a
+  // Mihon backup. Administrator only: the server refuses the rest, and the screen says so.
+  import { onMount } from 'svelte';
+  import { importFolderState, importScanNow } from '#lib/api/index.ts';
+  import type { ImportEntryOut, ImportFolderOut } from '#lib/api/types.gen.ts';
+  import { AdminAction } from '#lib/admin-action.svelte.ts';
+  import ImportBackup from '#lib/components/ImportBackup.svelte';
+  import ImportRegroup from '#lib/components/ImportRegroup.svelte';
+  import ImportTree from '#lib/components/ImportTree.svelte';
+  import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import { Guard } from '#lib/guard.svelte.ts';
+  import { formatBytes } from '#lib/bytes.ts';
+  import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+  import { t, type MessageKey } from '#lib/i18n/index.ts';
+  import { csrfToken } from '#lib/passkeys.ts';
+  import Badge from '#lib/ui/atoms/Badge.svelte';
+  import Button from '#lib/ui/atoms/Button.svelte';
+  import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
+  import Alert from '#lib/ui/molecules/Alert.svelte';
+  import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
+  import ErrorState from '#lib/ui/molecules/ErrorState.svelte';
+  import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
+  import DataTable from '#lib/ui/organisms/DataTable.svelte';
+  import PageHead from '#lib/ui/organisms/PageHead.svelte';
+
+  const guard = new Guard();
+  const scan = new AdminAction();
+  let folder = $state<ImportFolderOut | null>(null);
+  const STATES = ['refused', 'seen', 'stored', 'removed'] as const;
+  const COLUMNS = [
+    { key: 'path', label: t('admin.import.col_file') },
+    { key: 'state', label: t('admin.import.col_state') },
+    { key: 'reason', label: t('admin.import.col_reason') },
+    { key: 'size', label: t('admin.import.col_size'), num: true },
+    { key: 'when', label: t('admin.import.col_when') }
+  ];
+  const TONES = { refused: 'danger', seen: 'warning', stored: 'success', removed: 'neutral' } as const;
+  const headers = () => ({ 'X-CSRF-Token': csrfToken() });
+
+  async function load(): Promise<void> {
+    await guard.run(async () => {
+      const { data } = await importFolderState({ throwOnError: true });
+      folder = data;
+    });
+  }
+
+  async function scanNow(): Promise<void> {
+    const ok = await scan.act(async () => {
+      await importScanNow({ headers: headers(), throwOnError: true });
+    }, t('admin.import.scan_started'));
+    if (ok) setTimeout(() => void load(), 3000); // the job runs on the server's next tick
+  }
+
+  const reasonOf = (entry: ImportEntryOut): string =>
+    entry.state === 'refused' ? (entry.message ?? entry.reason ?? t('admin.import.reason_unknown')) : '';
+  const total = $derived(folder ? STATES.reduce((n, s) => n + (folder?.counts[s] ?? 0), 0) : 0);
+
+  onMount(load);
+</script>
+
+<svelte:head><title>{t('admin.import.title')}</title></svelte:head>
+
+<main class="page">
+  <PageHead
+    title={t('admin.import.title')}
+    lede={t('admin.import.lede')}
+    crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: t('admin.import.title') }]}
+  />
+
+  {#if guard.state === 'forbidden'}
+    <ErrorState kind="forbidden" title={t('admin.import.forbidden_title')} headingLevel={2}>{t('admin.import.forbidden')}</ErrorState>
+  {:else if guard.state === 'signed_out'}
+    <ErrorState kind="signed-out" title={t('admin.signed_out_title')} headingLevel={2}>{t('admin.signed_out')}</ErrorState>
+  {:else if guard.state === 'failed'}
+    <ErrorState kind="server" title={t('admin.import.failed_title')} headingLevel={2}>
+      {t('admin.import.failed')}
+      {#snippet actions()}<Button icon="refresh" onclick={load}>{t('error.retry')}</Button>{/snippet}
+    </ErrorState>
+  {:else if !folder}
+    <div aria-busy="true">
+      <p class="visually-hidden" role="status">{t('admin.import.loading')}</p>
+      <Skeleton /><Skeleton /><Skeleton short />
+    </div>
+  {:else}
+    <section class="section" aria-labelledby="import-folder">
+      <div class="section-head">
+        <h2 id="import-folder">{t('admin.import.folder_title')}</h2>
+        {#if folder.configured}
+          <Button icon="refresh" onclick={scanNow} loading={scan.busy}>{t('admin.import.scan')}</Button>
+        {/if}
+      </div>
+      {#if scan.notice}<Alert tone="success" title={scan.notice} live="polite" />{/if}
+      {#if scan.problem}<ProblemAlert problem={scan.problem} kind={refusalOf(scan.problem)} level={3} />{/if}
+
+      {#if !folder.configured}
+        <EmptyState title={t('admin.import.not_configured')} headingLevel={3} art={false}>
+          {t('admin.import.not_configured_next')}
+        </EmptyState>
+      {:else if total === 0}
+        <EmptyState title={t('admin.import.empty')} headingLevel={3} art={false}>
+          {t('admin.import.empty_next')}
+          {#snippet actions()}<Button icon="refresh" onclick={scanNow}>{t('admin.import.scan')}</Button>{/snippet}
+        </EmptyState>
+      {:else}
+        <ul class="counts" role="list">
+          {#each STATES as state (state)}
+            <li><strong>{formatNumber(folder.counts[state] ?? 0)}</strong> {t(`admin.import.state.${state}` as MessageKey)}</li>
+          {/each}
+        </ul>
+        <DataTable
+          caption={t('admin.import.folder_title')}
+          captionHidden
+          columns={COLUMNS}
+          rows={folder.entries.map((e) => ({ ...e }))}
+          key={(row) => String(row.path)}
+          tone={(row) => (row.state === 'refused' ? 'danger' : undefined)}
+        >
+          {#snippet cell(column, row)}
+            {@const entry = row as unknown as ImportEntryOut}
+            {#if column.key === 'path'}
+              <code class="path">{entry.path}</code>
+            {:else if column.key === 'state'}
+              <Badge tone={TONES[entry.state]}>{t(`admin.import.state.${entry.state}` as MessageKey)}</Badge>
+            {:else if column.key === 'reason'}
+              {reasonOf(entry)}
+            {:else if column.key === 'size'}
+              {formatBytes(entry.size)}
+            {:else}
+              {formatDateTime(entry.decided_at ?? entry.first_seen_at)}
+            {/if}
+          {/snippet}
+        </DataTable>
+        {#if folder.truncated}<p class="hint">{t('admin.import.truncated')}</p>{/if}
+      {/if}
+    </section>
+
+    <ImportRegroup ondone={load} />
+
+    <ImportTree onimported={load} />
+    <ImportBackup />
+  {/if}
+
+  {#if guard.reauthMethods}
+    <ReauthPrompt methods={guard.reauthMethods} ondone={() => guard.afterReauth()} oncancel={() => guard.cancelReauth()} />
+  {/if}
+  {#if scan.reauthMethods}
+    <ReauthPrompt methods={scan.reauthMethods} ondone={() => scan.afterReauth()} oncancel={() => scan.cancelReauth()} />
+  {/if}
+</main>
+
+<style>
+  .counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+  .path {
+    overflow-wrap: anywhere;
+  }
+</style>

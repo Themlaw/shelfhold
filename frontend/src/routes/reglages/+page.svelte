@@ -199,7 +199,8 @@
         { href: '/activite/file', label: t('settings.link.queue'), icon: 'tasks' },
         { href: '/activite/historique', label: t('settings.link.history'), icon: 'clock' },
         { href: '/sources', label: t('settings.link.sources'), icon: 'antenna' },
-        { href: '/reglages/webhooks', label: t('webhooks.title'), icon: 'plug' }
+        { href: '/reglages/webhooks', label: t('webhooks.title'), icon: 'plug' },
+        { href: '/reglages/avance/cles-api', label: t('admin.keys.title'), icon: 'key' }
       ]
     },
     {

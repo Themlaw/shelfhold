@@ -8,7 +8,8 @@ one is `invalid_cursor`, one older than the event retention (or newer than the h
 `resync_required`, and so are more removals than one answer carries.
 
 The list of shelves is the admin's (a child, a member, a key of theirs: 403, before the token is
-read): shelves are household settings, and what they hold is never an age.
+read): shelves are household settings (their ceiling, who may read them, the switches), and what
+they hold is never an age.
 
 The answer carries `since`, the token to send next time, read in the same transaction as the page.
 """
@@ -36,7 +37,7 @@ from shelfhold.catalog.public import (
     window,
 )
 from shelfhold.events.since_key import SinceKey
-from shelfhold.export.application.shelves import list_shelves
+from shelfhold.export.application.shelves import list_shelf_settings
 from shelfhold.identity.public import Principal, reader_scope
 from shelfhold.interfaces.http_api.auth import require_principal
 from shelfhold.interfaces.http_api.lists import (
@@ -100,6 +101,11 @@ class ShelfItemOut(BaseModel):
     id: str
     name: str
     max_age_rating: int | None
+    allowed_profiles: list[str]  # profile ids; empty: every profile within the ceiling
+    skip_read_upgrades: bool
+    purge_upstream: bool  # the erasure of the download after a verified export (reserved)
+    link_mode: Literal["copy", "hardlink"]
+    hold_until_rated: bool
 
 
 class ShelvesPageOut(BaseModel):
@@ -224,10 +230,18 @@ def build_catalog_lists_router(get_engine: Callable[[], Engine], key: SinceKey) 
                 connection, raw, key, SHELVES_KIND, ADMIN_SCOPE,
                 lambda seq: removed_ids(connection, None, seq, kind="shelf"),
             )  # fmt: skip
-            found = list_shelves(connection)
+            found = list_shelf_settings(connection)
         return ShelvesPageOut(
-            items=[ShelfItemOut(id=s.id, name=s.name, max_age_rating=s.max_age_rating)
-                   for s in found],
+            items=[
+                ShelfItemOut(
+                    id=s.id, name=s.name, max_age_rating=s.max_age_rating,
+                    allowed_profiles=list(s.allowed_profiles),
+                    skip_read_upgrades=s.skip_read_upgrades, purge_upstream=s.purge_upstream,
+                    link_mode=s.link_mode,  # type: ignore[arg-type]
+                    hold_until_rated=s.hold_until_rated,
+                )
+                for s in found
+            ],
             since=token, removed=removed,
         )  # fmt: skip
 

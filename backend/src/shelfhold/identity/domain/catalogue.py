@@ -137,6 +137,10 @@ _DECLARED = (
     # session, never a key, a member or a child; the plan is shown first and nothing is applied
     # without the flag
     _action("import.regroup", Effect.MOVES_INSTANCE_DATA),
+    # A Suwayomi download tree taken in from a folder of the server: the admin names an absolute
+    # path, and the files under it are read and filed (`import tree`): data enters, and the dry
+    # run lists a folder of the host, so a fresh admin session, never a key
+    _action("import.tree", Effect.MOVES_INSTANCE_DATA),
     # M4 L35 (EF-BIB-005): the switch to the preferred team replaces the files already served, so it
     # is a fresh admin session, never a key, a member or a child (preview, apply and report alike)
     _action("team.switch", Effect.REWRITES_EXPORTED_FILES),
@@ -152,6 +156,10 @@ _DECLARED = (
     _action("profile.update", Effect.MANAGES_PROFILES),
     _action("profile.remove", Effect.MANAGES_PROFILES),
     _action("profile.export", Effect.MANAGES_PROFILES),  # M3 L08: one person's data, revealed
+    # The admin sets another member's password (`admin reset-password`): the sessions, passkeys,
+    # API keys and device tokens of that account end with it. A way into an account for good:
+    # a fresh session in every profile, never a key
+    _action("profile.reset_password", Effect.MANAGES_PROFILES, Effect.MANAGES_CREDENTIALS),
     _action("profile.source_policy", Effect.MANAGES_PROFILES),
     # M3 L40 (D13): the sources a child's search may reach are marked "family" by the admin, once
     # in the wizard and again from the settings; it is parental control and it is refused to a

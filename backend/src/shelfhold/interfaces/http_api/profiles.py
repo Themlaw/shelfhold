@@ -59,10 +59,13 @@ _UPDATE = reserved_action(RESERVED_ACTIONS["profile.update"])
 _REMOVE = reserved_action(RESERVED_ACTIONS["profile.remove"])
 _EXPORT = reserved_action(RESERVED_ACTIONS["profile.export"])
 _POLICY = reserved_action(RESERVED_ACTIONS["profile.source_policy"])
+# the service writes the audit lines (`user.password_reset` and what the reset closed)
+_RESET_PASSWORD = reserved_action(RESERVED_ACTIONS["profile.reset_password"], audit=False)
 _KAVITA_MAPPING = reserved_action(RESERVED_ACTIONS["profile.kavita_mapping"])  # EF-USR-017
 _CONFLICTS = frozenset(
     {
         "username_taken", "too_many_admins", "last_admin", "cannot_remove_self",
+        "cannot_reset_self",
         "cannot_change_own_role", "changed_meanwhile", "kavita_username_taken",
     }
 )  # fmt: skip
@@ -82,6 +85,17 @@ class ProfilePatch(BaseModel):
     role: str | None = Field(default=None, min_length=1, max_length=16)
     max_age_rating: StrictInt | None = None
     can_rate: bool | None = None
+
+
+class ProfilePasswordIn(BaseModel):
+    """The new password, typed by the admin. It is never read back, logged or audited."""
+
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(min_length=1, max_length=1024, repr=False)
+
+
+class ProfilePasswordResetOut(BaseModel):
+    sessions_closed: int
 
 
 class PolicyIn(BaseModel):
@@ -262,6 +276,29 @@ def build_profiles_router(after_change: Callable[[], None] | None = None) -> API
         if after_change is not None:
             after_change()
         return _out(record)
+
+    @router.post(
+        "/{profile_id}/password",
+        response_model=ProfilePasswordResetOut,
+        operation_id="profile_reset_password",
+    )
+    def reset_password(
+        request: Request,
+        profile_id: str,
+        body: ProfilePasswordIn,
+        response: Response,
+        principal: Annotated[Principal, Depends(_RESET_PASSWORD)],
+    ) -> Any:
+        """Set the password of another profile (reserved: a fresh admin session, never a key).
+        Every session, passkey, API key and device token of that account ends, as with
+        `admin reset-password`; the caller's own password is changed on the account page. The guard
+        answers before the identifier is looked at, and nothing of the password is answered."""
+        closed = run(
+            request,
+            lambda auth: auth.profile_reset_password(profile_id, body.password, by=principal),
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return ProfilePasswordResetOut(sessions_closed=closed)
 
     @router.put("/{profile_id}/visibility", response_model=VisibilityOut)
     def set_visibility(

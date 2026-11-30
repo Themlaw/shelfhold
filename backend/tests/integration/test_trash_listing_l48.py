@@ -1,6 +1,6 @@
 """M3 L48 (EF-BIB-021): the list behind the "Corbeille" screen, read from the real bin index of a
 real deletion: one line per deletion and Unit, the term, the size, whether the Unit is
-irreplaceable now. Never a path, never a snapshot."""
+irreplaceable now, with the Work it belongs to. Never a path, never a snapshot."""
 
 import pytest
 
@@ -25,11 +25,15 @@ def test_trash_listing_groups_one_deletion_per_line_and_flags_irreplaceable() ->
         assert set(by_unit) == {plain, rare}
         assert by_unit[rare]["irreplaceable"] is True
         assert by_unit[plain]["irreplaceable"] is False
+        assert by_unit[plain]["title"] == "Series A" and by_unit[rare]["title"] == "Series B"
+        assert by_unit[plain]["work_id"] != by_unit[rare]["work_id"]
         for line in listed:
             assert line["files"] >= 1 and line["purge_after"] > line["deleted_at"]
             assert set(line) == {
                 "deletion_id",
                 "unit_id",
+                "work_id",
+                "title",
                 "level",
                 "files",
                 "bytes",

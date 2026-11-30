@@ -5,8 +5,9 @@
   // above a child's ceiling is not here, exactly as one that does not exist); the screen shows
   // nothing it was not given. The administrator keeps a door to the administration sheet.
   import { page } from '$app/state';
-  import { me as loadMe, readerContinue, workSheet } from '#lib/api/index.ts';
-  import type { WorkSheetOut } from '#lib/api/types.gen.ts';
+  import { editionSheet, me as loadMe, readerContinue, workSheet } from '#lib/api/index.ts';
+  import type { SheetOut, WorkSheetOut } from '#lib/api/types.gen.ts';
+  import FollowControl from '#lib/components/FollowControl.svelte';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -25,6 +26,7 @@
   let resuming = $state(false);
   let readScope = $state<'full' | 'excerpt' | null>(null);
   let settled = $state(false);
+  let followSheet = $state<SheetOut | null>(null); // the administrator's view of what follows this book
   let ticket = 0;
 
   const workId = $derived(page.params.id ?? '');
@@ -50,7 +52,20 @@
       return;
     }
     sheet = got.data;
+    await loadFollow();
     resuming = (again.data?.items ?? []).some((item) => item.work_id === id && item.state === 'in_progress');
+  }
+
+  /** Who follows this book is the administrator's to see; the others are not asked. */
+  async function loadFollow(): Promise<void> {
+    followSheet = null;
+    if (role !== 'admin' || !sheet?.edition_id) return;
+    try {
+      const { data } = await editionSheet({ path: { edition_id: sheet.edition_id } });
+      followSheet = data ?? null;
+    } catch {
+      followSheet = null; // the follow section is a help: the book stays readable without it
+    }
   }
 
   $effect(() => {
@@ -121,6 +136,9 @@
         {#if sheet.summary}<p class="work__summary">{sheet.summary}</p>{/if}
       </div>
     </div>
+    {#if followSheet}
+      <FollowControl bindings={followSheet.bindings} followed={followSheet.followed} onchanged={loadFollow} />
+    {/if}
     {#if sheet.edition_id}
       <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} />
     {/if}

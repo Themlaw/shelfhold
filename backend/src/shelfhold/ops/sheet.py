@@ -170,14 +170,15 @@ class SheetOps:
         rows = connection.execute(
             sa.select(
                 b.id, b.priority, b.active, b.disabled_reason, b.last_checked, b.next_expected,
-                s.source_key,
+                s.source_key, s.remote_id,
             ).select_from(
                 acquisition.source_binding.join(acquisition.source_item, s.id == b.source_item_id)
             ).where(b.edition_id == edition_id)
             .order_by(b.active.desc(), b.priority, b.id)
         ).all()  # fmt: skip
         return [
-            {"id": str(r.id), "source_key": str(r.source_key), "rank": int(r.priority),
+            {"id": str(r.id), "source_key": str(r.source_key), "remote_id": str(r.remote_id),
+             "rank": int(r.priority),
              "active": bool(r.active), "disabled_reason": r.disabled_reason,
              "last_checked": r.last_checked, "next_expected": r.next_expected}
             for r in rows

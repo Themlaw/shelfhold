@@ -173,8 +173,9 @@ def forget_bin_rows(connection: Connection, trash_ids: list[str]) -> None:
 
 def list_binned(connection: Connection) -> list[dict[str, Any]]:
     """What the bins hold, one line per deletion and Unit (the « Corbeille » screen): the term,
-    the size, and whether the Unit is irreplaceable now (EF-BIB-031). Never a path or a snapshot:
-    the screen needs neither, and a path names where a copy sat."""
+    the size, the Work and its title (nothing, once the Unit is gone) and whether the Unit is
+    irreplaceable now (EF-BIB-031). Never a path or a snapshot: the screen needs neither, and a
+    path names where a copy sat."""
     from shelfhold.library.adapters.units import irreplaceability
 
     rows = connection.execute(
@@ -198,13 +199,22 @@ def list_binned(connection: Connection) -> list[dict[str, Any]]:
         line["files"] += 1
         line["bytes"] += r.size or 0
         line["purge_after"] = max(line["purge_after"], r.purge_after)
-    known = set(
-        connection.execute(
-            sa.select(catalog.unit.c.id).where(catalog.unit.c.id.in_([u for _, u in lines]))
-        ).scalars()
-    )  # a Unit purged since has no row left to ask: it is not irreplaceable, it is gone
+    ownership = {
+        row.id: (row.work_id, row.title)
+        for row in connection.execute(
+            sa.select(catalog.unit.c.id, catalog.edition.c.work_id, catalog.work.c.title)
+            .select_from(
+                catalog.unit.join(
+                    catalog.edition, catalog.edition.c.id == catalog.unit.c.edition_id
+                ).join(catalog.work, catalog.work.c.id == catalog.edition.c.work_id)
+            )
+            .where(catalog.unit.c.id.in_([u for _, u in lines]))
+        )
+    }
+    known = set(ownership)  # a Unit purged since has no row left to ask: it is gone, and nameless
     found = []
     for line in lines.values():
+        line["work_id"], line["title"] = ownership.get(line["unit_id"], (None, None))
         line["irreplaceable"] = (
             line["unit_id"] in known and irreplaceability(connection, line["unit_id"]).irreplaceable
         )

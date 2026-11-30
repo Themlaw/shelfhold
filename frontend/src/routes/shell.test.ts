@@ -66,6 +66,7 @@ describe('table of contents by role (EF-UX-005)', () => {
       'Chercher',
       'Mes demandes',
       'Copies hors ligne',
+      'Compte et sécurité',
       'Suivi de lecture'
     ]);
     // the server refuses the devices and the passkeys to a member: no entry leads to a refusal
@@ -91,7 +92,9 @@ describe('table of contents by role (EF-UX-005)', () => {
       'Activité',
       'Santé',
       'Réglages',
+      'Import',
       'Modules',
+      'Compte et sécurité',
       'Appareils et liseuses',
       'Clés d’accès',
       'Suivi de lecture'

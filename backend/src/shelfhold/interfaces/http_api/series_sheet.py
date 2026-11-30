@@ -37,6 +37,7 @@ UpstreamStatus = Literal["ongoing", "finished", "paused", "unknown"]
 class SheetBindingOut(BaseModel):
     id: str
     source_key: str
+    remote_id: str  # the series in that source: what « Ne plus suivre » names
     rank: int
     active: bool
     disabled_reason: Literal["not_loaded", "content_failures", "removed_upstream", "manual"] | None

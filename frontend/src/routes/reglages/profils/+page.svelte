@@ -14,6 +14,7 @@
     updateProfile
   } from '#lib/api/index.ts';
   import type { PolicyOut, ProfileOut, ProfileOverviewOut, ProfilesOverviewOut } from '#lib/api/types.gen.ts';
+  import ProfileAdminTools from '#lib/components/ProfileAdminTools.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { t, formatDate, formatNumber, type MessageKey } from '#lib/i18n/index.ts';
   import Avatar from '#lib/ui/atoms/Avatar.svelte';
@@ -576,6 +577,8 @@
             {/if}
           </SettingRow>
         </div>
+
+        <ProfileAdminTools {profile} onchanged={first} />
 
         <div class="danger">
           <div>
