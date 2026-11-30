@@ -109,6 +109,8 @@ OWN = (
     "PUT /api/v1/me/notifications",
     "GET /api/v1/me/visibility",
     "PUT /api/v1/me/visibility",
+    # her own password: refused to a child profile (the parents handle it), never catalogue data
+    "POST /api/v1/me/password",
     # M3 L35: her own requests, titled by what she was shown; a child asks by her reference only
     # (no Work identifier, so no title of the catalogue can come back), and another profile's
     # request is exactly an absent one (tests/integration/test_requests_http.py)
