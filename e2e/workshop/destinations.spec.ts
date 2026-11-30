@@ -54,6 +54,7 @@ test('test_family_shelf_destination_refusal_shows_reason', async ({ page }) => {
   await signInAs(page, 'admin');
   await page.goto('/reglages/etageres');
   await settle(page);
+  await page.getByText('Réglages avancés', { exact: true }).click(); // the destinations are folded under it
   const family = page.locator('section', {
     has: page.getByRole('heading', { name: 'Destinations de « Famille »', level: 2 })
   });
