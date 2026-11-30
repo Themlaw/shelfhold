@@ -224,7 +224,7 @@
     newFormError = null;
     message = '';
     void tick().then(() => {
-      newForm?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      newForm?.scrollIntoView?.({ block: 'start' });
       newForm?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
     });
   }
