@@ -470,6 +470,231 @@
         "title": "AllowanceOut",
         "type": "object"
       },
+      "ApiKeyCreated": {
+        "description": "What is shown once. `value` is the whole key, to be copied now.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prefix",
+          "value",
+          "expires_at"
+        ],
+        "title": "ApiKeyCreated",
+        "type": "object"
+      },
+      "ApiKeyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires Days"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "scope": {
+            "default": "read",
+            "enum": [
+              "read",
+              "request",
+              "admin",
+              "metrics"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "title": "ApiKeyIn",
+        "type": "object"
+      },
+      "ApiKeyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKeyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ApiKeyList",
+        "type": "object"
+      },
+      "ApiKeyOut": {
+        "description": "What a list shows of a key: never the secret, never what verifies it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "prefix",
+          "name",
+          "scopes",
+          "read_only",
+          "owner",
+          "subject",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "ApiKeyOut",
+        "type": "object"
+      },
+      "ApiKeyRotateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires Days"
+          }
+        },
+        "title": "ApiKeyRotateIn",
+        "type": "object"
+      },
       "AppliedOut": {
         "properties": {
           "metadata_applied": {
@@ -4829,6 +5054,112 @@
         "title": "HumanInterventions",
         "type": "object"
       },
+      "ImportEntryOut": {
+        "properties": {
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "refused",
+              "seen",
+              "stored",
+              "removed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "state",
+          "reason",
+          "message",
+          "first_seen_at",
+          "decided_at"
+        ],
+        "title": "ImportEntryOut",
+        "type": "object"
+      },
+      "ImportFolderOut": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ImportEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "counts",
+          "entries",
+          "truncated"
+        ],
+        "title": "ImportFolderOut",
+        "type": "object"
+      },
       "ImportIn": {
         "properties": {
           "cbl": {
@@ -4863,6 +5194,174 @@
           "cbl"
         ],
         "title": "ImportIn",
+        "type": "object"
+      },
+      "ImportOutcomeOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "state",
+          "code",
+          "message",
+          "kind"
+        ],
+        "title": "ImportOutcomeOut",
+        "type": "object"
+      },
+      "ImportScanOut": {
+        "properties": {
+          "queued": {
+            "default": true,
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "title": "ImportScanOut",
+        "type": "object"
+      },
+      "ImportTreeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "ImportTreeIn",
+        "type": "object"
+      },
+      "ImportTreeOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/ImportOutcomeOut"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "ready": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ready",
+            "type": "array"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/ImportVerdictOut"
+            },
+            "title": "Refused",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ImportVerdictOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "ready",
+          "waiting",
+          "refused",
+          "outcomes"
+        ],
+        "title": "ImportTreeOut",
+        "type": "object"
+      },
+      "ImportVerdictOut": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "code",
+          "message"
+        ],
+        "title": "ImportVerdictOut",
         "type": "object"
       },
       "IntentOut": {
@@ -6464,6 +6963,41 @@
         "title": "NameEntryOut",
         "type": "object"
       },
+      "NamingLanguageWait": {
+        "properties": {
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "lang_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lang Raw"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_id": {
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edition_id",
+          "work_id",
+          "title",
+          "lang_raw"
+        ],
+        "title": "NamingLanguageWait",
+        "type": "object"
+      },
       "NamingPreviewIn": {
         "properties": {
           "shelf_destination_id": {
@@ -6515,6 +7049,41 @@
           "collisions"
         ],
         "title": "NamingPreviewOut",
+        "type": "object"
+      },
+      "NamingSeriesWait": {
+        "properties": {
+          "edition_id": {
+            "title": "Edition Id",
+            "type": "string"
+          },
+          "taken_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken Name"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_id": {
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edition_id",
+          "work_id",
+          "title",
+          "taken_name"
+        ],
+        "title": "NamingSeriesWait",
         "type": "object"
       },
       "NamingTemplateIn": {
@@ -8078,6 +8647,36 @@
           "devices"
         ],
         "title": "ProfileOverviewOut",
+        "type": "object"
+      },
+      "ProfilePasswordIn": {
+        "additionalProperties": false,
+        "description": "The new password, typed by the admin. It is never read back, logged or audited.",
+        "properties": {
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "ProfilePasswordIn",
+        "type": "object"
+      },
+      "ProfilePasswordResetOut": {
+        "properties": {
+          "sessions_closed": {
+            "title": "Sessions Closed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sessions_closed"
+        ],
+        "title": "ProfilePasswordResetOut",
         "type": "object"
       },
       "ProfilePatch": {
@@ -11572,6 +12171,10 @@
             "title": "Rank",
             "type": "integer"
           },
+          "remote_id": {
+            "title": "Remote Id",
+            "type": "string"
+          },
           "source_key": {
             "title": "Source Key",
             "type": "string"
@@ -11580,6 +12183,7 @@
         "required": [
           "id",
           "source_key",
+          "remote_id",
           "rank",
           "active",
           "disabled_reason",
@@ -12131,8 +12735,27 @@
       },
       "ShelfItemOut": {
         "properties": {
+          "allowed_profiles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Profiles",
+            "type": "array"
+          },
+          "hold_until_rated": {
+            "title": "Hold Until Rated",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
+            "type": "string"
+          },
+          "link_mode": {
+            "enum": [
+              "copy",
+              "hardlink"
+            ],
+            "title": "Link Mode",
             "type": "string"
           },
           "max_age_rating": {
@@ -12149,14 +12772,59 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "purge_upstream": {
+            "title": "Purge Upstream",
+            "type": "boolean"
+          },
+          "skip_read_upgrades": {
+            "title": "Skip Read Upgrades",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
-          "max_age_rating"
+          "max_age_rating",
+          "allowed_profiles",
+          "skip_read_upgrades",
+          "purge_upstream",
+          "link_mode",
+          "hold_until_rated"
         ],
         "title": "ShelfItemOut",
+        "type": "object"
+      },
+      "ShelfLinkModeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "link_mode": {
+            "enum": [
+              "copy",
+              "hardlink"
+            ],
+            "title": "Link Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link_mode"
+        ],
+        "title": "ShelfLinkModeIn",
+        "type": "object"
+      },
+      "ShelfPurgeUpstreamIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ShelfPurgeUpstreamIn",
         "type": "object"
       },
       "ShelvesPageOut": {
@@ -13427,6 +14095,40 @@
         "title": "TitleOut",
         "type": "object"
       },
+      "ToNameOut": {
+        "properties": {
+          "language_count": {
+            "title": "Language Count",
+            "type": "integer"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/NamingLanguageWait"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "name_count": {
+            "title": "Name Count",
+            "type": "integer"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/NamingSeriesWait"
+            },
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "languages",
+          "language_count",
+          "names",
+          "name_count"
+        ],
+        "title": "ToNameOut",
+        "type": "object"
+      },
       "ToRateItem": {
         "properties": {
           "age": {
@@ -13636,7 +14338,7 @@
         "type": "object"
       },
       "TrashEntryOut": {
-        "description": "One deletion of one Unit in the bins: never a path, never a title.",
+        "description": "One deletion of one Unit in the bins: never a path. The Work and its title are there while\nthe Unit still has a row, so that the admin recognises what she restores or erases.",
         "properties": {
           "bytes": {
             "title": "Bytes",
@@ -13673,14 +14375,38 @@
             "title": "Purge After",
             "type": "string"
           },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
           "unit_id": {
             "title": "Unit Id",
             "type": "string"
+          },
+          "work_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Id"
           }
         },
         "required": [
           "deletion_id",
           "unit_id",
+          "work_id",
+          "title",
           "level",
           "files",
           "bytes",
@@ -17473,6 +18199,252 @@
         "summary": "Unmask",
         "tags": [
           "activity"
+        ]
+      }
+    },
+    "/api/v1/admin/keys": {
+      "get": {
+        "operationId": "api_keys_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Key List",
+        "tags": [
+          "api-keys"
+        ]
+      },
+      "post": {
+        "operationId": "api_keys_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Key Create",
+        "tags": [
+          "api-keys"
+        ]
+      }
+    },
+    "/api/v1/admin/keys/{prefix}": {
+      "delete": {
+        "operationId": "api_keys_revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prefix",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Prefix",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Key Revoke",
+        "tags": [
+          "api-keys"
+        ]
+      }
+    },
+    "/api/v1/admin/keys/{prefix}/rotate": {
+      "post": {
+        "operationId": "api_keys_rotate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prefix",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Prefix",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApiKeyRotateIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Key Rotate",
+        "tags": [
+          "api-keys"
         ]
       }
     },
@@ -23981,6 +24953,57 @@
         ]
       }
     },
+    "/api/v1/imports/folder": {
+      "get": {
+        "operationId": "import_folder_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportFolderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Folder",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
     "/api/v1/imports/regroup": {
       "post": {
         "operationId": "regroup",
@@ -24037,6 +25060,57 @@
           }
         },
         "summary": "Regroup",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/scan": {
+      "post": {
+        "operationId": "import_scan_now",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Scan Now",
         "tags": [
           "imports"
         ]
@@ -24242,6 +25316,67 @@
           }
         },
         "summary": "Apply Import",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/tree": {
+      "post": {
+        "operationId": "import_tree",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportTreeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportTreeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Tree",
         "tags": [
           "imports"
         ]
@@ -28268,6 +29403,79 @@
         "summary": "Link Account",
         "tags": [
           "auth",
+          "profiles"
+        ]
+      }
+    },
+    "/api/v1/profiles/{profile_id}/password": {
+      "post": {
+        "description": "Set the password of another profile (reserved: a fresh admin session, never a key).\nEvery session, passkey, API key and device token of that account ends, as with\n`admin reset-password`; the caller's own password is changed on the account page. The guard\nanswers before the identifier is looked at, and nothing of the password is answered.",
+        "operationId": "profile_reset_password",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePasswordResetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
           "profiles"
         ]
       }
@@ -33132,6 +34340,79 @@
         ]
       }
     },
+    "/api/v1/shelves/{shelf_id}/link-mode": {
+      "post": {
+        "description": "How a kept copy of the shelf is made, `copy` or `hardlink` (EF-EXP-015): the twin of\n`shelf link-mode`, not a deletion and so not a reserved action.",
+        "operationId": "set_link_mode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shelf_id",
+            "required": true,
+            "schema": {
+              "title": "Shelf Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfLinkModeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfLinkModeIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Set Link Mode",
+        "tags": [
+          "shelves"
+        ]
+      }
+    },
     "/api/v1/shelves/{shelf_id}/max-age": {
       "post": {
         "operationId": "set_max_age",
@@ -33201,6 +34482,79 @@
           }
         },
         "summary": "Set Max Age",
+        "tags": [
+          "shelves"
+        ]
+      }
+    },
+    "/api/v1/shelves/{shelf_id}/purge-upstream": {
+      "post": {
+        "description": "Let the connected service erase the downloads of this shelf after a verified export\n(EF-SRC-009): the twin of `shelf purge-upstream --on|--off`, by the same method, and a\nreserved action as it ends in a deletion nobody brings back (a fresh admin session, never\na key). Off by default; the nightly deed still obeys \"Mettre à l'abri\" (EF-BIB-038).",
+        "operationId": "set_purge_upstream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shelf_id",
+            "required": true,
+            "schema": {
+              "title": "Shelf Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfPurgeUpstreamIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfPurgeUpstreamIn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Set Purge Upstream",
         "tags": [
           "shelves"
         ]
@@ -35403,6 +36757,58 @@
         ]
       }
     },
+    "/api/v1/to-name": {
+      "get": {
+        "description": "The Editions that wait for a language (`edition set-lang`) or for a series name\n(`edition set-series-name`): the two answers are given from the same screen, one by one\nor in a batch, each to the route of its command.",
+        "operationId": "to_name_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToNameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "To Name List",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
     "/api/v1/to-rate": {
       "get": {
         "description": "The Works that wait in \"À classer\"; with `age`, the token that rates them all.",
@@ -35830,7 +37236,7 @@
     },
     "/api/v1/trash": {
       "get": {
-        "description": "The « Corbeille » screen: what the bins hold and until when. No path, no title.",
+        "description": "The « Corbeille » screen: what the bins hold and until when. No path.",
         "operationId": "trash_list",
         "responses": {
           "200": {
@@ -39074,6 +40480,14 @@
     "/api/v1/problems/acquire.work-tombstoned": {
       "code": "acquire.work_tombstoned",
       "status": 409
+    },
+    "/api/v1/problems/api-key-not-found": {
+      "code": "api_key_not_found",
+      "status": 404
+    },
+    "/api/v1/problems/api-key-refused": {
+      "code": "api_key_refused",
+      "status": 422
     },
     "/api/v1/problems/auth.passkey-registered": {
       "code": "auth.passkey_registered",
