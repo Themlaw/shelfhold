@@ -731,9 +731,17 @@ def create_app(
     def announce_setup_code() -> None:
         """A new instance with no administrator and no setup secret in its compose: a code for
         the first account, written once to the log and held in memory (a restart makes a new
-        one; it is spent with the first account)."""
+        one; it is spent with the first account). A database whose schema is not there yet (its
+        migrations pending) has no account to look for: no code now, the next start makes one."""
         composed = resolved.setup_token is not None and resolved.setup_token.get_secret_value()
-        if not composed and auth.needs_admin():
+        if composed:
+            return
+        try:
+            needed = auth.needs_admin()
+        except sa.exc.SQLAlchemyError as error:
+            structlog.get_logger().warning("setup.code_not_issued", error=type(error).__name__)
+            return
+        if needed:
             log_setup_code(setup_code.issue(), address=resolved.public_url)
 
     def start_owned() -> None:
