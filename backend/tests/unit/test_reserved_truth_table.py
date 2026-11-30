@@ -310,6 +310,8 @@ FRESHNESS_LINE = {
             "profile.update",
             "profile.remove",
             "profile.export",  # M3 L08: one person's data, revealed
+            "profile.reset_password",  # lot 5: another account's sessions and keys end
+            "import.tree",  # lot 5: a host folder is read and its files taken in
             "profile.source_policy",
             "source.mark_family",  # M3 L40 (D13): which sources a child's search reaches
             "maintenance.enter",  # M3 L13: a stolen session freezes every write of the instance

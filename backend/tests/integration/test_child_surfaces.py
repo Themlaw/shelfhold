@@ -546,6 +546,20 @@ CLOSED = (
     "POST /api/v1/imports/tachibk",  # M4 L26: a backup of another reader app, an admin's
     "GET /api/v1/imports/tachibk/{import_id}",
     "POST /api/v1/imports/tachibk/{import_id}/apply",
+    # admin library and accounts: the import folder, its scan and a Suwayomi tree; the shelves'
+    # erasure upstream and link mode; the editions waiting for a name; a member's password set by
+    # the admin; the API keys (an admin's, never a child's)
+    "GET /api/v1/imports/folder",
+    "POST /api/v1/imports/scan",
+    "POST /api/v1/imports/tree",
+    "POST /api/v1/shelves/{shelf_id}/purge-upstream",
+    "POST /api/v1/shelves/{shelf_id}/link-mode",
+    "GET /api/v1/to-name",
+    "POST /api/v1/profiles/{profile_id}/password",
+    "GET /api/v1/admin/keys",
+    "POST /api/v1/admin/keys",
+    "POST /api/v1/admin/keys/{prefix}/rotate",
+    "DELETE /api/v1/admin/keys/{prefix}",
     "GET /api/v1/request-lists",  # M4 L31: an adult's lists; a child makes and reads none
     "POST /api/v1/request-lists",
     "GET /api/v1/request-lists/{import_id}",

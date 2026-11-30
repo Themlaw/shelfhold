@@ -535,6 +535,15 @@ class LocalAuth:
             self._audit("user.api_keys_revoked", by, target=user.id)
         return closed
 
+    def profile_reset_password(
+        self, profile_id: str, password: str, *, by: Principal | None = None
+    ) -> int:
+        """An admin sets the password of another profile: the same `reset_password` as the host
+        command (every session, passkey, API key and device token of that account ends, one audit
+        line each), once the profile management rule has agreed. Returns the sessions closed."""
+        target = self._profiles.reset_target(profile_id, by=by)
+        return self.reset_password(target.username, password, by=by)
+
     # --- household profiles (M3 L05): see `profiles.py` --------------------------------------
 
     def profile_add(

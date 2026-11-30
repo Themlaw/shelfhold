@@ -3170,6 +3170,16 @@ title = "Une clé en lecture seule ne peut pas avoir la portée admin ou request
 action = "Retirez --read-only pour une clé admin ou request, ou choisissez --scope read (ou metrics)."
 cause = "La lecture seule et une portée qui écrit se contredisent : aucune clé n'a été créée."
 
+[errors."api_key_not_found"]
+title = "Cette clé n'existe pas ou est déjà révoquée."
+action = "Rechargez la liste des clés : elle montre celles qui sont actives."
+cause = "Aucune clé active ne porte ce préfixe."
+
+[errors."api_key_refused"]
+title = "Cette clé ne peut pas être créée telle quelle."
+action = "Vérifiez la portée, le compte au nom duquel elle agit et la durée, puis recommencez."
+cause = "Une règle des clés d'accès refuse la demande ; aucune clé n'a été créée ni modifiée."
+
 [errors."session_not_found"]
 title = "Cette session n'existe pas ou est déjà fermée."
 action = "Actualisez la liste des sessions."

@@ -167,6 +167,10 @@ WHEN_CLOSED_AUDITED = {
     # (`tracker.linked`, `tracker.unlinked`, `tracker.push_on`, `tracker.allowance_given`) in the
     # transaction that really acts; the empty body below is a 422 and an unknown profile a 404
     "tracker.link", "tracker.unlink", "tracker.push_opt_in", "tracker.allow_child",
+    # lot 5: the API keys and a member's password reset: the service writes the line (with the
+    # prefix of the key, or the target of the reset) when it acts: the door writes none, and
+    # never a secret in it
+    "keys.create", "keys.rotate", "keys.revoke", "profile.reset_password",
 }  # fmt: skip
 # any role may do it on its own account (the guard names KNOWN_ROLES): the role loop skips it
 # M4 L12: an adult handles their own Kavita key (a member's session is not refused by role: the

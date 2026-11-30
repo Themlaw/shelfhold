@@ -67,6 +67,7 @@ from shelfhold.integrations.notify import ProfileDestinations
 from shelfhold.integrations.trackers import TrackerHost
 from shelfhold.integrations.webhooks import WebhookAdmin
 from shelfhold.interfaces.http_api.activity import build_activity_router
+from shelfhold.interfaces.http_api.api_keys import build_api_keys_router
 from shelfhold.interfaces.http_api.app import HttpApplication, Routers, create_http_app
 from shelfhold.interfaces.http_api.audit import build_audit_router, build_komga_audit_router
 from shelfhold.interfaces.http_api.auth import AuthGate
@@ -91,6 +92,7 @@ from shelfhold.interfaces.http_api.identity import (
     build_notification_prefs_router,
 )
 from shelfhold.interfaces.http_api.identity_headers import ForwardAuth
+from shelfhold.interfaces.http_api.import_folder import build_import_folder_router
 from shelfhold.interfaces.http_api.import_regroup import build_import_regroup_router
 from shelfhold.interfaces.http_api.intents import build_intents_router
 from shelfhold.interfaces.http_api.jobs import build_jobs_router
@@ -622,6 +624,8 @@ def create_app(
         build_request_lists_router(  # EF-USR-020: a list of wanted books, one review screen
             lambda: ops_services().request_lists
         ),
+        build_import_folder_router(ops_services, lambda: engine),  # EF-SRC-012: the folder, a scan
+        build_api_keys_router(),  # EF-USR-003: the API keys, from the settings
         build_tachibk_import_router(  # EF-INT-008: a Mihon backup, preview then apply
             lambda: ops_services().tachibk_import
         ),
@@ -696,7 +700,8 @@ def create_app(
         # M4 L29 (EF-INT-019, EF-INT-020): history, blocklist, storage and network; admin only
         build_ops_dashboard_router(lambda: engine, clock.now),
         build_webhooks_router(webhook_admin),  # M4 L24: signed webhooks; admin only, reserved
-        build_triage_router(ops_services),  # EF-USR-015, EF-EXP-046: the two lists, the batch
+        # EF-USR-015, EF-EXP-046: the two lists, the batch; the Editions that wait for a name
+        build_triage_router(ops_services, lambda: engine),
         build_bulk_router(ops_services),  # M4 L28 (EF-BIB-023): preview, then one job
         build_library_router(ops_services),  # pairing, repatriation, detach, purge, probe
         # EF-SRC-013, EF-EXP-065: per-source settings (nothing secret read back), attestations
