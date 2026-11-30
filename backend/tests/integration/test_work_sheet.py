@@ -7,12 +7,14 @@ of the administrator's (paths, sources, provenance) is in it.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 
+from shelfhold.catalog.domain.provenance import encode_value
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.schema import catalog
 from tests.integration.test_api1_works_read_fields import _credit
@@ -74,6 +76,21 @@ def test_the_summary_is_the_works_description(world: World) -> None:  # noqa: F8
             .values(description="  A short orchard tale.  ")
         )
     assert sheet(world.kid, seed.works["ok"]).json()["summary"] == "A short orchard tale."
+
+
+def test_with_no_description_of_its_own_the_summary_is_the_editions(world: World) -> None:  # noqa: F811
+    seed = world.seed
+    field = catalog.metadata_field
+    common = {
+        "entity_type": "edition", "entity_id": seed.editions["ok"], "field": "description",
+        "provider": "manual", "provenance": "manual", "fetched_at": dt.datetime.now(dt.UTC),
+    }  # fmt: skip
+    with write_transaction(seed.engine) as connection:
+        connection.execute(sa.insert(field).values(lang="de", value="not json", **common))
+        connection.execute(sa.insert(field).values(lang="en", value=encode_value("  "), **common))
+        tale = encode_value(" Un conte du verger. ")
+        connection.execute(sa.insert(field).values(lang="fr", value=tale, **common))
+    assert sheet(world.kid, seed.works["ok"]).json()["summary"] == "Un conte du verger."
 
 
 def test_a_visitor_is_refused(world: World) -> None:  # noqa: F811
