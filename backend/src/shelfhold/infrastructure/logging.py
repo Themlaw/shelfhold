@@ -410,12 +410,43 @@ def _escape_controls(_logger: WrappedLogger, _method: str, event_dict: EventDict
     return event_dict
 
 
+# The one secret that is written to the log on purpose: the setup code of an instance that has no
+# administrator and no setup secret in its compose. Whoever reads the log of the container is the
+# person who installed the instance, and has no other way to learn the code (it is made at
+# start-up, held in memory, and spent with the first account). The exemption is for this event and
+# these two fields only; every other field of the line, and every other event, is scrubbed as
+# usual.
+SETUP_CODE_EVENT = "setup.code"
+_SETUP_CODE_FIELDS = ("message", "setup_code")
+
+
+def log_setup_code(code: str, *, address: str | None) -> None:
+    """Write the setup code to the log, once, in plain words. `address` is the public address of
+    the instance, if it has one."""
+    where = (
+        f"ouvrez {strip_url_queries(address.rstrip('/'))}/assistant/compte"
+        if address
+        else "ouvrez la page /assistant/compte de Shelfhold"
+    )
+    structlog.get_logger().warning(
+        SETUP_CODE_EVENT,
+        message=f"Pour créer le premier compte, {where} et collez ce code : {code}",
+        setup_code=code,
+    )
+
+
 def _redact(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
+    kept = (
+        {key: event_dict[key] for key in _SETUP_CODE_FIELDS if key in event_dict}
+        if event_dict.get("event") == SETUP_CODE_EVENT
+        else {}
+    )
     for key in list(event_dict):
         if _SENSITIVE.search(key):
             event_dict[key] = REDACTED
         else:
             event_dict[key] = redact_value(event_dict[key])
+    event_dict.update(kept)
     return event_dict
 
 

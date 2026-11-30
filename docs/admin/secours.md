@@ -15,7 +15,8 @@ docker compose exec shelfhold shelfhold admin reset-password \
 ```
 
 Le mot de passe vient d'un fichier ou de l'entrée standard (`--password-file -`), jamais de la ligne
-de commande. Toutes les sessions, toutes les clés d'accès (passkeys) et toutes les clés d'API de ce compte sont fermées (une clé oubliée sur un appareil perdu ne lit plus) ; les
+de commande. Dans un terminal (`docker compose exec`, sans `-T`), `--password-file -` le demande sans
+l'afficher, puis une seconde fois pour confirmation ; dans un tube, la première ligne est lue comme avant. Toutes les sessions, toutes les clés d'accès (passkeys) et toutes les clés d'API de ce compte sont fermées (une clé oubliée sur un appareil perdu ne lit plus) ; les
 autres comptes ne changent pas. L'action est journalisée (sans mot de passe). Aucune route web ne
 fait cela.
 
