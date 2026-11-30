@@ -24,7 +24,7 @@ async function virtualAuthenticator(page: Page): Promise<void> {
 
 // req: EF-USR-025
 test('test_passkey_login_e2e', async ({ page, browser }) => {
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(`${ORIGIN}/login`); // nobody signed in: the sign-in page is the one that stays
   await virtualAuthenticator(page);
 
   // password sign-in (the session that may add a passkey), then register one in the SPA

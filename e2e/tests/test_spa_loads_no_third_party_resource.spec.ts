@@ -1,4 +1,4 @@
-import { expect, refuseOutsideBaseUrl, test } from '../workshop/fixtures';
+import { expect, refuseOutsideBaseUrl, signInAs, test } from '../workshop/fixtures';
 
 // ENF-PRIV-001: no third-party resource in the browser. Every request outside the
 // instance origin is refused, and the tests fail if one is even attempted.
@@ -12,6 +12,7 @@ test('test_spa_loads_no_third_party_resource', async ({ page }) => {
     if (/content security policy/i.test(msg.text())) cspViolations.push(msg.text());
   });
 
+  await signInAs(page, 'member');
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Bonjour.' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Le serveur répond.');
@@ -20,8 +21,9 @@ test('test_spa_loads_no_third_party_resource', async ({ page }) => {
   expect(cspViolations).toEqual([]);
 });
 
-// The two M1b screens, without a session: the API answers 401, the page says so, and not one
-// request leaves the instance origin nor breaks the CSP (no inline script, no third-party font).
+// The two M1b screens, without a session: the visitor is sent to the plain sign-in page, asked to come
+// back, and not one request leaves the instance origin nor breaks the CSP (no inline script, no
+// third-party font).
 for (const [path, heading] of [
   ['/a-classer', 'À classer'],
   ['/a-ranger', 'À ranger']
@@ -34,8 +36,8 @@ for (const [path, heading] of [
     });
 
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('Connexion requise');
+    await expect(page).toHaveURL(new URL(`/login?next=${encodeURIComponent(path)}`, page.url()).href);
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(heading);
     await page.waitForLoadState('networkidle');
 
     expect(cspViolations).toEqual([]);
