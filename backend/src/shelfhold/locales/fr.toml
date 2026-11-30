@@ -1071,6 +1071,26 @@ title = "Cette action est réservée à une session."
 action = "Effectuez l'action depuis l'interface après connexion ; les clés d'API et les jetons d'appareil sont refusés."
 cause = "Cette action est réservée à une session ouverte par une personne, pas à une clé ni à un jeton."
 
+[errors."password_change_child"]
+title = "Un profil enfant n'a pas de mot de passe à changer."
+action = "Demandez à un parent ou à l'administrateur de le faire depuis la gestion des profils."
+cause = "Le mot de passe d'un profil enfant est géré par le foyer, pas par l'enfant."
+
+[errors."no_local_password"]
+title = "Ce compte n'a pas de mot de passe sur Shelfhold."
+action = "Changez-le chez votre fournisseur d'identité."
+cause = "Ce compte se connecte par un fournisseur d'identité : il n'y a pas de mot de passe local à remplacer."
+
+[errors."wrong_password"]
+title = "Le mot de passe actuel est incorrect."
+action = "Vérifiez-le et recommencez ; après plusieurs essais ratés, attendez un peu."
+cause = "Le mot de passe saisi comme mot de passe actuel ne correspond pas à celui du compte."
+
+[errors."password_refused"]
+title = "Le nouveau mot de passe est refusé."
+action = "Choisissez-en un d'au moins 10 caractères, différent de l'actuel."
+cause = "Le nouveau mot de passe est trop court, trop long ou identique à l'actuel (voir la raison)."
+
 [errors."csrf_failed"]
 title = "La requête n'a pas été reconnue comme venant de cette page."
 action = "Rechargez la page puis recommencez ; un script utilise une clé d'API plutôt qu'une session."

@@ -1102,6 +1102,26 @@
     action = "Perform the action from the interface after connection; API keys and device tokens are denied."
     cause = "This action is reserved for a session opened by a person, not for a key or a token."
 
+  [errors.password_change_child]
+    title = "A child profile has no password to change."
+    action = "Ask a parent or the administrator to do it from the profile management."
+    cause = "The password of a child profile is handled by the household, not by the child."
+
+  [errors.no_local_password]
+    title = "This account has no password on Shelfhold."
+    action = "Change it with your identity provider."
+    cause = "This account signs in through an identity provider: there is no local password to replace."
+
+  [errors.wrong_password]
+    title = "The current password is incorrect."
+    action = "Check it and try again; after several failed attempts, wait a little."
+    cause = "The password entered as the current one does not match the account's password."
+
+  [errors.password_refused]
+    title = "The new password is refused."
+    action = "Choose one of at least 10 characters that differs from the current one."
+    cause = "The new password is too short, too long or identical to the current one (see the reason)."
+
   [errors.csrf_failed]
     title = "The request was not recognized as coming from this page."
     action = "Reload the page then start again; a script uses an API key rather than a session."

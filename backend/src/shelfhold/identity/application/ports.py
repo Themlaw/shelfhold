@@ -447,6 +447,25 @@ class IdentityStore(Protocol):
 
     def stored_source_policies(self, user_id: str) -> Mapping[str, str]: ...
 
+    def change_password(
+        self,
+        user_id: str,
+        expected: str,
+        password_hash: str,
+        *,
+        now: datetime,
+        session: NewSession,
+        audit: AuditEntry,
+        also_close: str | None = None,
+    ) -> bool:
+        """The own-password change, in one transaction under the write lock: the new hash is
+        written only while the stored one is still `expected` (False when a reset committed
+        meanwhile: nothing written); every live session opened by a password (not by a passkey)
+        is closed, and `also_close` (the session this browser held, whatever its proof);
+        `session` (tied to the new hash) and `audit` are written. Passkeys, API keys
+        and device tokens are left alone."""
+        ...
+
     def insert_session(self, session: NewSession) -> None:
         """`PasskeyGoneError` when `session.passkey_id` is revoked at the moment of writing: the
         check and the insert are one transaction, so a revocation cannot slip between them."""

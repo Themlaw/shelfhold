@@ -1405,6 +1405,44 @@ class SqlIdentityStore:
 
     # --- sessions ----------------------------------------------------------------------------
 
+    def change_password(
+        self,
+        user_id: str,
+        expected: str,
+        password_hash: str,
+        *,
+        now: datetime,
+        session: NewSession,
+        audit: AuditEntry,
+        also_close: str | None = None,
+    ) -> bool:
+        """One transaction, under the write lock: the hash is replaced only while the stored one
+        is still `expected` (a reset that committed since wins: False, nothing written); the
+        sessions opened by a password go; the new session and the audit line are written."""
+        with self._changing(immediate=True) as conn:
+            changed = conn.execute(
+                sa.update(_user)
+                .where(_user.c.id == user_id, _user.c.password_hash == expected)
+                .values(password_hash=password_hash)
+            ).rowcount
+            if not changed:
+                return False
+            conn.execute(
+                sa.update(_session)
+                .where(
+                    _session.c.user_id == user_id,
+                    _session.c.revoked_at.is_(None),
+                    sa.or_(
+                        sa.and_(_session.c.passkey_id.is_(None), _session.c.proof == "local"),
+                        _session.c.id == also_close,  # the one this browser held: replaced
+                    ),
+                )
+                .values(revoked_at=now)
+            )
+            self._insert_session(conn, session)
+            conn.execute(self._audit_insert(audit))
+        return True
+
     def insert_session(self, session: NewSession) -> None:
         # the write lock is taken first whenever the proof can be withdrawn meanwhile: a passkey
         # revoked or a password reset between the check and the insert must not leave a session
@@ -1419,51 +1457,55 @@ class SqlIdentityStore:
             else self._engine
         )
         with write_transaction(engine) as conn:
-            if session.password_hash is not None:
-                stored = conn.execute(
-                    sa.select(_user.c.password_hash).where(_user.c.id == session.user_id)
-                ).scalar()
-                if stored != session.password_hash:  # reset (or removed) since it was checked
-                    raise ProofWithdrawnError
-            if session.oidc is not None:  # still this account's identity, and not a child profile
-                issuer, sub = session.oidc
-                live = conn.execute(
-                    sa.select(_oidc.c.id)
-                    .join(_user, _user.c.id == _oidc.c.user_id)
-                    .where(
-                        _oidc.c.user_id == session.user_id,
-                        _oidc.c.issuer == issuer,
-                        _oidc.c.sub == sub,
-                        _user.c.role != "child",
-                    )
-                ).first()
-                if live is None:
-                    raise ProofWithdrawnError
-            if session.passkey_id:  # the write lock is held: no revocation can come in between
-                live = conn.execute(
-                    sa.select(_passkey.c.id).where(
-                        _passkey.c.id == session.passkey_id, _passkey.c.revoked_at.is_(None)
-                    )
-                ).first()
-                if live is None:
-                    raise PasskeyGoneError
-            conn.execute(
-                sa.insert(_session).values(
-                    id=session.id,
-                    user_id=session.user_id,
-                    token_hash=session.token_hash,
-                    csrf_secret=session.csrf_secret,
-                    created_at=session.now,
-                    last_seen_at=session.now,
-                    auth_time=session.auth_time or session.now,
-                    absolute_expiry=session.absolute_expiry,
-                    remember=session.remember,
-                    ip=session.ip,
-                    user_agent_label=session.device,
-                    passkey_id=session.passkey_id,
-                    proof=session.proof,
+            self._insert_session(conn, session)
+
+    @staticmethod
+    def _insert_session(conn: sa.Connection, session: NewSession) -> None:
+        if session.password_hash is not None:
+            stored = conn.execute(
+                sa.select(_user.c.password_hash).where(_user.c.id == session.user_id)
+            ).scalar()
+            if stored != session.password_hash:  # reset (or removed) since it was checked
+                raise ProofWithdrawnError
+        if session.oidc is not None:  # still this account's identity, and not a child profile
+            issuer, sub = session.oidc
+            live = conn.execute(
+                sa.select(_oidc.c.id)
+                .join(_user, _user.c.id == _oidc.c.user_id)
+                .where(
+                    _oidc.c.user_id == session.user_id,
+                    _oidc.c.issuer == issuer,
+                    _oidc.c.sub == sub,
+                    _user.c.role != "child",
                 )
+            ).first()
+            if live is None:
+                raise ProofWithdrawnError
+        if session.passkey_id:  # the write lock is held: no revocation can come in between
+            live = conn.execute(
+                sa.select(_passkey.c.id).where(
+                    _passkey.c.id == session.passkey_id, _passkey.c.revoked_at.is_(None)
+                )
+            ).first()
+            if live is None:
+                raise PasskeyGoneError
+        conn.execute(
+            sa.insert(_session).values(
+                id=session.id,
+                user_id=session.user_id,
+                token_hash=session.token_hash,
+                csrf_secret=session.csrf_secret,
+                created_at=session.now,
+                last_seen_at=session.now,
+                auth_time=session.auth_time or session.now,
+                absolute_expiry=session.absolute_expiry,
+                remember=session.remember,
+                ip=session.ip,
+                user_agent_label=session.device,
+                passkey_id=session.passkey_id,
+                proof=session.proof,
             )
+        )
 
     def session_by_token_hash(self, token_hash: str) -> SessionRecord | None:
         query = (

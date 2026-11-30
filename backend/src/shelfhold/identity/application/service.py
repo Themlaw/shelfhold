@@ -160,6 +160,25 @@ class PasswordLoginSuspendedError(AuthError):
         super().__init__("password_login_suspended")
 
 
+class ChildPasswordError(AuthError):
+    """A child profile has no password of its own to change: the parents handle it."""
+
+    def __init__(self) -> None:
+        super().__init__("password_change_child")
+
+
+class NoLocalPasswordError(AuthError):
+    """The account signs in elsewhere (identity provider): there is no local password to change."""
+
+    def __init__(self) -> None:
+        super().__init__("no_local_password")
+
+
+class SamePasswordError(AuthError):
+    def __init__(self) -> None:
+        super().__init__("same_password")
+
+
 class AdminExistsError(AuthError):
     def __init__(self) -> None:
         super().__init__("admin_exists")
@@ -626,12 +645,15 @@ class LocalAuth:
         auth_time: datetime | None = None,
         oidc: tuple[str, str] | None = None,
         proof: str = "local",
+        write: Callable[[NewSession], None] | None = None,
     ) -> IssuedSession:
+        """`write` replaces the plain insert of the session when the caller's own transaction
+        has to hold it (the password change)."""
         now = self.now()
         policy = self._policy(user.role)
         token, csrf = new_token(), new_token()
         session_id = new_ulid()
-        self._store.insert_session(
+        (write or self._store.insert_session)(
             NewSession(
                 id=session_id,
                 user_id=user.id,
@@ -718,6 +740,94 @@ class LocalAuth:
         return self._open_password_session(
             user, checked_hash, remember=remember, ip=ip, user_agent=user_agent
         )
+
+    def can_change_password(self, principal: Principal) -> bool:
+        """What the screen needs to show the form: a browser session (not a forwarded identity),
+        an adult profile, and a password that is held here."""
+        if principal.credential is not Credential.SESSION or principal.via_forward:
+            return False
+        user = self._store.user_by_id(principal.user_id)
+        return user is not None and user.role != "child" and user.password_hash is not None
+
+    def change_own_password(
+        self,
+        principal: Principal,
+        current_password: str,
+        new_password: str,
+        *,
+        ip: str,
+        presented_token: str | None,
+        user_agent: str | None = None,
+    ) -> IssuedSession:
+        """A signed-in adult changes their own password; returns the session for this browser.
+
+        The attempt goes through the throttle of `login` (same account and address keys) before
+        the current password is checked, and a wrong one answers `InvalidCredentialsError`, the
+        refusal of a login. Refused for a child profile, for an account without a local password
+        (identity provider) and while password sign-in is suspended after a restore.
+
+        Sessions are tied to the hash they were opened with, so every session a password opened
+        is closed, this one included, and a new one is issued in the same transaction (the route
+        sets its cookies). Passkeys, API keys and e-reader tokens are kept on purpose: the
+        password was not lost with a device, and breaking a paired reader would be a regression.
+        The audit line is `user.password_changed`; no password is ever logged."""
+        if principal.credential is not Credential.SESSION or principal.via_forward:
+            raise NotAllowedError
+        if self._store.password_login_suspended():
+            raise PasswordLoginSuspendedError
+        user = self._store.user_by_id(principal.user_id)
+        if user is None:
+            raise UnknownUserError
+        if user.role == "child":
+            raise ChildPasswordError
+        if user.password_hash is None:
+            raise NoLocalPasswordError
+        at = self._reserve_attempt(ip=ip, account=user.username)
+        # a wrong current password is counted like a wrong sign-in, before anything else is said
+        if not self._hasher.verify(user.password_hash, current_password):
+            raise self._fail(ip=ip)
+        self._throttle.release(ip=ip, account=user.username, at=at)
+        check_password_shape(new_password)
+        if new_password == current_password:
+            raise SamePasswordError
+        record = self._store.session_by_token_hash(token_digest(presented_token or ""))
+        current = record if record is not None and record.id == principal.session_id else None
+        remember = current.remember if current else self._policy(user.role).remember_default
+        new_hash = self._hasher.hash(new_password)
+        checked_hash = user.password_hash
+        audit = self._entry("user.password_changed", principal, user.id)
+
+        def write(session: NewSession) -> None:
+            if not self._store.change_password(
+                user.id,
+                checked_hash,
+                new_hash,
+                now=self.now(),
+                session=session,
+                audit=audit,
+                also_close=principal.session_id,
+            ):
+                raise ProofWithdrawnError  # a reset committed meanwhile: it stands
+
+        try:
+            issued = self._issue(
+                user,
+                remember=remember,
+                ip=ip,
+                user_agent=user_agent,
+                password_hash=new_hash,
+                write=write,
+            )
+        except ProofWithdrawnError:
+            raise self._fail(ip=ip) from None
+        structlog.get_logger().info(
+            "auth.audit", action=audit.action, actor_id=audit.actor_id, role=user.role
+        )
+        if self._device_proof is not None:
+            issued = replace(
+                issued, device_proof=self._device_proof.issue(user.username, self.now())
+            )
+        return issued
 
     def _open_password_session(
         self,
