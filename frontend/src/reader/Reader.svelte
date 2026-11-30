@@ -11,7 +11,7 @@
   // a comfort change is asked its portée — « pour cet appareil » ou « partout » — and the tab
   // order is the ADR's: the bar, the content, then the pagination.
   import { onDestroy, onMount } from 'svelte';
-  import { readerPublication, readerPutPosition, readerPutSettings, readerSettings } from '#lib/api/index.ts';
+  import { me as loadMe, readerPublication, readerPutPosition, readerPutSettings, readerSettings } from '#lib/api/index.ts';
   import OfflineKeep from '#lib/offline/OfflineKeep.svelte';
   import { offlineStore } from '#lib/offline/runtime.ts';
   import { createQueueingPut } from '#lib/offline/sync.ts';
@@ -66,16 +66,19 @@
     carrierType: string;
     carrierId: string;
     scope: 'excerpt' | null;
+    /** The book whose sheet this opens from, when the address says: where « Revenir à la fiche » goes. */
+    from?: string | null;
     /** The check of the policy in force; replaced by the tests, which have none. */
     guard?: () => Promise<GuardVerdict>;
     browser?: Browser | null;
   }
-  let { carrierType, carrierId, scope, guard = () => checkReaderCsp(), browser }: Props = $props();
+  let { carrierType, carrierId, scope, from = null, guard = () => checkReaderCsp(), browser }: Props = $props();
 
   let host = $state<HTMLElement | null>(null);
   let toolbar = $state<HTMLElement | null>(null);
   let problem = $state<ProblemView | null>(null);
   let problemStatus = $state<number | null>(null); // the HTTP status of the refusal, for the words around it
+  let role = $state<string | null>(null); // asked only when a book cannot be opened: the words depend on who reads
   let unsupported = $state<'format' | 'browser' | 'policy' | null>(null);
   let view = $state<PublicationView | null>(null);
   let at = $state<Locator | null>(null);
@@ -123,6 +126,9 @@
   );
   const loading = $derived(!at && !failed);
   // the words of a refusal: the kind follows the status, a domain refusal (409) reads as « nothing here »
+  // no file of the book may be read here (409): a sentence for a person, the technical text for the administrator
+  const noCopy = $derived(problem?.code === 'no_readable_copy');
+  const backToSheet = $derived(from ? `/oeuvre/${from}` : history.length > 1 ? null : '/bibliotheque');
   const problemKind = $derived<ErrorKind>(
     problemStatus === 401
       ? 'signed-out'
@@ -242,6 +248,7 @@
     if (error !== undefined || !data) {
       problem = problemView(error);
       problemStatus = httpStatus;
+      if (problem.code === 'no_readable_copy') role = (await loadMe().catch(() => ({ data: undefined }))).data?.role ?? null;
       return;
     }
     view = toView(data);
@@ -408,6 +415,31 @@
           <div class="btn-row">
             <Button href="/hors-ligne" variant="primary" icon="offline">{t('offline.library')}</Button>
             <Button icon="refresh" onclick={() => location.reload()}>{t('error.retry')}</Button>
+          </div>
+        {/snippet}
+      </ErrorState>
+    </div>
+  {:else if problem && noCopy}
+    <div class="state" role="alert">
+      <ErrorState kind="not-found" title={t('reader.unreadable_title')}>
+        <p>{role === 'child' ? t('work.unreadable_child') : t('work.unreadable')}</p>
+        {#if role === 'admin'}
+          <details class="admin-details">
+            <summary>{t('reader.admin_details')}</summary>
+            <p>{problem.title}</p>
+            {#if problem.cause}<p>{problem.cause}</p>{/if}
+            {#if problem.action}<p>{problem.action}</p>{/if}
+            {#if problem.code}<p><code>{problem.code}</code></p>{/if}
+            {#if problem.requestId}<p>{t('ui.alert.incident')} <code>{problem.requestId}</code></p>{/if}
+          </details>
+        {/if}
+        {#snippet actions()}
+          <div class="btn-row">
+            {#if backToSheet}
+              <Button href={backToSheet} variant="primary" icon="left" data-sveltekit-reload>{t('reader.back_to_sheet')}</Button>
+            {:else}
+              <Button variant="primary" icon="left" onclick={() => history.back()}>{t('reader.back_to_sheet')}</Button>
+            {/if}
           </div>
         {/snippet}
       </ErrorState>
@@ -605,6 +637,21 @@
   }
   .state {
     padding: var(--space-5) var(--space-4);
+  }
+  .admin-details {
+    margin-top: var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--step--1);
+  }
+  .admin-details summary {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--target);
+    cursor: pointer;
+  }
+  .admin-details summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   /* the bars: quiet, one line, the book comes first */

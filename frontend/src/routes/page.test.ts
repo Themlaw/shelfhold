@@ -209,7 +209,9 @@ describe('home page', () => {
     const hero = await screen.findByRole('region', { name: 'Vous en étiez là' });
     expect(hero).toHaveTextContent('Série A');
     expect(hero).toHaveTextContent('N° 2 · prochaine à lire · environ');
-    expect(within(hero).getByRole('link', { name: 'Reprendre la lecture, Série A, n° 2' })).toHaveAttribute('href', '/lire/content/c2');
+    expect(within(hero).getByRole('link', { name: 'Reprendre la lecture, Série A, n° 2' })).toHaveAttribute('href', '/lire/content/c2?from=w1');
+    // the sheet of the book stays one click from the entry
+    expect(within(hero).getByRole('link', { name: 'Voir la fiche' })).toHaveAttribute('href', '/oeuvre/w1');
     const also = screen.getByRole('region', { name: 'Aussi en cours' });
     const rows = within(also).getAllByRole('listitem');
     expect(rows.map((r) => r.querySelector('.resume__text')?.textContent?.split(/\s+/).join(' ').trim())).toEqual([
@@ -304,7 +306,8 @@ describe('home page', () => {
     );
     render(Page);
     const hero = await screen.findByRole('region', { name: 'Vous en étiez là' });
-    expect(within(hero).queryByRole('link')).toBeNull();
+    // nothing readable and no safe address: the one way on is the sheet of the book, never the unsafe link
+    expect(within(hero).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/oeuvre/w2']);
   });
 
   // req: EF-UX-010

@@ -35,5 +35,7 @@ test('test_continue_reading_home_axe', async ({ page }) => {
     }
   }
   // the visible word leads the name read out (WCAG 2.5.3)
-  await expect(page.getByRole('link', { name: 'Reprendre la lecture, Série A, n° 2' })).toHaveAttribute('href', '/lire/content/c2');
+  await expect(page.getByRole('link', { name: 'Reprendre la lecture, Série A, n° 2' })).toHaveAttribute('href', '/lire/content/c2?from=w1');
+  // the copy of the other server has no reading here: the entry leads to the sheet of its book
+  await expect(page.getByRole('link', { name: 'Voir la fiche' }).first()).toHaveAttribute('href', '/oeuvre/w1');
 });

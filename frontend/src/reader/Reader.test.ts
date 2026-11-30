@@ -36,6 +36,7 @@ type Props = {
   carrierType: string;
   carrierId: string;
   scope: 'excerpt' | null;
+  from?: string | null;
   guard?: () => Promise<GuardVerdict>;
   browser?: Browser | null;
 };
@@ -220,7 +221,6 @@ describe('the reader of images', () => {
 
   // req: EF-LEC-001
   it.each([
-    ['no_readable_copy', 409, 'Rien à lire ici'],
     ['full_read_not_allowed', 409, 'Lecture entière refusée'],
     ['excerpt_unavailable', 409, 'Extrait indisponible']
   ])('says what is wrong, with the action, when the server answers %s', async (code, status, title) => {
@@ -235,6 +235,48 @@ describe('the reader of images', () => {
     render(Page, { props });
     expect(await screen.findByRole('alert')).toHaveTextContent(title);
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  const noCopy = (role: string) => [
+    http.get(`${BASE}/api/reader/unit/U1/publication`, () =>
+      HttpResponse.json(
+        { type: '/api/v1/problems/no_readable_copy', title: 'Version neutralisée absente', status: 409, code: 'no_readable_copy', request_id: 'REQ-77', cause: 'Aucun dérivé neutralisé.' },
+        { status: 409 }
+      )
+    ),
+    http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'U', nav: [], role }))
+  ];
+
+  // req: EF-LEC-001
+  it('says in one plain sentence that a book has no readable file, and brings the reader back to its sheet', async () => {
+    server.use(...noCopy('member'));
+    render(Page, { props: { ...props, from: '01HZZZZZZZZZZZZZZZZZZZZZZW' } });
+    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Revenir à la fiche' })).toHaveAttribute('href', '/oeuvre/01HZZZZZZZZZZZZZZZZZZZZZZW');
+    expect(screen.queryByText(/neutralis/i)).toBeNull();
+    expect(screen.queryByText(/REQ-77/)).toBeNull();
+    expect(screen.queryByText('Détails pour l’administrateur')).toBeNull();
+  });
+
+  // req: EF-LEC-001, ENF-SEC-010
+  it('tells a child to ask a parent and shows her no technical detail at all', async () => {
+    server.use(...noCopy('child'));
+    const { container } = render(Page, { props });
+    expect(await screen.findByText('Ce livre n’est pas encore prêt. Demande à un parent.')).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/REQ-77|neutralis|409|no_readable_copy/);
+    expect(container.querySelector('details')).toBeNull();
+  });
+
+  // req: EF-LEC-001
+  it('folds the technical detail and the incident under a summary for the administrator', async () => {
+    server.use(...noCopy('admin'));
+    const { container } = render(Page, { props });
+    const summary = await screen.findByText('Détails pour l’administrateur');
+    const details = container.querySelector('details');
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toContainElement(summary);
+    expect(details).toHaveTextContent('Version neutralisée absente');
+    expect(details).toHaveTextContent('REQ-77');
   });
 
   // req: EF-LEC-001, ENF-SEC-010
