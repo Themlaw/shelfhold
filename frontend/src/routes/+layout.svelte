@@ -2,7 +2,7 @@
   // The shell of every screen (« Papier et encre », docs/design/papier-et-encre.md): the
   // masthead, the table of contents on the left (the places of the role, EF-UX-005), the screen,
   // the colophon (the source link, ENF-LEG-012), and on a phone the tab bar with « More » that
-  // opens the whole table. Nobody signed in: the masthead and the colophon only.
+  // opens the whole table. Nobody signed in: nothing is drawn, the visitor goes to the sign-in page of the server.
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { patchPreferences } from '#lib/api/index.ts';
@@ -124,6 +124,7 @@
   let sheet = $state(false);
 </script>
 
+{#if !data.signedOut}
 <a class="skip" href="#contenu">{t('ui.layout.skip')}</a>
 <div class="app" class:app--toc={toc.length > 0}>
   <AppHeader {user} {scheme} needsAdmin={data.needsAdmin} onscheme={(next) => void chooseScheme(next)} onsignout={() => void leave()}>
@@ -154,6 +155,7 @@
       <TableOfContents groups={toc} {current} label={t('nav.label')} onnavigate={() => (sheet = false)} />
     </Dialog>
   {/if}
+{/if}
 {/if}
 
 <style>

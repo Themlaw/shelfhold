@@ -20,13 +20,14 @@ test('nomodule browser lands on /lite', async ({ page }) => {
 });
 
 // req: EF-LEC-010, ENF-COMP-002
-test('a browser that runs modules stays on the SPA, whatever its User-Agent', async ({ browser }) => {
+test('a browser that runs modules stays off /lite, whatever its User-Agent', async ({ browser }) => {
   for (const userAgent of ['Mozilla/5.0 (Linux; U) AppleWebKit/538.1 Kobo', 'Mozilla/5.0 Kindle/3.0']) {
     const context = await browser.newContext({ userAgent });
     const page = await context.newPage();
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Bonjour.' })).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe('/');
+    // nobody signed in: the plain sign-in page, not the reader page
+    await expect(page).toHaveURL(/\/login/);
+    expect(new URL(page.url()).pathname).not.toMatch(LITE);
     await context.close();
   }
 });

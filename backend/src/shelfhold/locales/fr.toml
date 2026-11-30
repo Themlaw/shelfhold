@@ -389,10 +389,10 @@ error = "La liaison n'a pas pu être confirmée. Reconnectez-vous puis recommenc
 
 [passkeys.unavailable]
 restore_pending = "Une restauration vient d'avoir lieu : la connexion par clé d'accès est suspendue pour tous les comptes. Connectez-vous avec un mot de passe, revoyez les clés d'accès, puis l'administrateur lance « shelfhold restore acknowledge »."
-no_public_url = "Les clés d'accès demandent que l'adresse publique (public_url) soit définie en https:// ou en http://localhost."
-invalid_url = "L'adresse publique (public_url) n'est pas une adresse web valide : les clés d'accès sont indisponibles."
-insecure_context = "Les clés d'accès demandent HTTPS, ou http://localhost : elles sont indisponibles sur cette adresse en http://."
-ip_host = "Une clé d'accès est liée à un nom de domaine, pas à une adresse IP : utilisez un nom (https:// ou http://localhost)."
+no_public_url = "Les clés d'accès demandent une adresse sécurisée (https) configurée par l'administrateur."
+invalid_url = "Les clés d'accès demandent une adresse sécurisée (https) configurée par l'administrateur."
+insecure_context = "Les clés d'accès demandent une adresse sécurisée (https) configurée par l'administrateur."
+ip_host = "Les clés d'accès demandent une adresse sécurisée (https) configurée par l'administrateur."
 
 [backup]
 help = "Sauvegarde intégrée : lancer, vérifier, restaurer."

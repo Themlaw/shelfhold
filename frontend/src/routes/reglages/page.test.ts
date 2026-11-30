@@ -167,6 +167,15 @@ describe('Réglages', () => {
     expect(screen.getByRole('link', { name: /Apparence/ }).getAttribute('href')).toBe('/reglages/apparence');
   });
 
+  // req: EF-UX-009, ENF-SEC-010
+  it('draws neither the heading nor the entries before the server has answered', async () => {
+    server.use(http.get(`${BASE}/api/v1/config`, () => new Promise(() => {})));
+    render(Page);
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+  });
+
   // req: EF-UX-004, EF-USR-006, EF-BIB-021
   it('links the three workshop screens for the admin and reaches each one by keyboard', async () => {
     serve([row('a.key', { level: 'essential' })]);

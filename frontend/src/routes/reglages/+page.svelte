@@ -156,8 +156,12 @@
 </svelte:head>
 
 <main class="page">
-  <PageHead title={t('settings.title')} lede={t('settings.lede')} />
+  <!-- nothing of the settings is drawn before the server answered: a role it refuses never sees the headings -->
+  {#if loaded}
+    <PageHead title={t('settings.title')} lede={t('settings.lede')} />
+  {/if}
 
+  {#if loaded}
   <nav aria-label={t('settings.mine')} class="hub">
     <h2 class="visually-hidden">{t('settings.mine')}</h2>
     {#if !adminOnly}
@@ -196,6 +200,7 @@
       </ul>
     </section>
   </nav>
+  {/if}
 
   {#if message && !adminOnly}
     <Alert tone={failed ? 'danger' : 'success'} title={message} live={failed ? 'assertive' : 'polite'} />

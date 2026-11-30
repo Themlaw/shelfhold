@@ -56,7 +56,7 @@ function contents() {
 
 describe('table of contents by role (EF-UX-005)', () => {
   // req: EF-UX-005
-  it('test_nav_by_role: a member reads, asks and keeps their account, and has no admin entry', () => {
+  it('test_nav_by_role: a member reads, asks and keeps their reading links, and has no admin entry', () => {
     shell(MEMBER, { name: 'Antoine', role: 'member' });
     expect(contents()).toEqual([
       'Accueil',
@@ -66,10 +66,11 @@ describe('table of contents by role (EF-UX-005)', () => {
       'Chercher',
       'Mes demandes',
       'Copies hors ligne',
-      'Appareils et liseuses',
-      'Clés d’accès',
       'Suivi de lecture'
     ]);
+    // the server refuses the devices and the passkeys to a member: no entry leads to a refusal
+    expect(screen.queryByRole('link', { name: 'Appareils et liseuses' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Clés d’accès' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Activité' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Réglages' })).toBeNull();
   });

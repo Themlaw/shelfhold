@@ -106,6 +106,53 @@ describe('root layout load', () => {
     await expect(load({ fetch: settled, url: new URL('http://x/') } as never)).resolves.toBeDefined();
   });
 
+  // req: ENF-SEC-010
+  it('sends a visitor to the plain sign-in page, asking to come back, and draws nothing of the house', async () => {
+    const visitor = fetcher({
+      '/api/v1/source': () => json({ source_url: 'https://example.test/src' }),
+      '/api/v1/me/preferences': () => json({}, 401),
+      '/api/v1/me': () => json({ status: 401 }, 401),
+      '/api/v1/setup/status': () => json({ needs_admin: false })
+    });
+    const navigate = vi.fn();
+    const data = await load({ fetch: visitor, url: new URL('http://x/bibliotheque?tri=titre'), navigate } as never);
+    expect(navigate).toHaveBeenCalledWith('/login?next=' + encodeURIComponent('/bibliotheque?tri=titre'));
+    expect(data.signedOut).toBe(true);
+    const home = vi.fn();
+    await load({ fetch: visitor, url: new URL('http://x/'), navigate: home } as never);
+    expect(home).toHaveBeenCalledWith('/login');
+  });
+
+  // req: ENF-SEC-010
+  it('does not send anybody away when the network fails, nor a signed-in profile, nor a new instance', async () => {
+    const navigate = vi.fn();
+    const offline = vi.fn(async () => {
+      throw new TypeError('network');
+    });
+    expect((await load({ fetch: offline, url: new URL('http://x/'), navigate } as never)).signedOut).toBe(false);
+    const member = fetcher({
+      '/api/v1/source': () => json({}),
+      '/api/v1/me/preferences': () => json({}),
+      '/api/v1/me': () => json({ role: 'member', nav: ['home'] })
+    });
+    expect((await load({ fetch: member, url: new URL('http://x/'), navigate } as never)).signedOut).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  // req: ENF-SEC-010
+  it('answers the guessed addresses: the sign-in page and the search screen, with its query', async () => {
+    const visitor = fetcher({
+      '/api/v1/me': () => json({ status: 401 }, 401),
+      '/api/v1/setup/status': () => json({ needs_admin: false })
+    });
+    const navigate = vi.fn();
+    await load({ fetch: visitor, url: new URL('http://x/connexion'), navigate } as never);
+    expect(navigate).toHaveBeenCalledWith('/login');
+    await expect(
+      load({ fetch: visitor, url: new URL('http://x/recherche?q=verne'), navigate } as never)
+    ).rejects.toMatchObject({ status: 307, location: '/chercher?q=verne' });
+  });
+
   // req: ENF-UX-001
   it('does not ask for the status of the instance once somebody is signed in', async () => {
     const fetch = fetcher({

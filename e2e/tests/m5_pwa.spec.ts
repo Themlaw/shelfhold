@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../workshop/fixtures';
+import { expect, signInAs, test } from '../workshop/fixtures';
 
 // M5 L16a: the installable shell, in a real browser (Chromium, Firefox, WebKit: `playwright.reader.config.ts`).
 // The SPA and the reader are the pages the real server serves, with their real headers: what is
@@ -14,6 +14,8 @@ const violations = (page: Page) => {
 
 /** The worker, registered by the SPA and in control of the page (a reload hands the page to it). */
 async function controlled(page: Page) {
+  // the shell is kept for someone signed in (a visitor is sent to the sign-in page of the server)
+  await signInAs(page, 'admin');
   await page.goto('/');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -28,6 +30,7 @@ const directive = (csp: string, name: string) =>
 // req: EF-LEC-012, ENF-SEC-004
 test('service worker passes the hash CSP', async ({ page, request }) => {
   const seen = violations(page);
+  await signInAs(page, 'admin');
   const home = await page.goto('/');
   const csp = home!.headers()['content-security-policy']!;
   expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);

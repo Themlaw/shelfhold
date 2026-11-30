@@ -1002,7 +1002,8 @@ def test_an_unusable_host_makes_passkeys_unavailable_with_a_reason(
     with auth_env(monkeypatch, settings, public_url=url) as api:
         api.login()
         listing = api.client.get(PASSKEYS).json()
-        assert listing["available"] is False and "public_url" in listing["reason"]
+        assert listing["available"] is False
+        assert "public_url" not in listing["reason"] and "https" in listing["reason"]
         assert api.post(f"{PASSKEYS}/options", json={}).status_code == 409
 
 

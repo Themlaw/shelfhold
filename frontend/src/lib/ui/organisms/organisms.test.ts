@@ -39,7 +39,7 @@ describe("AppHeader", () => {
   });
 
   // req: EF-UX-005
-  it("a child account menu also offers the offline copies", async () => {
+  it("a child account menu offers the offline copies and none of the account pages", async () => {
     render(AppHeader, { user: { name: "Louise", role: "child" } });
     await userEvent.click(
       screen.getByRole("button", { name: "Compte de Louise Enfant" }),
@@ -51,7 +51,24 @@ describe("AppHeader", () => {
     });
     const labels = items.map((item) => item.textContent?.trim());
     expect(labels).toContain("Copies hors ligne");
-    expect(labels).toContain("Clés d’accès");
+    expect(labels).not.toContain("Clés d’accès");
+    expect(labels).not.toContain("Suivi de lecture");
+  });
+
+  // req: EF-UX-005
+  it("a member account menu offers the trackers but not the passkeys, which are the admin's", async () => {
+    render(AppHeader, { user: { name: "Antoine", role: "adult" } });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Compte de Antoine Adulte" }),
+    );
+    const items = await vi.waitFor(() => {
+      const found = screen.queryAllByRole("menuitem", { hidden: true });
+      if (found.length < 2) throw new Error("menu closed");
+      return found;
+    });
+    const labels = items.map((item) => item.textContent?.trim());
+    expect(labels).toContain("Suivi de lecture");
+    expect(labels).not.toContain("Clés d’accès");
   });
 
   // req: EF-UX-005
