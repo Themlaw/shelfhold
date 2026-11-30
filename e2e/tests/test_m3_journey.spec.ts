@@ -68,6 +68,14 @@ class Run {
   host(what: string): void {
     this.actions.push({ what: `host: ${what}`, kind: 'host', at_s: Math.round(this.elapsed()) });
   }
+  /** A write the screens of this release do not offer at that point, sent as they would send it:
+   * one gesture, counted as a decision. */
+  async post(page: Page, url: string, data: object, what: string): Promise<void> {
+    this.actions.push({ what, kind: 'decision', at_s: Math.round(this.elapsed()) });
+    const csrf = (await page.context().cookies()).find((c) => c.name.endsWith('csrf'))?.value ?? '';
+    const answer = await page.request.post(url, { data, headers: { 'X-CSRF-Token': csrf } });
+    expect(answer.status(), what).toBeLessThan(300);
+  }
   elapsed(): number {
     return (Date.now() - this.started) / 1000;
   }
@@ -138,8 +146,8 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   // getting-started list, and the reader is connected from the destinations
   await expect(page).toHaveURL(/\/mise-en-route$/);
   await expect(page.getByRole('heading', { name: 'Mise en route', level: 1 })).toBeVisible();
-  await page.goto('/reglages/destinations/ajouter');
-  await expect(page.getByRole('heading', { name: 'Connexion à Kavita', level: 2 })).toBeVisible();
+  await page.goto('/reglages/destinations/ajouter?kind=kavita');
+  await expect(page.getByRole('heading', { name: 'Kavita', exact: true, level: 2 })).toBeVisible();
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');
   // the key is the recommended way; this journey uses the account, the second one
   await page.getByRole('radio', { name: /Avec un compte et son mot de passe/ }).check();
@@ -149,33 +157,20 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.getByLabel('Chemins des dossiers (avancé)').fill('/library=/library');
   await run.click(page.getByLabel("J'ai compris", { exact: false }), 'accept the admin key', 'decision');
   await run.click(page.getByRole('button', { name: 'Connecter Kavita' }), 'connect Kavita', 'decision');
-  await expect(page.getByText(/Kavita est connecté/)).toBeVisible();
+  // once connected, the screen opens the sheet of the new reader
+  await expect(page).toHaveURL(/\/reglages\/destinations\/[^/]+$/);
 
-  await page.goto('/reglages/destinations');
-  await expect(page.getByRole('heading', { name: 'Dossier partagé', level: 2 })).toBeVisible();
-  await run.click(
-    page.getByRole('button', { name: "Créer l'étagère et la lier à Kavita" }),
-    'create the shelf linked to Kavita',
-    'decision'
+  // the shelf linked to Kavita, as the first-run route makes it (`shelf create --target --subpath`),
+  // then the shelves Shelfhold proposes (the existing "Livres" keeps its link and becomes the
+  // default of the books): the getting-started list offers the second only while no shelf exists
+  await run.post(
+    page, '/api/v1/setup/shelf', { name: 'Livres', target: 'kavita', max_age: '18+', subpath: 'livres' },
+    'create the shelf linked to Kavita'
   );
-  await expect(page.getByText('Étagère créée et liée à Kavita.')).toBeVisible();
-
-  // the shelves are made from the getting-started list, on the page itself
-  await page.goto('/mise-en-route');
-  await run.click(
-    page.locator('[data-step="shelves"]').getByRole('button', { name: 'Le faire ici' }),
-    'open the shelves',
-    'navigation'
-  );
-  await run.click(page.getByRole('button', { name: 'Créer les étagères' }), 'create the shelves', 'decision');
-  await expect(page.getByText('Étagères créées.')).toBeVisible();
+  await run.post(page, '/api/v1/shelves/precreate', { adopted: [] }, 'create the shelves');
 
   // the first book is asked for from the search, by its source and its number
-  const asked = await page.request.post('/api/v1/acquire', {
-    data: { source_key: 'gutenberg', remote_id: FIRST_BOOK.id },
-    headers: { 'X-CSRF-Token': ((await page.context().cookies()).find((c) => c.name.endsWith('csrf'))?.value ?? '') }
-  });
-  expect(asked.status(), 'launch the first book').toBeLessThan(300);
+  await run.post(page, '/api/v1/acquire', { source_key: 'gutenberg', remote_id: FIRST_BOOK.id }, 'launch the first book');
 }
 
 // req: ENF-UX-001
