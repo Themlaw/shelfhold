@@ -168,15 +168,11 @@ describe("TableOfContents and MobileTabBar", () => {
 
 describe("Colophon", () => {
   // req: ENF-LEG-012
-  it("prints when the page was set, the reader-light link and the source of the running version", () => {
-    render(Colophon, {
-      sourceUrl: "https://example.org/src",
-      printedAt: new Date(2026, 10, 25, 21, 4),
-    });
+  it("says the licence, with the reader-light link and the source of the running version", () => {
+    render(Colophon, { sourceUrl: "https://example.org/src" });
     const footer = screen.getByRole("contentinfo");
-    expect(footer).toHaveTextContent(
-      "Achevé d’afficher le mercredi 25 novembre 2026 à 21:04.",
-    );
+    expect(footer).toHaveTextContent("logiciel libre (AGPL-3.0)");
+    expect(footer).not.toHaveTextContent("Achevé");
     expect(
       within(footer).getByRole("link", { name: "Code source" }),
     ).toHaveAttribute("href", "https://example.org/src");

@@ -276,9 +276,9 @@ describe('home page', () => {
     ];
     render(Page);
     const hero = await screen.findByRole('region', { name: 'Vous en étiez là' });
-    expect(hero).toHaveTextContent(/42\s?% lu · sur Liseuse d’essai · avant-hier/);
+    expect(hero).toHaveTextContent(/42\s?% lu · sur l’appareil « Liseuse d’essai » · avant-hier/);
     const other = within(screen.getByRole('region', { name: 'Aussi en cours' }));
-    expect(other.queryByText(/% lu|sur |il y a/)).toBeNull();
+    expect(other.queryByText(/% lu|sur l’appareil|il y a/)).toBeNull();
   });
 
   // req: EF-LEC-008

@@ -2,8 +2,9 @@
 // the message of the framework or of the server) and, only when the server wrote one, the
 // identifier of the incident to report. An identifier invented here would point to nothing in the
 // logs of the server, so none is made up: the screen words itself differently without one.
-import type { HandleClientError } from '@sveltejs/kit/hooks';
-import { t } from '#lib/i18n/index.ts';
+import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
+import { showBoot } from '#lib/boot.ts';
+import { detectLanguage, setUiLanguage, t } from '#lib/i18n/index.ts';
 import { problemView } from '#lib/problems.ts';
 
 const MAX_ID = 128;
@@ -23,4 +24,11 @@ export const handleError: HandleClientError = (input) => {
   const requestId = incidentOf(input.error);
   console.error('screen failure', requestId ?? '', input.error);
   return requestId ? { message: t('problem.generic'), requestId } : { message: t('problem.generic') };
+};
+
+/** Before the shell asks the server anything: the page already says that it is opening. The language is
+ * the browser's until the profile's preference is known (the shell sets it as soon as it is). */
+export const init: ClientInit = () => {
+  setUiLanguage(detectLanguage(typeof navigator === 'undefined' ? undefined : navigator.languages));
+  showBoot();
 };

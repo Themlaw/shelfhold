@@ -91,6 +91,7 @@
     text-decoration: none;
     text-align: center;
     white-space: nowrap;
+    max-inline-size: 100%;
     border: var(--rule-hair) solid var(--color-rule-strong);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
@@ -100,6 +101,12 @@
       background-color var(--dur-1) var(--ease-out),
       border-color var(--dur-1) var(--ease-out),
       transform var(--dur-1) var(--ease-out);
+  }
+  /* a very narrow screen (a 200 % zoom): a long label goes to a second line rather than push the page sideways */
+  @media (max-width: 23rem) {
+    .btn {
+      white-space: normal;
+    }
   }
   .btn:hover {
     background: var(--color-surface-2);

@@ -67,14 +67,14 @@ describe('Library screen', () => {
       })
     );
     render(Page);
-    expect(await screen.findByText('3 œuvres')).toBeInTheDocument();
+    expect(await screen.findByText('3 livres')).toBeInTheDocument();
     expect(seen[0]?.searchParams.get('facets')).toBe('true');
     expect(seen[0]?.searchParams.has('series_id')).toBe(false);
 
     await user.selectOptions(screen.getByLabelText('Série'), SERIES_A.id);
     await waitFor(() => expect(seen.at(-1)?.searchParams.get('series_id')).toBe(SERIES_A.id));
     expect(seen.at(-1)?.searchParams.has('facets')).toBe(false); // the choices are kept
-    expect(await screen.findByText('1 œuvre')).toBeInTheDocument();
+    expect(await screen.findByText('1 livre')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Couvertures' })).getAllByRole('listitem')).toHaveLength(1);
 
     await user.selectOptions(screen.getByLabelText('Étagère'), SHELF.id);
@@ -90,7 +90,7 @@ describe('Library screen', () => {
       works(() => ({ items: [work(1), work(2)], total: 2, series: [SERIES_A], since: 's', removed: [] }))
     );
     render(Page);
-    expect(await screen.findByText('2 œuvres')).toBeInTheDocument();
+    expect(await screen.findByText('2 livres')).toBeInTheDocument();
     expect(screen.queryByLabelText('Étagère')).toBeNull();
     expect(screen.getByLabelText('Série')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -112,7 +112,7 @@ describe('Library screen', () => {
       works(() => ({ items: Array.from({ length: 24 }, (_, i) => work(i + 1)), total: 24, series: [], since: 's', removed: [] }))
     );
     const { container } = render(Page);
-    expect(await screen.findByText('24 œuvres')).toBeInTheDocument();
+    expect(await screen.findByText('24 livres')).toBeInTheDocument();
     const images = [...container.querySelectorAll('img')];
     expect(images).toHaveLength(24);
     for (const img of images) {
@@ -156,7 +156,7 @@ describe('Library screen', () => {
       }))
     );
     const { container } = render(Page);
-    expect(await screen.findByText('2 œuvres')).toBeInTheDocument();
+    expect(await screen.findByText('2 livres')).toBeInTheDocument();
     // every volume has its composed cover, with or without a picture over it
     expect(container.querySelectorAll('.cover[data-family]')).toHaveLength(2);
     expect(container.querySelectorAll('.cover[data-image="pending"]')).toHaveLength(1);
@@ -174,7 +174,7 @@ describe('Library screen', () => {
       works(() => ({ items: [work(1), work(2)], total: 2, series: SERIES, since: 's', removed: [] }))
     );
     render(Page);
-    expect(await screen.findByText('2 œuvres')).toBeInTheDocument();
+    expect(await screen.findByText('2 livres')).toBeInTheDocument();
     expect(seen[0]?.searchParams.get('sort')).toBe('title');
 
     await user.selectOptions(screen.getByLabelText('Trier par'), 'recent');
@@ -202,7 +202,7 @@ describe('Library screen', () => {
       }))
     );
     render(Page);
-    expect(await screen.findByText('1 œuvre')).toBeInTheDocument();
+    expect(await screen.findByText('1 livre')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Série'), SERIES_A.id);
     const chip = await screen.findByRole('button', { name: /Série : Saga claire/ });
     expect(goto).toHaveBeenLastCalledWith(expect.stringContaining(`?series=${SERIES_A.id}`), expect.anything());
@@ -226,10 +226,10 @@ describe('Library screen', () => {
       }))
     );
     render(Page);
-    expect(await screen.findByText('Œuvres 1 à 24 sur 60')).toBeInTheDocument();
+    expect(await screen.findByText('Livres 1 à 24 sur 60')).toBeInTheDocument();
     expect(seen[0]?.searchParams.get('limit')).toBe('24');
     await user.click(screen.getByRole('button', { name: 'Page suivante' }));
-    expect(await screen.findByText('Œuvres 25 à 48 sur 60')).toBeInTheDocument();
+    expect(await screen.findByText('Livres 25 à 48 sur 60')).toBeInTheDocument();
     expect(seen.at(-1)?.searchParams.get('offset')).toBe('24');
     expect(goto).toHaveBeenLastCalledWith(expect.stringMatching(/\?page=2$/), expect.anything());
   });
@@ -248,7 +248,7 @@ describe('Library screen', () => {
       })
     );
     render(Page);
-    await screen.findByText('2 œuvres');
+    await screen.findByText('2 livres');
     expect(seen[0]?.searchParams.has('q')).toBe(false);
     await user.type(screen.getByRole('searchbox', { name: 'Rechercher dans la bibliothèque' }), 'zzz');
     await waitFor(() => expect(seen.at(-1)?.searchParams.get('q')).toBe('zzz'));
@@ -257,7 +257,7 @@ describe('Library screen', () => {
     expect(await screen.findByText('Aucune Œuvre pour ce filtre')).toBeInTheDocument();
     expect(screen.getByText(/zzz/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Effacer' }));
-    await screen.findByText('2 œuvres');
+    await screen.findByText('2 livres');
     expect(seen.at(-1)?.searchParams.has('q')).toBe(false);
   });
 
@@ -273,7 +273,7 @@ describe('Library screen', () => {
         }))
       );
       const { unmount } = render(Page);
-      await screen.findByText('2 œuvres');
+      await screen.findByText('2 livres');
       const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href'));
       expect(hrefs).toContain('/oeuvre/W1');
       expect(hrefs).toContain('/oeuvre/W2'); // no file to read: the card still leads somewhere

@@ -1,26 +1,19 @@
 <script lang="ts">
-  // The colophon at the end of every screen, the way a book ends: a fleuron, when the page was
-  // printed, what it is set in, and the links that stay true everywhere: the reader-light
-  // version, and the source of the running version (ENF-LEG-012, AGPL section 13). A scheme
-  // other than http(s) is never turned into a link.
-  import { formatDate, t } from '#lib/i18n/index.ts';
+  // The colophon at the end of every screen, the way a book ends: a fleuron, what it is set in
+  // and under which licence, and the links that stay true everywhere: the reader-light version,
+  // and the source of the running version (ENF-LEG-012, AGPL section 13). A scheme other than
+  // http(s) is never turned into a link.
+  import { t } from '#lib/i18n/index.ts';
   import { FLEURON } from '../atoms/icons.ts';
   import Shapes from '../atoms/Shapes.svelte';
 
-  let {
-    sourceUrl,
-    printedAt = new Date(),
-    liteHref = '/lite'
-  }: { sourceUrl: string | null; printedAt?: Date; liteHref?: string | null } = $props();
+  let { sourceUrl, liteHref = '/lite' }: { sourceUrl: string | null; liteHref?: string | null } = $props();
 
   const safe = $derived(sourceUrl !== null && /^https?:\/\/[^\s]+$/i.test(sourceUrl) ? sourceUrl : null);
-  const day = $derived(formatDate(printedAt, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
-  const time = $derived(formatDate(printedAt, { hour: 'numeric', minute: '2-digit' }));
 </script>
 
 <footer class="colophon">
   <svg class="colophon__fleuron" viewBox="0 0 40 16" aria-hidden="true" focusable="false"><Shapes shapes={FLEURON} /></svg>
-  <p class="colophon__line">{t('ui.colophon.printed', { day, time })}</p>
   <p class="colophon__line">{t('ui.colophon.set_in')}</p>
   <p class="colophon__links">
     {#if liteHref}
@@ -56,9 +49,6 @@
   }
   .colophon__line {
     margin: 0;
-  }
-  .colophon__line + .colophon__line {
-    margin-top: var(--space-1);
   }
   .colophon__links {
     display: flex;
