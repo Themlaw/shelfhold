@@ -69,7 +69,8 @@ class RegroupOut(BaseModel):
     unreadable: int = 0
     series: int = 0  # applied: series made or joined
     done: list[RegroupDoneOut] = []
-    conflicts: list[RegroupConflictOut] = []  # a place already taken in the series: left where it was
+    # a place already taken in the series: left where it was
+    conflicts: list[RegroupConflictOut] = []
     remaining: int = 0  # applied: series a next call still has to do
 
 
