@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import getpass
 import json
 import sys
 from collections.abc import Callable, Iterator
@@ -261,7 +262,19 @@ _command = _channel(lockless=False)
 _revocation = _channel(lockless=True)  # sessions revoke, keys revoke: the emergency exits
 
 
+class PasswordMismatchError(ValueError):
+    """The two typings of a password at the terminal differ."""
+
+
 def _read_password(source: str) -> str:
+    """The password: the first line of a file, or of stdin for `-` (spaces kept, no newline).
+    When stdin is a terminal, a person is typing: ask for it without echo, twice, instead of
+    waiting on a blank line. A pipe or a file is read as it always was."""
+    if source == STDIN and sys.stdin.isatty():
+        first = getpass.getpass(t("admin.password_prompt"))
+        if first != getpass.getpass(t("admin.password_confirm_prompt")):
+            raise PasswordMismatchError
+        return first
     raw = sys.stdin.readline() if source == STDIN else Path(source).read_text(encoding="utf-8")
     lines = raw.splitlines()
     return lines[0] if lines else ""  # the first line, spaces kept; no newline
@@ -281,7 +294,9 @@ def _password_error(error: ValueError) -> str:
 def _with_password(args: argparse.Namespace) -> tuple[str | None, int]:
     try:
         return _read_password(args.password_file), 0
-    except (OSError, UnicodeDecodeError) as exc:
+    except PasswordMismatchError:
+        return None, _fail(t("admin.password_mismatch"))
+    except (OSError, UnicodeDecodeError, EOFError) as exc:
         return None, _fail(t("admin.password_unreadable", detail=exc))
 
 
