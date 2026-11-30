@@ -39,6 +39,28 @@ la renouvelle. `--path-map` déclare comment les dossiers de Kavita se voient c�
 carte, le dossier commun est le parent du dossier média de Kavita). Le même ajout se fait par
 `POST /api/v1/targets` depuis une session d'administrateur récente.
 
+**Avec une clé Kavita (recommandé).** Là où Kavita ne prend pas de mot de passe (connexion par
+OIDC), ou si vous préférez ne pas donner de mot de passe, collez une clé d'authentification
+(*Auth Key*) d'un compte administrateur, créée dans Kavita sous *Paramètres, Clients* :
+
+```sh
+shelfhold target add kavita --url https://kavita.example.lan --api-key-file kavita.key \
+    --accept-admin-risk
+```
+
+Shelfhold se connecte une fois avec cette clé (`POST /api/Account/login` avec `apiKey`), vérifie que
+le compte est administrateur, crée sa propre clé nommée qui expire, par le même chemin que l'échange
+par mot de passe, puis oublie la vôtre : elle n'est jamais enregistrée. Si la clé dédiée ne peut pas
+être créée, l'ajout est refusé (la vôtre n'est jamais gardée à sa place). `--user` n'est pas
+nécessaire (le compte est celui de la clé). `target rotate-key` accepte aussi `--api-key-file`. Avec
+un compte et un mot de passe sur un Kavita qui refuse les mots de passe, le refus est dit :
+« Votre Kavita n'accepte pas les mots de passe (connexion par OIDC) : utilisez une clé ».
+
+L'écran **Réglages, Destinations, Ajouter un lecteur** fait la même chose (Kavita, Komga,
+Calibre-Web Automated, Kobo, simple dossier, ou « aucun : je lis dans Shelfhold ») ; la fiche d'un
+lecteur revérifie, reconnecte et renouvelle la clé. `GET /api/v1/targets` donne à l'écran l'adresse,
+le compte, l'expiration de la clé et les dossiers de chaque lecteur, jamais un secret.
+
 ### Dossier natif
 
 Un dossier natif se déclare par `POST /api/v1/targets/native-folder` (une session
