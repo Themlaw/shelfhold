@@ -29,11 +29,12 @@ from shelfhold.acquisition.application.federated_search import (
     FederatedPage,
     SourceReport,
 )
-from shelfhold.catalog.public import search_page
+from shelfhold.catalog.public import SearchHit, search_page
 from shelfhold.identity.public import Credential, Principal, reader_scope
 from shelfhold.interfaces.http_api.auth import holds_admin_power, require_principal
 from shelfhold.interfaces.http_api.ops import refusals
 from shelfhold.interfaces.http_api.problems import ProblemError
+from shelfhold.library.public import cover_hash
 from shelfhold.ops import OpsServices
 
 __all__ = ["build_search_router"]
@@ -46,6 +47,15 @@ class SearchHitOut(BaseModel):
     work_id: str
     title: str
     kind: str
+    author: str | None = None  # the first of its contributors, when the metadata names one
+    cover_hash: str | None = None  # the address of its thumbnail (`/thumbnails/{hash}/{size}`)
+
+    @classmethod
+    def of(cls, hit: SearchHit) -> SearchHitOut:
+        return cls(
+            work_id=hit.work_id, title=hit.title, kind=hit.kind, author=hit.author,
+            cover_hash=cover_hash(hit.cover_ref) if hit.cover_ref else None,
+        )  # fmt: skip
 
 
 class SearchOut(BaseModel):
@@ -203,7 +213,7 @@ def build_search_router(
                 scope=reader_scope(connection, principal.user_id),
             )  # fmt: skip
         return SearchOut(
-            items=[SearchHitOut(work_id=h.work_id, title=h.title, kind=h.kind) for h in found.hits],
+            items=[SearchHitOut.of(h) for h in found.hits],
             total=found.total,
         )
 
@@ -221,9 +231,7 @@ def build_search_router(
                     connection, q, limit=limit, offset=offset,
                     scope=reader_scope(connection, principal.user_id),
                 )  # fmt: skip
-            local = [
-                SearchHitOut(work_id=h.work_id, title=h.title, kind=h.kind) for h in found.hits
-            ]
+            local = [SearchHitOut.of(h) for h in found.hits]
         return FamilyOut(
             items=[
                 FamilyItemOut(title=r.title, action=r.action, request_ref=r.request_ref)
