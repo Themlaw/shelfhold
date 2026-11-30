@@ -122,7 +122,9 @@ def test_wizard_screens_say_nothing_that_is_not_in_the_catalogue() -> None:
     catalog = json.loads(CATALOG.read_text("utf-8"))
     for path in (QUICK, LIST):
         source = path.read_text("utf-8")
-        markup = re.sub(r"\{[^{}]*(\{[^{}]*\}[^{}]*)*\}", "", source.split("</script>", 1)[1])
+        markup = source.split("</script>", 1)[1]
+        markup = re.sub(r"<style[^>]*>.*?</style>", "", markup, flags=re.S)  # a style is no text
+        markup = re.sub(r"\{[^{}]*(\{[^{}]*\}[^{}]*)*\}", "", markup)
         typed = [n.strip() for n in re.findall(r">([^<>]+)<", markup) if re.search(r"[^\W\d_]", n)]
         assert typed == [], (path.name, typed)
         keys = re.findall(r"\bt\(\s*['\"]([a-z_.]+)['\"]", source)
