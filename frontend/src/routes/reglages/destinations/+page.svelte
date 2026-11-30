@@ -10,6 +10,8 @@
   // field before the request goes and is never kept (the job is handed it in memory, once).
   import { onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
+  import { listTargets } from '#lib/admin/api.ts';
+  import { readerName, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import TypedConfirm from '#lib/components/TypedConfirm.svelte';
@@ -30,6 +32,7 @@
     id: string;
     shelf_name: string;
     target_id: string;
+    target_kind?: string; // the kind of server: « Détacher » is Kavita's alone
     root_subpath: string;
     sync_progress?: boolean; // M4 L46: the progress sync of the binding
     can_sync_progress?: boolean; // only a destination that keeps a reading position per account
@@ -63,6 +66,7 @@
     'detach:tombstone_journal_erased': 'destinations.warn.detach_tombstone_journal_erased'
   };
   let destinations = $state<Destination[]>([]);
+  let targets = $state<TargetRow[]>([]);
   let adminOnly = $state(false);
   let loaded = $state(false);
   let notice = $state<{ text: string; kind: 'status' | 'alert' } | null>(null);
@@ -118,6 +122,11 @@
       return;
     }
     destinations = (data as { items: Destination[] }).items;
+    try {
+      targets = (await listTargets()).items;
+    } catch {
+      targets = []; // the shelves' bindings stand without the servers' list
+    }
   }
 
   /** The progress sync of a binding (M4 L46, EF-LEC-014): a reserved action, so the fresh-session
@@ -308,7 +317,13 @@
     title={t('destinations.title')}
     crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: t('destinations.title') }]}
     lede={t('destinations.lede')}
-  />
+  >
+    {#snippet actions()}
+      {#if loaded && !adminOnly}
+        <Button href="/reglages/destinations/ajouter" variant="primary" icon="plus">{t('destinations.add')}</Button>
+      {/if}
+    {/snippet}
+  </PageHead>
   {#if adminOnly}
     <Alert tone="danger" title={notice?.text ?? ''} live="assertive" />
   {:else if !loaded}
@@ -317,8 +332,28 @@
       <Skeleton shape="block" /><Skeleton /><Skeleton short />
     </div>
   {:else}
+    {#if targets.length > 0}
+      <section aria-labelledby="readers-h" class="readers">
+        <h2 id="readers-h">{t('destinations.readers')}</h2>
+        <ul class="entries">
+          {#each targets as target (target.id)}
+            <li class="reader">
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+              <a href={`/reglages/destinations/${encodeURIComponent(target.id)}`}>{target.name}</a>
+              <span class="hint">{readerName(target.kind)}</span>
+              {#if target.waiting_state}<span class="hint">{waitingLabel(target.waiting_state)}</span>{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
     {#if destinations.length === 0}
-      <EmptyState title={t('destinations.empty')} />
+      <EmptyState title={t('destinations.empty')}>
+        {t('destinations.empty_help')}
+        {#snippet actions()}
+          <Button href="/reglages/destinations/ajouter" variant="primary" icon="plus">{t('destinations.add')}</Button>
+        {/snippet}
+      </EmptyState>
     {:else}
       <ul class="entries destinations">
         {#each destinations as dest (dest.id)}
@@ -336,11 +371,15 @@
             {/if}
             <div class="dest__actions">
               <Button variant="danger-ghost" size="sm" onclick={() => startRemove(dest)}>{t('destinations.remove')}</Button>
-              <Button size="sm" aria-describedby="scope-{dest.id}" onclick={() => startDetach(dest)}>
-                {t('destinations.detach')}
-              </Button>
+              {#if dest.target_kind === 'kavita'}
+                <Button size="sm" aria-describedby="scope-{dest.id}" onclick={() => startDetach(dest)}>
+                  {t('destinations.detach')}
+                </Button>
+              {/if}
             </div>
-            <small class="dest__scope hint" id="scope-{dest.id}">{t('destinations.detach.scope', { names: concerned(dest) })}</small>
+            {#if dest.target_kind === 'kavita'}
+              <small class="dest__scope hint" id="scope-{dest.id}">{t('destinations.detach.scope', { names: concerned(dest) })}</small>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -467,6 +506,17 @@
 </main>
 
 <style>
+  .readers {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .reader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-2) 0;
+  }
   .dest {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;

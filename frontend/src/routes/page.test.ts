@@ -367,7 +367,7 @@ describe('home page', () => {
     const section = await screen.findByRole('region', { name: 'Mes demandes' });
     const rows = await within(section).findAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringContaining('Disponible dans Kavita'),
+      expect.stringContaining('Disponible'),
       expect.stringContaining('En préparation'),
       expect.stringContaining('En attente')
     ]);
@@ -385,7 +385,7 @@ describe('home page', () => {
     requests = [request('a', 'arrived', 'available', 'javascript:alert(1)')];
     render(Page);
     const section = await screen.findByRole('region', { name: 'Mes demandes' });
-    await within(section).findByText('Disponible dans Kavita');
+    await within(section).findByText('Disponible');
     expect(within(section).queryByRole('link', { name: 'Ouvrir dans Kavita' })).toBeNull();
   });
 
@@ -399,7 +399,7 @@ describe('home page', () => {
     const calls = requestCalls;
     requests = [request('a', 'arrived', 'available', KAVITA)];
     FakeSource.all[0]!.emit('ops.request_arrived');
-    expect(await screen.findByText('Disponible dans Kavita')).toBeInTheDocument();
+    expect(await screen.findByText('Disponible')).toBeInTheDocument();
     expect(requestCalls).toBeGreaterThan(calls);
     // a resync reloads, then reopens the stream at the head
     FakeSource.all[0]!.emit('resync_required');

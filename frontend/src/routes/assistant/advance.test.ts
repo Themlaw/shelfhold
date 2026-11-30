@@ -67,6 +67,7 @@ describe('Assistant : le passage d\'un écran au suivant', () => {
     render(KavitaScreen);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(t('admin.wizard.kavita.url')), 'http://kavita:5000');
+    await user.click(screen.getByRole('radio', { name: /Avec un compte et son mot de passe/ }));
     await user.type(screen.getByLabelText("Nom d'utilisateur Kavita"), 'admin');
     await user.type(screen.getByLabelText('Mot de passe Kavita'), 'synthetic-kavita-password');
     await user.type(
@@ -102,6 +103,7 @@ describe('Assistant : le passage d\'un écran au suivant', () => {
     render(KavitaScreen);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(t('admin.wizard.kavita.url')), 'http://kavita:5000');
+    await user.click(screen.getByRole('radio', { name: /Avec un compte et son mot de passe/ }));
     await user.type(screen.getByLabelText("Nom d'utilisateur Kavita"), 'admin');
     await user.type(screen.getByLabelText('Mot de passe Kavita'), 'synthetic-kavita-password');
     await user.click(screen.getByRole('checkbox', { name: /J'ai compris/ }));

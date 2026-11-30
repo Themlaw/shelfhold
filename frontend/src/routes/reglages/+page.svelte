@@ -3,6 +3,8 @@
   // it is locked (set by the environment or fixed by this release) and whether it is secret. The
   // screen draws that and decides nothing, so a new setting needs no change here.
   import { onMount } from 'svelte';
+  import { listTargets } from '#lib/admin/api.ts';
+  import { client } from '#lib/api/client.gen.ts';
   import { me, oidcIdentities, readConfig, patchConfig } from '#lib/api/index.ts';
   import type { ConfigRow } from '#lib/api/types.gen.ts';
   import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
@@ -27,6 +29,9 @@
   let role = $state('');
   let canChangePassword = $state(false);
   let providerConfigured = $state<boolean | null>(null);
+  // Is there a Kavita to speak of? null while unknown (the links stay: the server refuses what is not
+  // for this role, and the next screen says it)
+  let hasKavita = $state<boolean | null>(null);
   let loaded = $state(false);
   let failed = $state(false);
   let message = $state('');
@@ -68,6 +73,24 @@
       role = '';
     }
     if (role === 'child') return; // the provider link is refused to a child: nothing to ask
+    try {
+      const own = (await me({ throwOnError: true })).data.id;
+      const { data } = await client.get({
+        url: '/api/v1/profiles/{user_id}/kavita-destinations',
+        path: { user_id: own },
+        throwOnError: true
+      });
+      hasKavita = ((data as { items?: unknown[] }).items ?? []).length > 0;
+    } catch {
+      hasKavita = null;
+    }
+    if (role === 'admin') {
+      try {
+        hasKavita = (await listTargets()).items.some((row) => row.kind === 'kavita');
+      } catch {
+        /* keep what the profile's own answer said */
+      }
+    }
     try {
       providerConfigured = (await oidcIdentities({ throwOnError: true })).data.configured_issuer != null;
     } catch {
@@ -141,21 +164,23 @@
       entries.push({ href: '/compte/mot-de-passe', label: t('password.title'), icon: 'lock' });
     }
     if (role !== 'child') {
-      entries.push({ href: '/reglages/compte-kavita', label: t('kavita.title'), icon: 'plug' });
+      if (hasKavita !== false) {
+        entries.push({ href: '/reglages/compte-kavita', label: t('kavita.title'), icon: 'plug' });
+      }
       if (providerConfigured !== false) {
         entries.push({ href: '/reglages/compte/oidc', label: t('oidc.title'), icon: 'key' });
       }
     }
     return entries;
   });
-  const ADMIN: { title: string; entries: Entry[] }[] = [
+  const admin = $derived.by((): { title: string; entries: Entry[] }[] => [
     {
       title: t('settings.group.library'),
       entries: [
         { href: '/reglages/profils', label: t('settings.link.profiles'), icon: 'users' },
         { href: '/reglages/etageres', label: t('shelves.title'), icon: 'books' },
         { href: '/reglages/destinations', label: t('destinations.title'), icon: 'send' },
-        { href: '/reglages/adoption', label: t('settings.link.adoption'), icon: 'inbox' },
+        ...(hasKavita === false ? [] : [{ href: '/reglages/adoption', label: t('settings.link.adoption'), icon: 'inbox' as IconName }]),
         { href: '/a-classer', label: t('settings.link.to_rate'), icon: 'stamp' },
         { href: '/corbeille', label: t('settings.link.trash'), icon: 'trash' }
       ]
@@ -178,7 +203,7 @@
         { href: '/appareils/jetons', label: t('settings.link.device_tokens'), icon: 'key' }
       ]
     }
-  ];
+  ]);
 
   const groups = $derived.by(() => {
     const grouped: Record<ConfigRow['level'], ConfigRow[]> = {
@@ -205,7 +230,7 @@
   <nav aria-label={t('settings.mine')} class="hub">
     <h2 class="visually-hidden">{t('settings.mine')}</h2>
     {#if !adminOnly}
-      {#each ADMIN as group (group.title)}
+      {#each admin as group (group.title)}
         <section class="hub__group">
           <h3>{group.title}</h3>
           <ul>

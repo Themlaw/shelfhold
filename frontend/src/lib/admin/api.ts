@@ -1,0 +1,51 @@
+// The calls of the sources and readers screens, kept in one place: each throws the problem the
+// server answered (so the screens triage it the same way) and sends the CSRF header.
+import { client } from '#lib/api/client.gen.ts';
+import { csrfToken } from '#lib/passkeys.ts';
+import type { SettingsOut } from './sources.ts';
+import type { SourceRow } from './sources.ts';
+import type { TargetRow } from './readers.ts';
+
+type Verb = 'get' | 'post' | 'put' | 'patch' | 'delete';
+
+async function send<T>(verb: Verb, url: string, body?: unknown): Promise<T> {
+  const { data, error } = await (client[verb] as (o: unknown) => Promise<{ data?: unknown; error?: unknown }>)({
+    url,
+    ...(verb === 'get' ? {} : { headers: { 'X-CSRF-Token': csrfToken() } }),
+    ...(body === undefined ? {} : { body }),
+    throwOnError: false
+  });
+  if (error) throw error;
+  return data as T;
+}
+
+const enc = encodeURIComponent;
+
+export const listSources = () => send<{ items: SourceRow[] }>('get', '/api/v1/sources');
+export const readSettings = (key: string) => send<SettingsOut>('get', `/api/v1/sources/${enc(key)}/settings`);
+export const patchSettings = (key: string, values: Record<string, unknown>) =>
+  send<SettingsOut>('patch', `/api/v1/sources/${enc(key)}/settings`, { values });
+export const putSecret = (key: string, name: string, value: string) =>
+  send<unknown>('put', `/api/v1/sources/${enc(key)}/secrets/${enc(name)}`, { value });
+export const deleteSecret = (key: string, name: string) =>
+  send<unknown>('delete', `/api/v1/sources/${enc(key)}/secrets/${enc(name)}`);
+export const putCookies = (key: string, cookies: Record<string, string>) =>
+  send<unknown>('put', `/api/v1/sources/${enc(key)}/cookies`, { cookies });
+export const recheckSuwayomi = () => send<unknown>('post', '/api/v1/sources/suwayomi/recheck');
+export const reconnectSuwayomi = () => send<unknown>('post', '/api/v1/sources/suwayomi/reconnect');
+export const confirmRoles = () => send<{ confirmed: boolean }>('post', '/api/v1/sources/suwayomi/confirm-roles');
+export const markFamily = (sourceKeys: string[]) =>
+  send<{ family: string[] }>('put', '/api/v1/setup/sources/family', { source_keys: sourceKeys });
+
+export const listTargets = () => send<{ items: TargetRow[] }>('get', '/api/v1/targets');
+export const addFolderTarget = (kind: 'cwa' | 'kobo' | 'native-folder', name: string, pathMap: unknown[]) =>
+  send<{ id: string }>('post', `/api/v1/targets/${kind}`, { name, path_map: pathMap });
+export const addKomga = (name: string, url: string, apiKey: string) =>
+  send<{ id: string }>('post', '/api/v1/targets/komga', { name, url, api_key: apiKey });
+export const recheckTarget = (id: string) =>
+  send<{ cleared: string[]; denied: string[] }>('post', `/api/v1/targets/${enc(id)}/recheck`);
+export const reconnectTarget = (id: string) => send<unknown>('post', `/api/v1/targets/${enc(id)}/reconnect`);
+export const rotateKey = (id: string, body: { password: string } | { api_key: string }) =>
+  send<unknown>('post', `/api/v1/targets/${enc(id)}/rotate-key`, body);
+export const setSyncProgress = (destinationId: string, enabled: boolean) =>
+  send<unknown>('post', `/api/v1/destinations/${enc(destinationId)}/sync-progress`, { enabled });

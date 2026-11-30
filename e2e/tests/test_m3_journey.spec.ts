@@ -137,6 +137,8 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   // the account screen has nothing to ask of the administrator: it moves on by itself
   await expect(page.getByRole('heading', { name: 'Connexion à Kavita', level: 2 })).toBeVisible();
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');
+  // the key is the recommended way; this journey uses the account, the second one
+  await page.getByRole('radio', { name: /Avec un compte et son mot de passe/ }).check();
   await page.getByLabel("Nom d'utilisateur Kavita").fill(KAVITA_USER);
   await page.getByLabel('Mot de passe Kavita').fill(KAVITA_PASSWORD);
   // the simulated Kavita sees the whole volume at the same path: the map the administrator gives

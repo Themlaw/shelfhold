@@ -44,8 +44,14 @@ const refuse = () =>
     )
   );
 // who is asking, and whether the instance has a provider to link
-const as = (role: string, issuer: string | null = 'https://id.example') =>
+const as = (role: string, issuer: string | null = 'https://id.example', kavita = true) =>
   server.use(
+    http.get(`${BASE}/api/v1/profiles/u1/kavita-destinations`, () =>
+      HttpResponse.json({ items: kavita ? [{ id: 'd1', linked: false }] : [] })
+    ),
+    http.get(`${BASE}/api/v1/targets`, () =>
+      HttpResponse.json({ items: kavita ? [{ id: 'T1', name: 'kavita', kind: 'kavita' }] : [{ id: 'T2', name: 'dossier', kind: 'native-folder' }] })
+    ),
     http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'u1', role, username: 'x', nav: [] })),
     http.get(`${BASE}/api/v1/auth/oidc/identities`, () =>
       HttpResponse.json({ configured_issuer: issuer, last_unlinked: null, items: [] })
@@ -212,6 +218,30 @@ describe('Réglages', () => {
     expect(screen.queryByRole('link', { name: /fournisseur/i })).toBeNull();
     expect(screen.queryByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeNull();
     expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  // req: EF-UX-009
+  it('shows « Mon compte Kavita » only when a Kavita destination exists', async () => {
+    as('member', 'https://id.example', false);
+    refuse();
+    render(Page);
+    await screen.findByRole('link', { name: /Apparence/ });
+    expect(screen.queryByRole('link', { name: /Kavita/ })).toBeNull();
+  });
+
+  // req: EF-UX-009
+  it('shows the adoption of a Kavita library only to an admin who has a Kavita', async () => {
+    as('admin', 'https://id.example', false);
+    serve([]);
+    const without = render(Page);
+    await screen.findByRole('link', { name: /Destinations/ });
+    expect(screen.queryByRole('link', { name: /Adopter/ })).toBeNull();
+    without.unmount();
+    server.resetHandlers();
+    as('admin', 'https://id.example', true);
+    serve([]);
+    render(Page);
+    expect(await screen.findByRole('link', { name: /Adopter/ })).toBeInTheDocument();
   });
 
   // req: EF-UX-009

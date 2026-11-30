@@ -34,6 +34,7 @@ const destination = (over: Record<string, unknown> = {}) => ({
   shelf_id: "01JSHLF000000000000000000A",
   shelf_name: "Manga",
   target_id: TARGET,
+  target_kind: "kavita",
   root_subpath: "manga/",
   transport: "tree",
   adopted: true,
@@ -124,9 +125,12 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const list = (items: unknown[] = [destination()]) =>
+const list = (items: unknown[] = [destination()], targets: unknown[] = []) =>
   server.use(
     http.get(`${BASE}/api/v1/destinations`, () => HttpResponse.json({ items })),
+    http.get(`${BASE}/api/v1/targets`, () =>
+      HttpResponse.json({ items: targets }),
+    ),
   );
 const reauthConfirm = () =>
   within(
@@ -146,6 +150,34 @@ const reauthWith = (counter: { n: number }) =>
   });
 
 describe("Destinations", () => {
+  // req: EF-EXP-031
+  it("offers « Détacher » for a Kavita destination only, and no detachment for a folder", async () => {
+    list([destination({ id: "D2", target_kind: "native-folder", shelf_name: "Dépôt", root_subpath: "depot/" })]);
+    render(Page);
+    const li = (await screen.findByText(/depot\//)).closest("li") as HTMLElement;
+    expect(within(li).getByRole("button", { name: "Retirer" })).toBeTruthy();
+    expect(within(li).queryByRole("button", { name: "Détacher Kavita" })).toBeNull();
+  });
+
+  // req: EF-UX-001
+  it("says what a reader is and offers to add one when there is none", async () => {
+    list([]);
+    render(Page);
+    expect(await screen.findByText(/Un lecteur reçoit les livres/)).toBeTruthy();
+    const links = screen.getAllByRole("link", { name: "Ajouter un lecteur" });
+    expect(links.length).toBeGreaterThan(0);
+    expect(links[0]).toHaveAttribute("href", "/reglages/destinations/ajouter");
+  });
+
+  // req: EF-UX-001
+  it("lists the readers with a link to the sheet of each", async () => {
+    list([], [{ id: "T9", name: "salon", kind: "komga", partitioning: "none", url: null, account: null, key_expires_at: null, waiting_state: "auth_expired", version: null, roots: [], shelves: [] }]);
+    render(Page);
+    const link = await screen.findByRole("link", { name: "salon" });
+    expect(link).toHaveAttribute("href", "/reglages/destinations/T9");
+    expect(screen.getByText("Connexion expirée")).toBeTruthy();
+  });
+
   // req: EF-EXP-031
   it("lists the destinations with their shelf and two actions each, and calls nothing else", async () => {
     list();
