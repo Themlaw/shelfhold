@@ -90,7 +90,6 @@
   );
   // the ceiling follows the role: the text and the field are about the chosen one
   const newChild = $derived(newRole === 'child');
-  const newErrors = $derived(Boolean(newNameError || newPasswordError || newAgeError || newFormError));
 
   // a correction clears the complaint about it
   $effect(() => {
