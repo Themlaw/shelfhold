@@ -1010,6 +1010,7 @@
   "deviceTokens.method_binary": "In KOReader, set the document matching method to “binary” (not “filename”).",
   "deviceTokens.single_server": "An e-reader has one sync server: pointed at Shelfhold, files taken elsewhere (for example from Kavita's catalogue) are no longer synchronised.",
   "deviceTokens.in_clear": "The secret stays in clear in KOReader's OPDS settings. If the e-reader is lost, revoke its token: it is the only remedy.",
+  "deviceTokens.created_for": "E-reader created for {name}. Note this secret: it will not be shown again.",
   "deviceTokens.once_title": "Write this secret down now",
   "deviceTokens.once_note": "It will never be shown again. Shelfhold keeps no copy of it.",
   "deviceTokens.identifier": "Identifier (user name)",

@@ -1010,6 +1010,7 @@
   "deviceTokens.method_binary": "Dans KOReader, réglez la méthode de reconnaissance des documents sur « binaire » (et non « nom de fichier »).",
   "deviceTokens.single_server": "Une liseuse n'a qu'un serveur de synchronisation : pointée vers Shelfhold, les fichiers pris ailleurs (par exemple sur le catalogue de Kavita) ne sont plus synchronisés.",
   "deviceTokens.in_clear": "Le secret reste en clair dans les réglages OPDS de KOReader. Si la liseuse est perdue, révoquez son jeton : c'est la seule parade.",
+  "deviceTokens.created_for": "Liseuse créée pour {name}. Notez ce secret : il ne sera plus affiché.",
   "deviceTokens.once_title": "Notez ce secret maintenant",
   "deviceTokens.once_note": "Il ne sera plus jamais affiché. Shelfhold n'en garde pas de copie.",
   "deviceTokens.identifier": "Identifiant (nom d'utilisateur)",

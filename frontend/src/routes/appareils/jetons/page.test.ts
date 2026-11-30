@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
 
@@ -233,5 +233,40 @@ describe('Connecter une liseuse', () => {
     );
     render(Page);
     expect(await screen.findByText(/servie en HTTP simple/)).toBeInTheDocument();
+  });
+
+  // req: EF-UX-004
+  it('brings the secret into view with the focus, says whom it is for, and pairs once however many clicks', async () => {
+    serve('admin');
+    let pairs = 0;
+    server.use(
+      http.post(`${BASE}/api/v1/device-tokens`, async () => {
+        pairs += 1;
+        await new Promise((done) => setTimeout(done, 30));
+        return HttpResponse.json(
+          { public_id: 'abcd2345', secret: SECRET, subject_user_id: 'm1', expires_at: null, device_id: 'd1' },
+          { status: 201 }
+        );
+      })
+    );
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(Page);
+    const button = await screen.findByRole('button', { name: 'Créer le jeton' });
+    await userEvent.dblClick(button);
+    await screen.findByTestId('secret');
+    expect(pairs).toBe(1);
+    expect(screen.getByText('Liseuse créée pour mum. Notez ce secret : il ne sera plus affiché.')).toBeInTheDocument();
+    const frame = screen.getByTestId('secret').closest('.secret') as HTMLElement;
+    await waitFor(() => expect(document.activeElement).toBe(frame));
+    expect(scrolled).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' }); // never a smooth scroll
+  });
+
+  // req: EF-UX-004
+  it('proposes the first real device type, not « Autre », by default', async () => {
+    serve('member');
+    render(Page);
+    const select = (await screen.findByRole('combobox', { name: /Type d'appareil/ })) as HTMLSelectElement;
+    expect(select.value).toBe('koreader');
   });
 });
