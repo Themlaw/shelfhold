@@ -2292,7 +2292,7 @@
   "admin.keys.revoke_title": "Revoke “{name}”?",
   "admin.keys.revoke_message": "It stops working at once and cannot be restored.",
   "admin.keys.revoked": "The key “{name}” is revoked.",
-  "admin.keys.revoked_count": "{count} key(s) already revoked, not listed.",
+  "admin.keys.revoked_count": "{count, plural, one {# key already revoked, not listed.} other {# keys already revoked, not listed.}}",
   "admin.import.flatten_check": "See what would be gathered",
   "admin.import.flatten_nothing": "Nothing to gather: every imported file is already in its series.",
   "admin.import.flatten_plan": "{series, plural, one {# series} other {# series}} to make, {works, plural, one {# work gathered} other {# works gathered}}.",

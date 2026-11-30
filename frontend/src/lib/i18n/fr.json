@@ -2292,7 +2292,7 @@
   "admin.keys.revoke_title": "Révoquer « {name} » ?",
   "admin.keys.revoke_message": "Elle cesse de fonctionner tout de suite et ne peut pas être rétablie.",
   "admin.keys.revoked": "La clé « {name} » est révoquée.",
-  "admin.keys.revoked_count": "{count} clé(s) déjà révoquée(s), non listée(s).",
+  "admin.keys.revoked_count": "{count, plural, one {# clé déjà révoquée, non listée.} other {# clés déjà révoquées, non listées.}}",
   "admin.import.flatten_check": "Voir ce qui serait regroupé",
   "admin.import.flatten_nothing": "Rien à regrouper : chaque fichier importé est déjà dans sa série.",
   "admin.import.flatten_plan": "{series, plural, one {# série} other {# séries}} à faire, {works, plural, one {# œuvre regroupée} other {# œuvres regroupées}}.",
