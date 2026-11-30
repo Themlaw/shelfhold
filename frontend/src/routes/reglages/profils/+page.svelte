@@ -2,7 +2,7 @@
   // Profile screens (EF-USR-001, EF-USR-016): the administrator's, nobody else's. The server is the
   // gate (a member, a child and a key are refused, a stale session is asked to prove again); this
   // screen only shows what it was given and asks for the password in place when told to.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import {
     createProfile,
     listProfiles,
@@ -69,6 +69,8 @@
   let newName = $state('');
   let newPassword = $state('');
   let newPasswordError = $state<string | null>(null);
+  let newFormError = $state<string | null>(null);
+  let newForm = $state<HTMLFormElement | null>(null);
   let newRole = $state<(typeof ROLES)[number]>('member');
   let newAge = $state<number | null>(null);
   let newCanRate = $state(false);
@@ -176,6 +178,7 @@
     failed = false;
     message = '';
     newPasswordError = null;
+    newFormError = null;
     try {
       const { data: made } = await createProfile({
         headers: headers(),
@@ -194,7 +197,7 @@
       selectedId = made.id;
       creating = false;
       await load();
-      message = t('profiles.created');
+      message = t('profiles.created', { name: made.username });
     } catch (error) {
       if (needsReauth(error)) {
         retry = () => doCreate();
@@ -204,16 +207,26 @@
       const reason = problemOf(error).reason;
       if (reason === 'password_too_short') {
         newPasswordError = t('profiles.password_too_short');
-        message = t('profiles.password_too_short');
       } else if (reason === 'password_too_long') {
         newPasswordError = t('profiles.password_too_long');
-        message = t('profiles.password_too_long');
       } else {
-        newPasswordError = t('profiles.refused');
-        message = t('profiles.refused');
+        newFormError = t('profiles.refused');
       }
+      newFormError = newFormError ?? newPasswordError;
       failed = true;
     }
+  }
+
+  // The form opens under the list, often out of sight: bring it in view and put the focus on its first field.
+  function openForm(): void {
+    creating = true;
+    newPasswordError = null;
+    newFormError = null;
+    message = '';
+    void tick().then(() => {
+      newForm?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      newForm?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    });
   }
 
   function create(event: SubmitEvent): void {
@@ -294,10 +307,17 @@
     </div>
     {#if loaded && !adminOnly && !(failed && profiles.length === 0)}
       <div class="page-head__actions">
-        <Button variant="primary" icon="plus" onclick={() => { creating = true; newPasswordError = null; message = ''; }}>{t('profiles.new')}</Button>
+        <Button variant="primary" icon="plus" onclick={openForm}>{t('profiles.new')}</Button>
       </div>
     {/if}
   </div>
+
+
+  {#if message && loaded && !adminOnly && !(failed && profiles.length === 0)}
+    <div class="notice">
+      <Alert tone={failed ? 'danger' : 'success'} title={message} live={failed ? 'assertive' : 'polite'} />
+    </div>
+  {/if}
 
   {#if !loaded}
     <div aria-busy="true">
@@ -378,7 +398,7 @@
           <h2 id="profiles-new">{t('profiles.new')}</h2>
         </div>
         <p class="hint">{t('profiles.new_help')}</p>
-        <form class="new" onsubmit={create} aria-labelledby="profiles-new">
+        <form class="new" bind:this={newForm} onsubmit={create} aria-labelledby="profiles-new">
           <Field label={t('profiles.name')} required>
             {#snippet children(control)}<Input {...control} bind:value={newName} autocomplete="off" />{/snippet}
           </Field>
@@ -392,10 +412,11 @@
               <Select {...control} bind:value={newRole} options={ROLES.map((value) => ({ value, label: roleName(value) }))} />
             {/snippet}
           </Field>
-          <Field label={t('profiles.age')}>
+          <Field label={t('profiles.age')} hint={t('profiles.age_field_help')}>
             {#snippet children(control)}<Input {...control} type="number" min="0" bind:value={newAge} width="short" />{/snippet}
           </Field>
           <Checkbox bind:checked={newCanRate} label={t('profiles.can_rate')} />
+          {#if newFormError}<Alert tone="danger" title={newFormError} live="assertive" />{/if}
           <!-- direct children of the form: on a phone the main action of a long form stays in reach -->
           <Button type="submit" variant="primary" icon="plus" class="main-action new__submit">{t('profiles.create')}</Button>
           <Button variant="ghost" class="new__cancel" onclick={() => (creating = false)}>{t('profiles.cancel')}</Button>
@@ -424,6 +445,7 @@
                 value={profile.max_age_rating}
                 onchange={(age) => update(profile, { max_age_rating: age })}
               />
+              {#if counts}<p class="hint">{t('profiles.age_counts_help')}</p>{/if}
             </SettingRow>
           {:else}
             <div class="settings__row">
@@ -489,11 +511,6 @@
     <ReauthPrompt methods={reauthMethods} ondone={afterReauth} oncancel={cancelReauth} />
   {/if}
 
-  {#if message && loaded && !adminOnly && !(failed && profiles.length === 0)}
-    <div class="notice">
-      <Alert tone={failed ? 'danger' : 'success'} title={message} live={failed ? 'assertive' : 'polite'} />
-    </div>
-  {/if}
 </main>
 
 {#if removing}
