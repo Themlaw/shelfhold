@@ -175,12 +175,11 @@ def fold_work(connection: Connection, *, keep_id: str, drop_id: str, now: dateti
     have = {r.series_id for r in _series_of(connection, keep_id)}
     members = catalog.series_member
     for member in _series_of(connection, drop_id):
-        if member.series_id in have:
-            connection.execute(sa.delete(members).where(members.c.work_id == drop_id))
+        this = [members.c.work_id == drop_id, members.c.series_id == member.series_id]
+        if member.series_id in have:  # already there: only this membership goes
+            connection.execute(sa.delete(members).where(*this))
         else:
-            connection.execute(
-                sa.update(members).where(members.c.work_id == drop_id).values(work_id=keep_id)
-            )
+            connection.execute(sa.update(members).where(*this).values(work_id=keep_id))
     values: dict[str, object] = {"is_adult": bool(keep.is_adult or drop.is_adult)}
     if merged is not None:
         values["age_rating"], values["age_x"] = to_columns(merged)
