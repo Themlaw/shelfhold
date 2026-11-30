@@ -94,6 +94,25 @@ export function toView(out: PublicationOut): PublicationView {
   };
 }
 
+/** The place the server kept, as the engine of this book can take it, else `null` (a place of another
+ * kind of book, a book whose number of pages changed, a malformed one: the book opens at its start).
+ * What the server stores is never believed as it comes: only the closed fields are read. */
+export function usableLocator(raw: unknown, view: PublicationView): Locator | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const found = raw as Record<string, unknown>;
+  if (found.v !== 1) return null;
+  if (view.kind === 'pages') {
+    const { index, count } = found;
+    if (found.type !== 'page' || !Number.isInteger(index) || !Number.isInteger(count)) return null;
+    if (count !== view.pages.length || (index as number) < 0 || (index as number) >= view.pages.length) return null;
+    return { v: 1, type: 'page', index: index as number, count: count as number };
+  }
+  const { cfi, totalProgression, filter } = found;
+  if (found.type !== 'cfi' || typeof cfi !== 'string' || !cfi.startsWith('epubcfi(') || typeof filter !== 'string') return null;
+  if (typeof totalProgression !== 'number' || !(totalProgression >= 0 && totalProgression <= 1)) return null;
+  return { v: 1, type: 'cfi', cfi, totalProgression, filter };
+}
+
 export type KeyAction = 'next' | 'previous';
 
 /** What a key does in a paged book: the arrows follow the reading direction, never the numbers. */

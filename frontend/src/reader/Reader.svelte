@@ -11,7 +11,7 @@
   // a comfort change is asked its portée — « pour cet appareil » ou « partout » — and the tab
   // order is the ADR's: the bar, the content, then the pagination.
   import { onDestroy, onMount } from 'svelte';
-  import { me as loadMe, readerPublication, readerPutPosition, readerPutSettings, readerSettings, workSheet } from '#lib/api/index.ts';
+  import { me as loadMe, readerPosition, readerPublication, readerPutPosition, readerPutSettings, readerSettings, workSheet } from '#lib/api/index.ts';
   import OfflineKeep from '#lib/offline/OfflineKeep.svelte';
   import { offlineStore } from '#lib/offline/runtime.ts';
   import { createQueueingPut } from '#lib/offline/sync.ts';
@@ -24,6 +24,7 @@
   import { checkReaderCsp, type GuardVerdict } from '#lib/reader/csp-guard.ts';
   import {
     toView,
+    usableLocator,
     type Locator,
     type PublicationView,
     type ReaderEngine,
@@ -71,8 +72,18 @@
     /** The check of the policy in force; replaced by the tests, which have none. */
     guard?: () => Promise<GuardVerdict>;
     browser?: Browser | null;
+    /** Where the reader goes when it is left; replaced by the tests, which have no page to leave. */
+    navigate?: (address: string) => void;
   }
-  let { carrierType, carrierId, scope, from = null, guard = () => checkReaderCsp(), browser }: Props = $props();
+  let {
+    carrierType,
+    carrierId,
+    scope,
+    from = null,
+    guard = () => checkReaderCsp(),
+    browser,
+    navigate = (address) => location.assign(address)
+  }: Props = $props();
 
   let host = $state<HTMLElement | null>(null);
   let toolbar = $state<HTMLElement | null>(null);
@@ -81,6 +92,7 @@
   let bookTitle = $state<string | null>(null); // the book the sheet is of, when a book cannot be opened and the address names it
   let role = $state<string | null>(null); // asked only when a book cannot be opened: the words depend on who reads
   let unsupported = $state<'format' | 'browser' | 'policy' | null>(null);
+  let badAddress = $state(false); // the address names no book (`/lire/1`): nothing is asked of the server
   let view = $state<PublicationView | null>(null);
   let at = $state<Locator | null>(null);
   let finished = $state(false);
@@ -129,7 +141,7 @@
   // the words of a refusal: the kind follows the status, a domain refusal (409) reads as « nothing here »
   // no file of the book may be read here (409): a sentence for a person, the technical text for the administrator
   const noCopy = $derived(problem?.code === 'no_readable_copy');
-  const backToSheet = $derived(from ? `/oeuvre/${from}` : history.length > 1 ? null : '/bibliotheque');
+  const backToSheet = $derived(from ? `/oeuvre/${from}` : '/bibliotheque');
   const problemKind = $derived<ErrorKind>(
     problemStatus === 401
       ? 'signed-out'
@@ -141,6 +153,30 @@
   );
 
   const path = () => ({ carrier_type: carrierType, carrier_id: carrierId });
+
+  // Where « Quitter la lecture » goes: the sheet of the book the address names, else the one the
+  // publication says the file belongs to (a reader opened straight on its address has no history to
+  // go back to), a copy kept on this device goes back to the list of the copies. Nothing known: the library.
+  const leaveTo = $derived(
+    offline ? '/hors-ligne' : from ? `/oeuvre/${from}` : view?.seriesId ? `/oeuvre/${view.seriesId}` : '/bibliotheque'
+  );
+
+  function quit(): void {
+    navigate(leaveTo);
+  }
+
+  /** Where this profile stopped on this file: asked only for a full read of a copy held by the server. */
+  async function savedPlace(data: PublicationOut): Promise<Locator | null> {
+    if (offline || data.scope !== 'full') return null;
+    try {
+      const { data: current } = await readerPosition({
+        path: { carrier_type: data.carrier_type, carrier_id: data.carrier_id }
+      });
+      return usableLocator(current?.position?.locator, toView(data));
+    } catch {
+      return null; // a place that cannot be read is a book opened at its start, never a book that does not open
+    }
+  }
 
   /** The copy kept for this book by the profile signed in on this browser, if there is one. */
   async function keptCopy(): Promise<{ publication: PublicationOut; profile: string } | null> {
@@ -215,6 +251,11 @@
   }
 
   async function open(): Promise<void> {
+    if (!carrierType || !carrierId) {
+      badAddress = true;
+      role = (await loadMe().catch(() => ({ data: undefined }))).data?.role ?? null;
+      return;
+    }
     // nothing is asked, nothing is drawn, under a policy that is not the reader's (ADR-0055)
     if ((await guard()) !== 'ok') {
       unsupported = 'policy';
@@ -292,7 +333,7 @@
           : send
     });
     await readSettings();
-    await mount();
+    await mount(await savedPlace(data));
   }
 
   function turn(action: 'next' | 'previous'): void {
@@ -427,6 +468,17 @@
         {/snippet}
       </ErrorState>
     </div>
+  {:else if badAddress}
+    <div class="state" role="alert">
+      <ErrorState kind="not-found" title={role === 'child' ? t('reader.bad_address_title_child') : t('reader.bad_address_title')}>
+        <p>{role === 'child' ? t('reader.bad_address_child') : t('reader.bad_address')}</p>
+        {#snippet actions()}
+          <div class="btn-row">
+            <Button href="/bibliotheque" variant="primary" icon="books" data-sveltekit-reload>{t('reader.other_books')}</Button>
+          </div>
+        {/snippet}
+      </ErrorState>
+    </div>
   {:else if problem && noCopy}
     <div class="state" role="alert">
       <ErrorState kind="not-found" title={t('reader.no_file_title')}>
@@ -444,11 +496,7 @@
         {/if}
         {#snippet actions()}
           <div class="btn-row">
-            {#if backToSheet}
-              <Button href={backToSheet} variant="primary" icon="left" data-sveltekit-reload>{t('reader.back_to_sheet')}</Button>
-            {:else}
-              <Button variant="primary" icon="left" onclick={() => history.back()}>{t('reader.back_to_sheet')}</Button>
-            {/if}
+            <Button href={backToSheet} variant="primary" icon="left" data-sveltekit-reload>{t('reader.back_to_sheet')}</Button>
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the library is a page of the app, the reader is not: a full load -->
             <Button href="/bibliotheque" icon="books" data-sveltekit-reload>{t('reader.other_books')}</Button>
           </div>
@@ -501,7 +549,7 @@
     </div>
   {:else}
     <header class="bar" bind:this={toolbar} role="group" aria-label={t('reader.toolbar')}>
-      <IconButton icon="left" label={t('reader.close')} onclick={() => history.back()} />
+      <IconButton icon="left" label={t('reader.close')} onclick={quit} />
       <div class="bar__title">
         <h1>{view?.title ?? t('reader.loading')}</h1>
       </div>

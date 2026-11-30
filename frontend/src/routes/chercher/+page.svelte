@@ -119,7 +119,10 @@
     loading = true;
     problem = null;
     blocked = null;
-    let scope: 'all' | 'local' = append ? currentScope : 'all';
+    // the sources are searched on the administrator's behalf, and a child has her own form of it: an
+    // adult member is not asked for it (the server would refuse, with an error on every search)
+    const role = (page.data as { user?: { role?: string } | null } | undefined)?.user?.role;
+    let scope: 'all' | 'local' = append ? currentScope : role === 'member' ? 'local' : 'all';
     let cursorParam = append ? nextCursor : null;
     let resp = await apiSearch({
       query: {

@@ -81,4 +81,7 @@
       {t('reader.read')}
     {/if}
   </Button>
+{:else if target && !settled}
+  <!-- the answer of the server takes a moment (it opens the file): the place of the verb is held, never left empty -->
+  <Button variant="primary" size="lg" icon="read" loading>{t('reader.read')}</Button>
 {/if}

@@ -286,3 +286,30 @@ def test_a_build_that_loosens_the_worker_or_manifest_source_is_refused(
     migrate(settings)
     with pytest.raises(RuntimeError, match=name):
         create_app(settings.model_copy(update={"frontend_dir": build}))
+
+
+@pytest.mark.req("EF-UX-003")
+def test_the_favicon_a_browser_asks_for_goes_to_the_icon_of_the_app_not_to_a_404(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """Every page that names no icon (the sign-in page the server writes) made the browser ask for
+    `/favicon.ico`, which was a 404 in the console of every page."""
+    build = _build(tmp_path, _page(_csp(script=sha(BOOT))))
+    (build / "icons").mkdir()
+    (build / "icons" / "icon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    with _client(settings, build) as client:
+        response = client.get("/favicon.ico", follow_redirects=False)
+        assert response.status_code == 307
+        assert response.headers["location"] == "/icons/icon.svg"
+        assert client.get("/icons/icon.svg").status_code == 200
+        # only the one address the browser asks for
+        assert client.get("/other/favicon.ico").status_code == 404
+
+
+@pytest.mark.req("EF-UX-003")
+def test_without_an_icon_in_the_build_the_favicon_stays_a_plain_404(
+    settings: Settings, tmp_path: Path
+) -> None:
+    build = _build(tmp_path, _page(_csp(script=sha(BOOT))))
+    with _client(settings, build) as client:
+        assert client.get("/favicon.ico", follow_redirects=False).status_code == 404

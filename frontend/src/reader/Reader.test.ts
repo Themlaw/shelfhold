@@ -39,6 +39,7 @@ type Props = {
   from?: string | null;
   guard?: () => Promise<GuardVerdict>;
   browser?: Browser | null;
+  navigate?: (address: string) => void;
 };
 let props: Props = {
   carrierType: 'unit',
@@ -76,11 +77,24 @@ let settingsAnswer: { direction: string | null; comfort: Record<string, string> 
   comfort: {}
 };
 let publicationQuery: string | null = null;
+// what the server kept of where this profile stopped on the file `C1`, and how often it was asked
+let savedPosition: Record<string, unknown> | null = null;
+let positionAsked = 0;
 
 const serve = (pub: Pub) => [
   http.get(`${BASE}/api/reader/unit/U1/publication`, ({ request }) => {
     publicationQuery = new URL(request.url).search;
     return HttpResponse.json(pub);
+  }),
+  http.get(`${BASE}/api/reader/content/C1/position`, () => {
+    positionAsked += 1;
+    return HttpResponse.json({
+      conflict: null,
+      position: savedPosition && {
+        id: 'P1', carrier_type: 'content', carrier_id: 'C1', client_ts: '2026-11-30T10:00:00Z',
+        server_ts: '2026-11-30T10:00:01Z', device_id: 'web-x', approximate: false, locator: savedPosition
+      }
+    });
   }),
   http.put(`${BASE}/api/reader/positions`, async ({ request }) => {
     puts.push((await request.json()) as Record<string, unknown>);
@@ -122,6 +136,8 @@ beforeEach(() => {
   settingsPuts = [];
   settingsAnswer = { direction: null, comfort: {} };
   publicationQuery = null;
+  savedPosition = null;
+  positionAsked = 0;
   props = { carrierType: 'unit', carrierId: 'U1', scope: null, guard: async () => 'ok' };
   engineSpy.opened = [];
   engineSpy.created = 0;
@@ -185,6 +201,79 @@ describe('the reader of images', () => {
       scope: 'full',
       locator: { v: 1, type: 'page', index: 2, count: 3 }
     });
+  });
+
+  // req: EF-LEC-007
+  it('opens the book where the profile stopped, and does not write that place back as if she had moved', async () => {
+    savedPosition = { v: 1, type: 'page', index: 2, count: 3, page: 3 }; // as the server stores it
+    server.use(...serve(publication()));
+    render(Page, { props });
+    expect(await screen.findByAltText('Page 3 sur 3')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Page 3 sur 3');
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(puts).toEqual([]);
+  });
+
+  // req: EF-LEC-007
+  it.each([
+    ['a book whose number of pages changed', { v: 1, type: 'page', index: 2, count: 9 }],
+    ['a place out of the book', { v: 1, type: 'page', index: 7, count: 3 }],
+    ['the place of an EPUB', { v: 1, type: 'cfi', cfi: 'epubcfi(/6/2)', totalProgression: 0.2, filter: 'f@1' }],
+    ['a place that is not a locator', { hello: 'world' }]
+  ])('opens at the first page when the place kept is %s', async (_name, saved) => {
+    savedPosition = saved;
+    server.use(...serve(publication()));
+    render(Page, { props });
+    expect(await screen.findByAltText('Page 1 sur 3')).toBeInTheDocument();
+    await waitFor(() => expect(positionAsked).toBe(1));
+  });
+
+  // req: EF-LEC-007
+  it('opens at the first page when the place cannot be read, rather than not opening', async () => {
+    server.use(
+      ...serve(publication()),
+      http.get(`${BASE}/api/reader/content/C1/position`, () => HttpResponse.json({ title: 'x', status: 500, code: 'server_error' }, { status: 500 }))
+    );
+    render(Page, { props });
+    expect(await screen.findByAltText('Page 1 sur 3')).toBeInTheDocument();
+  });
+
+  // req: EF-LEC-007, EF-UX-006
+  it('does not ask for a place on an extract, which never has one', async () => {
+    props = { ...props, scope: 'excerpt' };
+    savedPosition = { v: 1, type: 'page', index: 2, count: 3 };
+    server.use(...serve(publication({ scope: 'excerpt' })));
+    render(Page, { props });
+    expect(await screen.findByAltText('Page 1 sur 3')).toBeInTheDocument();
+    expect(positionAsked).toBe(0);
+  });
+
+  // req: EF-UX-006
+  it.each([
+    ['the book the address names', '01HZZZZZZZZZZZZZZZZZZZZZZA', '/oeuvre/01HZZZZZZZZZZZZZZZZZZZZZZA'],
+    ['the series of the file when the address names none (a reader opened straight on its address)', null, '/oeuvre/01HZZZZZZZZZZZZZZZZZZZZZZW']
+  ])('« Quitter la lecture » goes to the sheet of %s, never to a page left empty', async (_name, from, sheet) => {
+    const navigate = vi.fn();
+    server.use(...serve(publication()));
+    const user = userEvent.setup();
+    render(Page, { props: { ...props, from, navigate } });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.click(screen.getByRole('button', { name: 'Quitter la lecture' }));
+    expect(navigate).toHaveBeenCalledWith(sheet);
+  });
+
+  // req: EF-UX-003
+  it.each([
+    ['member', 'Ce lien ne mène à aucun livre', /^L’adresse est incomplète : il lui manque/],
+    ['child', 'Ce lien ne mène à aucun livre', /^L’adresse est incomplète\. Reviens à ta bibliothèque/]
+  ])('an address with no book (/lire/1) asks the server for nothing and says so plainly to a %s', async (role, title, body) => {
+    // no handler for the publication: a request to `/api/reader///publication` would fail the test
+    server.use(http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'U', nav: [], role })));
+    render(Page, { props: { ...props, carrierType: '', carrierId: '' } });
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(await screen.findByText(body)).toBeInTheDocument();
+    expect(screen.queryByText(/Une erreur est survenue/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Voir d’autres livres' })).toHaveAttribute('href', '/bibliotheque');
   });
 
   // req: EF-UX-006

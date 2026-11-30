@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
 
@@ -32,6 +33,9 @@ const unit = (id: string, readable: boolean, state = 'unread') => ({
   read_state: state,
   readable
 });
+let askedProgress = 0;
+let marks = { favorite: false, followed: false };
+let stored: Record<string, unknown>[] = [];
 const publication = {
   carrier_id: 'C1',
   carrier_type: 'content',
@@ -52,9 +56,22 @@ function serve(role: string, answer: Record<string, unknown>, units = [unit('U1'
     http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'U', nav: [], role })),
     http.get(`${BASE}/api/v1/works/W1`, () => HttpResponse.json(answer)),
     http.get(`${BASE}/api/v1/editions/E1/units`, () => HttpResponse.json({ edition_id: 'E1', items: units, total: units.length, limit: 50, offset: 0 })),
-    http.get(`${BASE}/api/reader/continue`, () =>
-      HttpResponse.json({ items: resuming ? [{ work_id: 'W1', state: 'in_progress' }] : [] })
-    ),
+    http.get(`${BASE}/api/reader/editions/E1/progress`, () => {
+      askedProgress += 1;
+      return HttpResponse.json({
+        edition_id: 'E1',
+        progress: resuming
+          ? { unit_id: 'U1', number: '4', unit_title: null, state: 'in_progress', percent: 0.5, device: null, last_read_at: '2026-11-30T10:00:00Z', read_count: 3 }
+          : null
+      });
+    }),
+    http.get(`${BASE}/api/v1/me/state/W1`, () => HttpResponse.json({ work_id: 'W1', followed: marks.followed, favorite: marks.favorite, read_at: null, stamp: null })),
+    http.put(`${BASE}/api/v1/me/state/W1`, async ({ request }) => {
+      const body = (await request.json()) as Partial<typeof marks>;
+      marks = { ...marks, ...body };
+      stored.push(body);
+      return HttpResponse.json({ work_id: 'W1', ...marks, read_at: null, stamp: null });
+    }),
     http.get(`${BASE}/api/reader/unit/U1/publication`, () => HttpResponse.json(publication))
   );
 }
@@ -62,6 +79,12 @@ function serve(role: string, answer: Record<string, unknown>, units = [unit('U1'
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
   client.setConfig({ baseUrl: BASE });
+});
+beforeEach(() => {
+  askedProgress = 0;
+  marks = { favorite: false, followed: false };
+  stored = [];
+  document.cookie = 'csrf=tok123';
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -78,22 +101,23 @@ describe('Sheet of a book', () => {
     const read = await screen.findByRole('link', { name: 'Lire' });
     expect(read).toHaveAttribute('href', '/lire/unit/U1?from=W1');
     expect(screen.queryByText(/Fiche d’administration/)).toBeNull();
-    expect(screen.queryByText('Ce livre n’a pas encore de fichier lisible.')).toBeNull();
+    expect(screen.queryByText('Ce livre n’a pas encore de fichier que Shelfhold sait lire.')).toBeNull();
     expect(await screen.findByRole('list', { name: 'Chapitres' })).toBeInTheDocument();
   });
 
   // req: EF-USR-015
-  it('says « Reprendre » when a reading is under way', async () => {
+  it('says where to resume when a reading is under way, from the progress of this book, never a list of every series', async () => {
     serve('member', sheet(), [unit('U1', true, 'in_progress')], true);
     render(Page);
-    expect(await screen.findByRole('link', { name: 'Reprendre' })).toHaveAttribute('href', '/lire/unit/U1?from=W1');
+    expect(await screen.findByRole('link', { name: 'Reprendre au chapitre 4' })).toHaveAttribute('href', '/lire/unit/U1?from=W1');
+    expect(askedProgress).toBe(1);
   });
 
   // req: EF-USR-015
   it('says in a plain sentence that nothing can be read yet, and offers no reading', async () => {
     serve('member', sheet({ read_unit_id: null }), [unit('U1', false)]);
     render(Page);
-    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
+    expect(await screen.findByText('Ce livre n’a pas encore de fichier que Shelfhold sait lire.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Lire' })).toBeNull();
   });
 
@@ -106,7 +130,7 @@ describe('Sheet of a book', () => {
       )
     );
     render(Page);
-    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
+    expect(await screen.findByText('Ce livre n’a pas encore de fichier que Shelfhold sait lire.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Lire' })).toBeNull();
   });
 
@@ -119,8 +143,9 @@ describe('Sheet of a book', () => {
       )
     );
     render(Page);
-    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
-    expect(screen.getByText(/^Vous pouvez le signaler/)).toBeInTheDocument();
+    expect(await screen.findByText('Ce livre n’a pas encore de fichier que Shelfhold sait lire.')).toBeInTheDocument();
+    expect(screen.getByText('Parlez-en à la personne qui administre la bibliothèque.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /signaler/i })).toBeNull(); // no promise of a button that does not exist
     const chapters = await screen.findByRole('list', { name: 'Chapitres' });
     expect(within(chapters).queryByRole('link')).toBeNull();
     expect(within(chapters).getByText('En cours')).toBeInTheDocument();
@@ -145,7 +170,6 @@ describe('Sheet of a book', () => {
   it('answers a book the profile may not see like one that does not exist', async () => {
     server.use(
       http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'U', nav: [], role: 'child' })),
-      http.get(`${BASE}/api/reader/continue`, () => HttpResponse.json({ items: [] })),
       http.get(`${BASE}/api/v1/works/W1`, () =>
         HttpResponse.json({ type: '/api/v1/problems/not_found', title: 'Introuvable', status: 404, code: 'not_found' }, { status: 404 })
       )
@@ -153,5 +177,53 @@ describe('Sheet of a book', () => {
     render(Page);
     expect(await screen.findByText('Introuvable')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Lire' })).toBeNull();
+  });
+
+  // req: EF-USR-007
+  it('lets a member mark the book as a favourite and follow it, for herself, and says so on the button', async () => {
+    serve('member', sheet());
+    const user = userEvent.setup();
+    render(Page);
+    await user.click(await screen.findByRole('button', { name: 'Ajouter aux favoris' }));
+    expect(await screen.findByRole('button', { name: 'Retirer des favoris' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Suivre cette série' }));
+    expect(await screen.findByRole('button', { name: 'Ne plus suivre cette série' })).toBeInTheDocument();
+    expect(stored).toEqual([{ favorite: true }, { followed: true }]);
+    await user.click(screen.getByRole('button', { name: 'Retirer des favoris' }));
+    expect(await screen.findByRole('button', { name: 'Ajouter aux favoris' })).toBeInTheDocument();
+    expect(stored.at(-1)).toEqual({ favorite: false });
+  });
+
+  // req: EF-USR-007
+  it('shows the marks already kept, and offers them to a child too', async () => {
+    marks = { favorite: true, followed: false };
+    serve('child', sheet());
+    render(Page);
+    expect(await screen.findByRole('button', { name: 'Retirer des favoris' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Suivre cette série' })).toBeInTheDocument();
+  });
+
+  // req: EF-USR-007
+  it('says in plain words when a mark could not be kept, and leaves the button as it was', async () => {
+    serve('member', sheet());
+    server.use(
+      http.put(`${BASE}/api/v1/me/state/W1`, () =>
+        HttpResponse.json({ type: '/api/v1/problems/server_error', title: 'Panne', status: 500, code: 'server_error' }, { status: 500 })
+      )
+    );
+    const user = userEvent.setup();
+    render(Page);
+    await user.click(await screen.findByRole('button', { name: 'Ajouter aux favoris' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Votre choix n’a pas pu être enregistré. Réessayez.'));
+    expect(screen.getByRole('button', { name: 'Ajouter aux favoris' })).toBeInTheDocument();
+  });
+
+  // req: EF-USR-007
+  it('shows no mark at all while the server has not given them (a book it hides is the same answer as an absent one)', async () => {
+    serve('member', sheet());
+    server.use(http.get(`${BASE}/api/v1/me/state/W1`, () => HttpResponse.json({ title: 'Introuvable', status: 404, code: 'not_found' }, { status: 404 })));
+    render(Page);
+    await screen.findByRole('heading', { level: 1, name: 'Le verger' });
+    expect(screen.queryByRole('button', { name: /favoris|Suivre/ })).toBeNull();
   });
 });

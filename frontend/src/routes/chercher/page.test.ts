@@ -12,8 +12,20 @@ import Page from './+page.svelte';
 // title and « Demander », nothing else. The screen decides nothing: the shape of the answer says
 // which one it is, and it makes no call the person's role has no use for (an unhandled call fails).
 // the address of the page: the router is not there under jsdom
-const address = vi.hoisted(() => ({ url: new URL('http://shelfhold.test/chercher') }));
-vi.mock('$app/state', () => ({ page: { get url() { return address.url; } } }));
+const address = vi.hoisted(() => ({
+  url: new URL('http://shelfhold.test/chercher'),
+  data: {} as Record<string, unknown>
+}));
+vi.mock('$app/state', () => ({
+  page: {
+    get url() {
+      return address.url;
+    },
+    get data() {
+      return address.data;
+    }
+  }
+}));
 const BASE = 'http://shelfhold.test';
 const API = `${BASE}/api/v1`;
 const KAVITA = 'http://kavita.test:5000/series/7';
@@ -427,6 +439,27 @@ describe('Search screen, administrator', () => {
     expect(screen.queryByRole('button', { name: /^Ajouter|Demander/ })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('Aucun résultat pour cette recherche.')).toBeNull();
+  });
+
+  // req: EF-USR-014
+  it('never asks a signed-in member for the federated search, which is the administrator\'s: one local call, no refusal', async () => {
+    address.data = { user: { name: 'alex', role: 'member' } };
+    try {
+      answerSearch((url) =>
+        url.searchParams.get('scope') === 'all'
+          ? problem(403, 'forbidden')
+          : HttpResponse.json({
+              items: [{ work_id: 'W1', title: 'Dans la bibliothèque', kind: 'book', author: null, cover_hash: null }],
+              total: 1
+            })
+      );
+      render(Page);
+      await search('biblio');
+      expect(await screen.findByRole('heading', { name: 'Dans la bibliothèque', level: 3 })).toBeInTheDocument();
+      expect(searches.map((u) => u.searchParams.get('scope'))).toEqual(['local']);
+    } finally {
+      address.data = {};
+    }
   });
 
   // req: EF-UX-011
