@@ -67,6 +67,7 @@ class SheetOps:
                 ed.id, ed.work_id, ed.lang, ed.upstream_status, ed.upstream_status_by, ed.shelf_id,
                 ed.created_at, ed.published_on, ed.author_death_year,
                 work.title, work.kind, work.description, work.first_published,
+                work.age_rating, work.age_x, work.rated_at,
             ).select_from(catalog.edition.join(catalog.work, work.id == ed.work_id))
             .where(ed.id == edition_id)
         ).first()  # fmt: skip
@@ -160,6 +161,11 @@ class SheetOps:
             "author_death_year": edition.author_death_year,
             "summary": summary,
             "unit_count": int(units),
+            "rated": edition.rated_at is not None,
+            "age": None
+            if edition.rated_at is None or edition.age_rating is None
+            else int(edition.age_rating),
+            "age_x": bool(edition.age_x) and edition.rated_at is not None,
             "shelf_name": None if shelf is None else str(shelf),
             "added_at": edition.created_at,
             "added_source": None if source is None else str(source),

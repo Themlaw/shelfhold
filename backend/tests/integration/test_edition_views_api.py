@@ -331,7 +331,7 @@ def test_overview_counts_works_per_ceiling_with_the_one_filter(world: World) -> 
     assert got.status_code == 200, got.text
     assert got.headers["cache-control"] == "no-store"
     body = got.json()
-    assert set(body) == {"total_works", "steps", "profiles"}
+    assert set(body) == {"total_works", "steps", "unrated_works", "profiles"}
     with world.seed.engine.connect() as connection:
         expected = {c: count_visible_works(connection, scope_of("child", c)) for c in (0, 10, 13)}
         total = count_visible_works(connection, scope_of("admin", None))
@@ -432,3 +432,49 @@ def test_overview_ceiling_bounds_are_checked(world: World) -> None:
     assert world.admin.get(OVERVIEW, params=many).status_code == 422
     default = world.admin.get(OVERVIEW).json()
     assert [s["ceiling"] for s in default["steps"]] == [0, 10, 12, 13, 16, 18]
+
+
+# -- who settles what the children see -----------------------------------------------------------
+
+HOUSEHOLD = "/api/v1/household"
+
+
+@pytest.mark.req("EF-USR-005", "EF-USR-006")
+def test_the_household_tells_a_parent_who_rates_and_what_a_child_sees(world: World) -> None:
+    """A member reads the names of the administrators and, per child, the ceiling and the count of
+    Works she sees (the count of the library list); a child is refused, by session and by key."""
+    got = world.mum.get(HOUSEHOLD)
+    assert got.status_code == 200, got.text
+    assert got.headers["cache-control"] == "no-store"
+    body = got.json()
+    assert set(body) == {"admins", "children"}
+    assert body["admins"] == ["admin"]
+    kid = user_id_of(world.seed.engine, "kid")
+    with world.seed.engine.connect() as connection:
+        ceiling = connection.execute(
+            sa.select(identity.user.c.max_age_rating).where(identity.user.c.id == kid)
+        ).scalar_one()
+        seen = count_visible_works(connection, scope_of("child", ceiling, kid))
+    assert body["children"] == [{"username": "kid", "max_age_rating": ceiling, "works": seen}]
+    assert world.admin.get(HOUSEHOLD).status_code == 200
+    assert world.kid.get(HOUSEHOLD).status_code == 403
+    key_value = (
+        local_auth(world.seed.engine, world.env.settings)
+        .create_api_key(name="kidkey3", username="kid", read_only=True)
+        .value
+    )
+    by_key = world.env.other_client("10.0.0.52").get(
+        HOUSEHOLD, headers={"Authorization": f"Bearer {key_value}"}
+    )
+    assert by_key.status_code == 403
+
+
+@pytest.mark.req("EF-USR-005", "EF-USR-015")
+def test_overview_counts_the_works_no_admin_rated(world: World) -> None:
+    """`unrated_works` is what the « À classer » list holds: a child sees none of them."""
+    from shelfhold.export.application.to_rate import rateable, to_rate
+
+    body = world.admin.get(OVERVIEW).json()
+    with world.seed.engine.connect() as connection:
+        waiting = len(rateable(to_rate(connection)))
+    assert body["unrated_works"] == waiting

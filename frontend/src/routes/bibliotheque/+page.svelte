@@ -28,6 +28,7 @@
   import ProblemAlert, { blockKind, type BlockKind } from '#lib/ui/molecules/ProblemAlert.svelte';
   import SearchBar from '#lib/ui/molecules/SearchBar.svelte';
   import SeriesCard from '#lib/ui/molecules/SeriesCard.svelte';
+  import UnratedNotice from '#lib/components/UnratedNotice.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
   import Shelf from '#lib/ui/organisms/Shelf.svelte';
 
@@ -53,6 +54,7 @@
   const same = (a: View, b: View): boolean =>
     a.q === b.q && a.series === b.series && a.shelf === b.shelf && a.sort === b.sort && a.layout === b.layout && a.page === b.page;
 
+  const child = $derived((page.data as { user?: { role?: unknown } } | undefined)?.user?.role === 'child');
   let view = $state<View>(parse(page.url.searchParams));
   let works = $state<WorkItemOut[]>([]);
   let total = $state(0);
@@ -185,6 +187,8 @@
     {/snippet}
   </PageHead>
 
+  <UnratedNotice />
+
   <div class="toolbar" role="group" aria-label={t('library.toolbar')}>
     <div class="toolbar__search">
       <SearchBar
@@ -287,9 +291,9 @@
       {#snippet actions()}{#if view.series || view.shelf}<Button onclick={clearFilters}>{t('library.clear_filters')}</Button>{/if}{/snippet}
     </EmptyState>
   {:else if works.length === 0}
-    <EmptyState title={t('library.empty_title')}>
-      <p>{t('library.empty_description')}</p>
-      {#snippet actions()}<Button href="/chercher" variant="primary" icon="search">{t('library.empty_action')}</Button>{/snippet}
+    <EmptyState title={t(child ? 'library.empty_child_title' : 'library.empty_title')}>
+      <p>{t(child ? 'library.empty_child_description' : 'library.empty_description')}</p>
+      {#snippet actions()}<Button href="/chercher" variant={child ? 'secondary' : 'primary'} icon="search">{t('library.empty_action')}</Button>{/snippet}
     </EmptyState>
   {:else}
     <p class="folio total" role="status">

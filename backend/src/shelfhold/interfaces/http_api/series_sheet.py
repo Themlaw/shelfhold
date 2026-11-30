@@ -125,6 +125,9 @@ class SheetOut(BaseModel):
     author_death_year: int | None
     summary: str | None
     unit_count: int  # the Units of the main track
+    rated: bool  # an admin gave the Work its age; False: children do not see it ("Non classé")
+    age: int | None  # the minimum age of the Work when it is rated (18 with `age_x` for X)
+    age_x: bool
     added_at: datetime  # when the Edition entered the catalogue
     added_source: str | None  # the first source bound to it, None when no source brought it
     progress: EditionProgressOut | None  # the reading of the administrator who asks

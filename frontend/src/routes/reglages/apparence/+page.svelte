@@ -3,9 +3,11 @@
   // the server, then the root layout reads the preferences again and applies them (only it knows
   // the theme mechanism, I51).
   import { invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { getPreferences, patchPreferences } from '#lib/api/index.ts';
   import type { PreferencesOut } from '#lib/api/types.gen.ts';
+  import { roleOf } from '#lib/nav.ts';
   import { hasMessage, setUiLanguage, t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -15,6 +17,9 @@
   import Field from '#lib/ui/molecules/Field.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
 
+  // A child is offered the light or dark page and nothing else: the theme names and the language
+  // are the parents' to set (a child who switched to English would not find her way back).
+  const child = $derived(roleOf((page.data as { user?: { role?: unknown } } | undefined)?.user?.role) === 'child');
   let prefs = $state<PreferencesOut | null>(null);
   const SCHEMES: PreferencesOut['color_scheme'][] = ['auto', 'light', 'dark'];
   // the options speak their own language: the choice of one is readable whatever the interface says
@@ -125,6 +130,7 @@
   />
   {#if prefs}
     <div class="stack-lg page--form">
+      {#if !child}
       <form onsubmit={(event) => event.preventDefault()}>
         <Field label={t('appearance.theme')}>
           {#snippet children(control)}
@@ -137,13 +143,17 @@
           {/snippet}
         </Field>
       </form>
+      {/if}
       <form class="stack" onsubmit={save}>
-        <Field label={t('appearance.scheme')}>
+        <Field label={t(child ? 'appearance.scheme_child' : 'appearance.scheme')}>
           {#snippet children(control)}
             <Select
               {...control}
               bind:value={colorScheme}
-              options={SCHEMES.map((scheme) => ({ value: scheme, label: t(`appearance.scheme.${scheme}`) }))}
+              options={SCHEMES.map((scheme) => ({
+                value: scheme,
+                label: t(child && scheme === 'auto' ? 'appearance.scheme.auto_child' : `appearance.scheme.${scheme}`)
+              }))}
             />
           {/snippet}
         </Field>
@@ -151,6 +161,7 @@
           <Button type="submit" variant="primary">{t('appearance.save')}</Button>
         </div>
       </form>
+      {#if !child}
       <form onsubmit={(event) => event.preventDefault()}>
         <Field label={t('appearance.language')}>
           {#snippet children(control)}
@@ -163,6 +174,7 @@
           {/snippet}
         </Field>
       </form>
+      {/if}
     </div>
   {:else if !failed}
     <div aria-busy="true"><Skeleton /><Skeleton /><Skeleton short /></div>

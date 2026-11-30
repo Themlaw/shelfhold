@@ -2,9 +2,12 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
+
+const pageState = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock('$app/state', () => ({ page: pageState }));
 
 const BASE = 'http://shelfhold.test';
 const server = setupServer();
@@ -19,6 +22,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   document.cookie = 'csrf=tok123';
+  pageState.data = {};
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -82,5 +86,28 @@ describe('Préférences de notification', () => {
     await screen.findByLabelText('Fuseau');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/refusé/);
+  });
+
+  // req: EF-USR-016
+  it('asks a child only how often to tell her, and sends the quiet hours and the zone back unchanged', async () => {
+    pageState.data = { user: { name: 'Lou', role: 'child' } };
+    let put: unknown = null;
+    server.use(
+      http.get(`${BASE}/api/v1/me/notifications`, () => HttpResponse.json(prefs())),
+      http.put(`${BASE}/api/v1/me/notifications`, async ({ request }) => {
+        put = await request.json();
+        return HttpResponse.json(prefs({ notify_mode: 'immediate' }));
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText('Quand te prévenir'), 'immediate');
+    expect(screen.queryByLabelText('Fuseau')).toBeNull();
+    expect(screen.queryByLabelText(/période calme/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Enregistré.')).toBeTruthy();
+    expect(put).toEqual({
+      notify_mode: 'immediate', quiet_start: '22:00', quiet_end: '07:00', timezone: 'Europe/Paris'
+    });
   });
 });

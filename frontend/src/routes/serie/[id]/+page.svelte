@@ -13,6 +13,7 @@
     fieldUnlock,
     followCheck,
     preferredTeamSet,
+    rateWork,
     upstreamStatusSet,
     worksSeparate
   } from '#lib/api/index.ts';
@@ -32,7 +33,8 @@
   import { formatDate, formatDateTime, formatNumber, formatPartialDate, formatPercent, t, uiLanguage, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
-  import { needsReauth, problemOf } from '#lib/triage.ts';
+  import AgePicker from '#lib/components/AgePicker.svelte';
+  import { ageLabel, needsReauth, problemOf, type Age } from '#lib/triage.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Cover from '#lib/ui/atoms/Cover.svelte';
@@ -63,8 +65,10 @@
     unknown: 'sheet.status.unknown'
   };
 
-  /** The name of a language in the interface language; the code itself when it is not a valid tag. */
+  /** The name of a language in the interface language; a book that says none is told so, never
+   * by the code the catalogue keeps for it (`x-unknown`, `und`). */
   function languageName(code: string): string {
+    if (code === 'x-unknown' || code === 'und' || code === '') return t('sheet.lang_unknown');
     try {
       return new Intl.DisplayNames([uiLanguage()], { type: 'language' }).of(code) ?? code;
     } catch {
@@ -87,6 +91,7 @@
   let confirmingSeparate = $state(false);
   let separated = $state<SeparateOut | null>(null);
   let plan = $state<AttachPlanOut | null>(null);
+  let chosenAge = $state<Age | null>(null);
   let reauthMethods = $state<string[] | null>(null);
   let retry: (() => Promise<void>) | null = null;
 
@@ -208,6 +213,29 @@
         )
       : Promise.resolve();
 
+  /** The age of the Work as the sheet says it: « Non classé » while no admin gave one. */
+  const ageText = $derived.by((): string => {
+    if (!sheet || !sheet.rated || sheet.age === null) return t('sheet.age.unrated');
+    return t(ageLabel(sheet.age_x ? 'X' : (`${sheet.age}+` as Age)));
+  });
+
+  const rateAge = () =>
+    chosenAge && sheet
+      ? guarded(
+          () =>
+            rateWork({
+              headers: headers(),
+              path: { work_id: sheet!.work_id },
+              body: { age: chosenAge! }
+            }),
+          async () => {
+            message = t('sheet.age.rated', { age: t(ageLabel(chosenAge!)) });
+            chosenAge = null;
+            await load();
+          }
+        )
+      : Promise.resolve();
+
   const unlockField = () =>
     selected
       ? guarded(
@@ -317,6 +345,7 @@
         <p class="sheet__meta">
           <Badge>{t(`library.kind_${coverKind(sheet.kind)}` as MessageKey)}</Badge>
           <Badge>{languageName(sheet.lang)}</Badge>
+          <Badge tone={sheet.rated ? 'neutral' : 'warning'}>{ageText}</Badge>
           {#if sheet.upstream_status !== 'unknown'}
             <Badge>{t(STATUS_LABELS[sheet.upstream_status])}</Badge>
           {/if}
@@ -358,6 +387,18 @@
         <ReauthPrompt methods={reauthMethods} ondone={afterReauth} oncancel={cancelReauth} />
       {/if}
     </div>
+
+    <section class="stack sheet__age" aria-labelledby="sheet-age">
+      <div class="section-head"><h2 id="sheet-age">{t('sheet.age.title')}</h2></div>
+      <p class="hint">
+        {sheet.rated ? t('sheet.age.current', { age: ageText }) : t('sheet.age.unrated_help')}
+      </p>
+      <AgePicker name="sheet-age-pick" legend={t('sheet.age.legend')} bind:value={chosenAge} />
+      <div class="btn-row">
+        <Button variant="primary" size="sm" disabled={!chosenAge} onclick={rateAge}>{t('sheet.age.rate')}</Button>
+        {#if !sheet.rated}<Button size="sm" href="/a-classer">{t('sheet.age.rate_many')}</Button>{/if}
+      </div>
+    </section>
 
     <Tabs
       bind:value={tab}

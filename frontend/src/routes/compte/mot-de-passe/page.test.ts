@@ -95,7 +95,10 @@ describe('Changer de mot de passe', () => {
   it('shows a child the refusal screen, with no form', async () => {
     asRole('child');
     render(Page);
-    expect(await screen.findByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeInTheDocument();
+    // told in a child's words: no « volume », no « portée », no « administrateur de l'instance »
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ton mot de passe, c’est un parent qui le change' })).toBeInTheDocument();
+    expect(screen.getByText('Demande-lui : il pourra t’en choisir un nouveau.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/volume|portée|administrateur|instance/);
     expect(screen.queryByLabelText(/^Mot de passe actuel/)).toBeNull();
   });
 

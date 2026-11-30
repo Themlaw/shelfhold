@@ -2114,6 +2114,7 @@
   "shelfhold.ops.follows",
   "shelfhold.ops.getting_started",
   "shelfhold.ops.health",
+  "shelfhold.ops.household",
   "shelfhold.ops.import_entries",
   "shelfhold.ops.import_folder",
   "shelfhold.ops.intents",

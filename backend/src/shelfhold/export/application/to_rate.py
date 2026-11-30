@@ -4,8 +4,10 @@ Two reasons put an unrated Work there, and each is a waiting state with `rate` a
 
 - `follow_suspended`: it came with the adoption of a library the children can read; following is
   suspended for it alone, the rest of the shelf goes on (`shelf.follow_suspended`);
-- `rating_pending`: a shelf below 18+ exists and an Edition of the Work nobody rated waits out of
-  it (held until rated, withdrawn, or new since the last rating).
+- `rating_pending`: a shelf below 18+ exists, or a child profile does, and an Edition of the Work
+  nobody rated waits out of it (held until rated, withdrawn, or new since the last rating). A
+  child sees only what an admin rated, whatever shelf it is on: with a child profile every
+  unrated Edition waits, so the way to rate it is never hidden behind the existence of a shelf.
 
 `status`, the batch of `rate` and the screen of L12 all read this one list.
 """
@@ -20,7 +22,7 @@ from sqlalchemy import Connection
 from shelfhold.catalog.public import EditionSuggestion, RatingService
 from shelfhold.export.domain.bindings import family_clause
 from shelfhold.infrastructure.follow_suspended import suspended_work_ids
-from shelfhold.infrastructure.schema import catalog, export
+from shelfhold.infrastructure.schema import catalog, export, identity
 
 __all__ = [
     "FOLLOW_SUSPENDED",
@@ -78,15 +80,21 @@ def to_rate(connection: Connection) -> list[ToRate]:
         .scalars()
         .all()
     )
-    if not family:
-        return found
-    on_family = set(
+    has_child = (
         connection.execute(
-            sa.select(edition.c.id).where(
-                sa.or_(edition.c.shelf_id.is_(None), edition.c.shelf_id.in_(family))
-            )
-        ).scalars()
+            sa.select(identity.user.c.id).where(identity.user.c.role == "child").limit(1)
+        ).first()
+        is not None
     )
+    if not family and not has_child:
+        return found
+    # with a child profile, an unrated Edition is hidden from her on any shelf: all of them wait
+    on_shelf = (
+        sa.true()
+        if has_child
+        else sa.or_(edition.c.shelf_id.is_(None), edition.c.shelf_id.in_(family))
+    )
+    on_family = set(connection.execute(sa.select(edition.c.id).where(on_shelf)).scalars())
     above: dict[str, list[EditionSuggestion]] = {}
     for suggestion in RatingService().open_suggestions(connection):
         if suggestion.edition_id in on_family:
@@ -97,7 +105,7 @@ def to_rate(connection: Connection) -> list[ToRate]:
         .select_from(work.join(edition, edition.c.work_id == work.c.id))
         .where(
             edition.c.rated_at.is_(None),
-            sa.or_(edition.c.shelf_id.is_(None), edition.c.shelf_id.in_(family)),
+            on_shelf,
         )
         .order_by(work.c.id)
     )

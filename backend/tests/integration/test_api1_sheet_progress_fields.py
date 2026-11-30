@@ -101,6 +101,28 @@ def test_the_sheet_invents_nothing(world: World) -> None:  # noqa: F811
     assert unshelved["shelf_id"] is None and unshelved["shelf_name"] is None
 
 
+def test_the_sheet_says_whether_the_work_is_rated_and_at_which_age(world: World) -> None:  # noqa: F811
+    """« Non classé » is a fact the sheet states (the Work is hidden from every child); once an
+    admin rated it, the age, or X, is the one written on the Work."""
+    work = world.seed.works["ok"]
+
+    def set_work(**values: Any) -> None:
+        with write_transaction(world.seed.engine) as connection:
+            connection.execute(
+                sa.update(catalog.work).where(catalog.work.c.id == work).values(**values)
+            )
+
+    set_work(rated_at=None, age_rating=None, age_x=False)
+    got = sheet(world)
+    assert (got["rated"], got["age"], got["age_x"]) == (False, None, False)
+    set_work(rated_at=FETCHED, age_rating=13, age_x=False)
+    got = sheet(world)
+    assert (got["rated"], got["age"], got["age_x"]) == (True, 13, False)
+    set_work(age_rating=18, age_x=True)
+    got = sheet(world)
+    assert (got["rated"], got["age"], got["age_x"]) == (True, 18, True)
+
+
 def test_the_sheet_carries_the_administrators_own_progress(world: World) -> None:  # noqa: F811
     assert sheet(world)["progress"] is None
     content, unit = kept(world)

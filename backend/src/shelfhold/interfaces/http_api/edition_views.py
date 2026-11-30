@@ -23,10 +23,11 @@ from sqlalchemy import Engine
 
 from shelfhold.identity.domain.roles import MAX_AGE_LIMIT
 from shelfhold.identity.public import Principal
-from shelfhold.interfaces.http_api.auth import require_principal
+from shelfhold.interfaces.http_api.auth import require_principal, require_session
 from shelfhold.interfaces.http_api.problems import ProblemError
 from shelfhold.interfaces.http_api.stats import require_admin
 from shelfhold.ops.edition_exports import edition_exports
+from shelfhold.ops.household import household
 from shelfhold.ops.profile_overview import (
     DEFAULT_CEILINGS,
     LastRead,
@@ -43,6 +44,7 @@ __all__ = ["build_edition_views_router"]
 
 Admin = Annotated[Principal, Depends(require_admin)]
 Reader = Annotated[Principal, Depends(require_principal)]
+Parent = Annotated[Principal, Depends(require_session)]
 MAX_CEILINGS = 16
 MAX_OFFSET = 1_000_000  # an Edition holds far fewer Units; a larger one is no page
 _ABSENT = {"Cache-Control": "no-store"}
@@ -139,7 +141,19 @@ class ProfileOverviewOut(BaseModel):
 class ProfilesOverviewOut(BaseModel):
     total_works: int  # what an adult sees: the « no ceiling » mark
     steps: list[AgeStepOut]
+    unrated_works: int  # the Works nobody rated: no child sees them
     profiles: list[ProfileOverviewOut]
+
+
+class HouseholdChildOut(BaseModel):
+    username: str
+    max_age_rating: int | None  # the ceiling; 99 is X, null none
+    works: int  # the Works this child sees now
+
+
+class HouseholdOut(BaseModel):
+    admins: list[str]  # who settles what the children see
+    children: list[HouseholdChildOut]
 
 
 def _last_read(found: LastRead | None) -> LastReadOut | None:
@@ -233,6 +247,25 @@ def build_edition_views_router(get_engine: Callable[[], Engine]) -> APIRouter:
             ],
         )
 
+    @router.get("/household", operation_id="household", response_model=HouseholdOut)
+    def household_view(response: Response, principal: Parent) -> HouseholdOut:
+        """Who settles what the children see, and what each child sees: for the adults (a parent
+        who is not the administrator reads it, changes nothing); a child gets a 403."""
+        response.headers["Cache-Control"] = "no-store"
+        if principal.role not in ("admin", "member"):
+            raise ProblemError("forbidden")
+        with get_engine().connect() as connection:
+            found = household(connection)
+        return HouseholdOut(
+            admins=found.admins,
+            children=[
+                HouseholdChildOut(
+                    username=c.username, max_age_rating=c.max_age_rating, works=c.works
+                )
+                for c in found.children
+            ],
+        )
+
     @router.get(
         "/profiles/overview", operation_id="profiles_overview", response_model=ProfilesOverviewOut
     )
@@ -257,6 +290,7 @@ def build_edition_views_router(get_engine: Callable[[], Engine]) -> APIRouter:
         return ProfilesOverviewOut(
             total_works=found.total_works,
             steps=[AgeStepOut(ceiling=c, works=n) for c, n in found.steps],
+            unrated_works=found.unrated_works,
             profiles=[
                 ProfileOverviewOut(
                     profile_id=p.profile_id, username=p.username, role=p.role,

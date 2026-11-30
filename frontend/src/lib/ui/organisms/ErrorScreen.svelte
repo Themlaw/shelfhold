@@ -40,18 +40,22 @@
   } = $props();
 
   const kind = $derived(errorKind(status, online));
+  // the « volume not on the shelf » wording is for an address that names a book; any other
+  // address that does not exist is told plainly (« this page does not exist »)
+  const book = $derived(/^\/(oeuvre|seri[e]|lire)(\/|$)/.test(path ?? ''));
+  const suffix = $derived(kind === 'not-found' && !book ? '_page' : '');
   // the words of a child are said with « tu » (the voice of the children's screens)
   const voice = $derived(child && (kind === 'forbidden' || kind === 'not-found') ? '_child' : '');
   // the 500 only points to « the id below » when there is one: never promise an id that is absent
   const key = (name: string) =>
-    (name === 'body' && kind === 'server' && incident ? 'error.server.body_incident' : `error.${kind.replace('-', '_')}.${name}${voice}`) as MessageKey;
+    (name === 'body' && kind === 'server' && incident ? 'error.server.body_incident' : `error.${kind.replace('-', '_')}.${name}${suffix}${voice}`) as MessageKey;
   const code = $derived(kind === 'offline' ? t('error.offline.code') : t('error.code', { status }));
 </script>
 
 <svelte:head><title>{t(key('title'))} · Shelfhold</title></svelte:head>
 
 <main class="page">
-  <ErrorState {kind} title={t(key('title'))} {code} path={kind === 'not-found' ? path : null} incident={kind === 'server' ? incident : null}>
+  <ErrorState {kind} title={t(key('title'))} {code} path={kind === 'not-found' && !child ? path : null} incident={kind === 'server' ? incident : null}>
     <p>{t(key('body'))}</p>
     {#snippet actions()}
       {#if kind === 'not-found' && signedIn}

@@ -3128,6 +3128,38 @@ export type HistoryEntryOut = {
 };
 
 /**
+ * HouseholdChildOut
+ */
+export type HouseholdChildOut = {
+    /**
+     * Max Age Rating
+     */
+    max_age_rating: number | null;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Works
+     */
+    works: number;
+};
+
+/**
+ * HouseholdOut
+ */
+export type HouseholdOut = {
+    /**
+     * Admins
+     */
+    admins: Array<string>;
+    /**
+     * Children
+     */
+    children: Array<HouseholdChildOut>;
+};
+
+/**
  * HumanInterventions
  */
 export type HumanInterventions = {
@@ -5437,6 +5469,10 @@ export type ProfilesOverviewOut = {
      * Total Works
      */
     total_works: number;
+    /**
+     * Unrated Works
+     */
+    unrated_works: number;
 };
 
 /**
@@ -7683,6 +7719,14 @@ export type SheetOut = {
      * Added Source
      */
     added_source: string | null;
+    /**
+     * Age
+     */
+    age: number | null;
+    /**
+     * Age X
+     */
+    age_x: boolean;
     attach: SheetAttachOut | null;
     /**
      * Author Death Year
@@ -7742,6 +7786,10 @@ export type SheetOut = {
      * Published On
      */
     published_on: string | null;
+    /**
+     * Rated
+     */
+    rated: boolean;
     /**
      * Relations
      */
@@ -15289,6 +15337,39 @@ export type HealthPageResponses = {
 };
 
 export type HealthPageResponse = HealthPageResponses[keyof HealthPageResponses];
+
+export type HouseholdData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/household';
+};
+
+export type HouseholdErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type HouseholdError = HouseholdErrors[keyof HouseholdErrors];
+
+export type HouseholdResponses = {
+    /**
+     * Successful Response
+     */
+    200: HouseholdOut;
+};
+
+export type HouseholdResponse = HouseholdResponses[keyof HouseholdResponses];
 
 export type ImportFolderStateData = {
     body?: never;

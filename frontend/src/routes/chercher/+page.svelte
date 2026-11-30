@@ -49,6 +49,7 @@
   let focusReturn = $state<HTMLElement | null>(null);
 
   const isAdminView = $derived(raw !== null && 'searched_in' in raw);
+  const childReader = $derived((page.data as { user?: { role?: unknown } } | undefined)?.user?.role === 'child');
   const isFamilyView = $derived(raw !== null && 'local' in raw);
   // some sources did not answer while others did: the list is shown, said to be incomplete
   const partial = $derived(status === 'results' && searchedIn.some((source) => source.status === 'error'));
@@ -237,7 +238,7 @@
 </svelte:head>
 
 <main class="page">
-  <PageHead title={t('search.title')} lede={t('search.lede')} />
+  <PageHead title={t('search.title')} lede={t(childReader ? 'search.lede_child' : 'search.lede')} />
 
   <div class="query">
     <div class="query__bar">

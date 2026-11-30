@@ -8,6 +8,8 @@ import Page from './+page.svelte';
 
 const invalidateAll = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('$app/navigation', () => ({ invalidateAll }));
+const pageState = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock('$app/state', () => ({ page: pageState }));
 
 const BASE = 'http://shelfhold.test';
 const server = setupServer();
@@ -26,6 +28,7 @@ beforeAll(() => {
 beforeEach(() => {
   document.cookie = 'csrf=tok123';
   invalidateAll.mockClear();
+  pageState.data = {};
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -110,5 +113,18 @@ describe('Appearance screen', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(select.value).toBe('bibliotheque');
     expect(invalidateAll).not.toHaveBeenCalled();
+  });
+
+  // req: EF-UX-012, EF-USR-006
+  it('offers a child the light or dark page and nothing else: no theme names, no language', async () => {
+    pageState.data = { user: { name: 'Lou', role: 'child' } };
+    server.use(http.get(`${BASE}/api/v1/me/preferences`, () => HttpResponse.json(prefs('auto'))));
+    render(Page);
+    expect(await screen.findByLabelText('Clair ou sombre')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Comme ma tablette' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Thème')).toBeNull();
+    expect(screen.queryByLabelText('Schéma de couleurs')).toBeNull();
+    expect(screen.queryByLabelText(/Langue/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/English|sépia/);
   });
 });

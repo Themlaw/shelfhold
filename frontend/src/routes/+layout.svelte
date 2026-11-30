@@ -145,7 +145,7 @@
     </aside>
   {/if}
   <div class="app__screen" id="contenu" tabindex="-1">{@render children()}</div>
-  <Colophon sourceUrl={data.sourceUrl} />
+  <Colophon sourceUrl={data.sourceUrl} liteHref={role === 'child' ? null : '/lite'} />
 </div>
 {#if tabs.length > 0}
   <MobileTabBar

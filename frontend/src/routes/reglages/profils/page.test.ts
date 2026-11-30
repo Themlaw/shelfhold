@@ -236,6 +236,35 @@ describe('Profils', () => {
     expect(within(scale).getByText('120')).toBeTruthy();
   });
 
+  // req: EF-USR-015, EF-BIB-055
+  it('tells the admin how many books are hidden from a child because they are not rated, with the way to rate them', async () => {
+    overview = {
+      total_works: 17,
+      unrated_works: 17,
+      steps: [{ ceiling: 0, works: 0 }],
+      profiles: [{ profile_id: 'p2', username: 'Lou', role: 'child', max_age_rating: 0, works: 0, last_read: null, devices: [] }]
+    };
+    list([profile('p1', 'admin', 'admin'), profile('p2', 'Lou', 'child', { max_age_rating: 0 })]);
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Lou' }));
+    expect(await screen.findByText('17 livres sont cachés à Lou parce qu’ils ne sont pas classés.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Classer ces livres' }).getAttribute('href')).toBe('/a-classer');
+  });
+
+  // req: EF-USR-015, EF-BIB-055
+  it('says nothing of unrated books when there are none', async () => {
+    overview = {
+      total_works: 3, unrated_works: 0, steps: [],
+      profiles: [{ profile_id: 'p2', username: 'Lou', role: 'child', max_age_rating: 10, works: 3, last_read: null, devices: [] }]
+    };
+    list([profile('p1', 'admin', 'admin'), profile('p2', 'Lou', 'child', { max_age_rating: 10 })]);
+    render(Page);
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Lou' }));
+    await screen.findByTestId('profile-editor');
+    expect(screen.queryByRole('link', { name: 'Classer ces livres' })).toBeNull();
+  });
+
   // req: EF-USR-001
   it('keeps the screen when the overview cannot be read: no figure, no error', async () => {
     list([profile('p1', 'Lea', 'child', { max_age_rating: 10 })]);

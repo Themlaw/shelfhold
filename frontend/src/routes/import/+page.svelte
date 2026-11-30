@@ -9,6 +9,7 @@
   import ImportBackup from '#lib/components/ImportBackup.svelte';
   import ImportRegroup from '#lib/components/ImportRegroup.svelte';
   import ImportTree from '#lib/components/ImportTree.svelte';
+  import UnratedNotice from '#lib/components/UnratedNotice.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Guard } from '#lib/guard.svelte.ts';
   import { formatBytes } from '#lib/bytes.ts';
@@ -68,6 +69,8 @@
     lede={t('admin.import.lede')}
     crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: t('admin.import.title') }]}
   />
+
+  <UnratedNotice />
 
   {#if guard.state === 'forbidden'}
     <ErrorState kind="forbidden" title={t('admin.import.forbidden_title')} headingLevel={2}>{t('admin.import.forbidden')}</ErrorState>

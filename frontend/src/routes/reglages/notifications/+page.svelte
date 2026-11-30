@@ -1,9 +1,11 @@
 <script lang="ts">
   // The notification preferences of the signed-in person (L14): `GET|PUT /api/v1/me/notifications`.
   // The whole of it is replaced at once; no quiet hours go as null, never as an empty text.
+  import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { getNotifications, putNotifications } from '#lib/api/index.ts';
   import type { NotificationPrefsOut } from '#lib/api/types.gen.ts';
+  import { roleOf } from '#lib/nav.ts';
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -16,6 +18,9 @@
 
   const MODES = ['digest', 'immediate'] as const;
 
+  // A child chooses only how often she is told: the quiet hours and the time zone stay as they
+  // are (the parents' to set) and go back unchanged with the choice.
+  const child = $derived(roleOf((page.data as { user?: { role?: unknown } } | undefined)?.user?.role) === 'child');
   let prefs = $state<NotificationPrefsOut | null>(null);
   let notifyMode = $state<string>('digest');
   let quietStart = $state('');
@@ -82,15 +87,16 @@
   />
   {#if prefs}
     <form class="stack page--form" onsubmit={save}>
-      <Field label={t('notifications.mode')}>
+      <Field label={t(child ? 'notifications.mode_child' : 'notifications.mode')}>
         {#snippet children(control)}
           <Select
             {...control}
             bind:value={notifyMode}
-            options={MODES.map((mode) => ({ value: mode, label: t(`notifications.mode.${mode}`) }))}
+            options={MODES.map((mode) => ({ value: mode, label: t(child ? `notifications.mode.${mode}_child` : `notifications.mode.${mode}`) }))}
           />
         {/snippet}
       </Field>
+      {#if !child}
       <Field label={t('notifications.quiet_start')}>
         {#snippet children(control)}
           <Input {...control} type="time" width="short" bind:value={quietStart} />
@@ -106,6 +112,7 @@
           <Input {...control} width="mid" bind:value={timezone} />
         {/snippet}
       </Field>
+      {/if}
       <div class="btn-row">
         <Button type="submit" variant="primary">{t('notifications.save')}</Button>
       </div>

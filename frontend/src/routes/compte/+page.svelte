@@ -4,13 +4,13 @@
   // What is not for a role is not drawn: a child sees her password and her sessions, an adult the
   // same plus the passkeys, and the administrator the sessions of everyone too.
   import { onMount } from 'svelte';
-  import { me, sessionRevoke, sessionsList, sessionsRevokeOthers } from '#lib/api/index.ts';
-  import type { SessionItem } from '#lib/api/types.gen.ts';
+  import { household, me, sessionRevoke, sessionsList, sessionsRevokeOthers } from '#lib/api/index.ts';
+  import type { HouseholdOut, SessionItem } from '#lib/api/types.gen.ts';
   import { AdminAction } from '#lib/admin-action.svelte.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Guard } from '#lib/guard.svelte.ts';
   import { formatDateTime } from '#lib/i18n/format.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -25,6 +25,7 @@
   const action = new AdminAction();
   let role = $state<string | null>(null);
   let sessions = $state<SessionItem[] | null>(null);
+  let house = $state<HouseholdOut | null>(null); // a parent who is not the administrator: who settles what the children see
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
   const child = $derived(role === 'child');
   const admin = $derived(role === 'admin');
@@ -35,6 +36,10 @@
       const [who, list] = await Promise.all([me({ throwOnError: true }), sessionsList({ throwOnError: true })]);
       role = who.data.role;
       sessions = list.data.items;
+      if (role === 'member') {
+        // a help, never a gate: without it the section is simply not drawn
+        house = await household({ throwOnError: true }).then((r) => r.data).catch(() => null);
+      }
     });
   }
   onMount(load);
@@ -80,7 +85,7 @@
             <strong>{t('account.password')}</strong>
             <p class="hint">{child ? t('account.password_help_child') : t('account.password_help')}</p>
           </div>
-          <Button href="/compte/mot-de-passe" icon="key">{t('account.password_change')}</Button>
+          {#if !child}<Button href="/compte/mot-de-passe" icon="key">{t('account.password_change')}</Button>{/if}
         </li>
         {#if admin}
           <li>
@@ -101,6 +106,35 @@
       </ul>
     </section>
 
+    {#if house}
+      <section class="section" aria-labelledby="acc-house">
+        <div class="section-head"><h2 id="acc-house">{t('account.house')}</h2></div>
+        {#if house.admins.length > 0}
+          <p>{t('account.house_admins', { names: house.admins.join(', '), count: house.admins.length })}</p>
+        {/if}
+        {#if house.children.length === 0}
+          <p class="hint">{t('account.house_no_child')}</p>
+        {:else}
+          <ul class="doors" role="list" data-testid="house-children">
+            {#each house.children as kid (kid.username)}
+              <li>
+                <div>
+                  <strong>{kid.username}</strong>
+                  <p class="hint">
+                    {t('account.house_child', {
+                      age: kid.max_age_rating === null ? '' : t(kid.max_age_rating >= 99 ? 'age.x' : (`age.${kid.max_age_rating}` as MessageKey)),
+                      works: kid.works
+                    })}
+                  </p>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <p class="hint">{t('account.house_help')}</p>
+      </section>
+    {/if}
+
     <section class="section" aria-labelledby="acc-sessions">
       <div class="section-head">
         <h2 id="acc-sessions">{t('account.sessions')}</h2>
@@ -120,7 +154,7 @@
                 {#if session.current}<Badge tone="accent">{t('account.this_one')}</Badge>{/if}
                 <p class="hint">
                   {t('account.seen', { when: formatDateTime(session.last_seen_at) })}
-                  {#if session.ip}· {session.ip}{/if}
+                  {#if session.ip && !child}· {session.ip}{/if}
                 </p>
               </div>
               {#if !session.current}
