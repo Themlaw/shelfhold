@@ -69,7 +69,7 @@ test('test_library_cards_all_lead_to_a_sheet', async ({ page }) => {
   for (const role of ['admin', 'member', 'child'] as const) {
     await signInAs(page, role);
     await page.goto('/bibliotheque');
-    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await page.locator('a[href^="/oeuvre/"]').first().waitFor(); // the covers come after the page
     const cards = page.getByRole('heading', { level: 2 });
     const count = await cards.count();
     expect(count).toBeGreaterThan(0);

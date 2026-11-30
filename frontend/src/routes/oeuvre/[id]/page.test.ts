@@ -97,6 +97,19 @@ describe('Sheet of a book', () => {
     expect(screen.queryByRole('link', { name: 'Lire' })).toBeNull();
   });
 
+  // req: EF-USR-015
+  it('says so too when the server has a unit but the reader refuses to open it', async () => {
+    serve('member', sheet());
+    server.use(
+      http.get(`${BASE}/api/reader/unit/U1/publication`, () =>
+        HttpResponse.json({ type: '/api/v1/problems/no_readable_copy', title: 'x', status: 409, code: 'no_readable_copy' }, { status: 409 })
+      )
+    );
+    render(Page);
+    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lire' })).toBeNull();
+  });
+
   // req: EF-USR-015, ENF-SEC-010
   it('tells a child to ask a parent when the book is not ready', async () => {
     serve('child', sheet({ read_unit_id: null, edition_id: null }));

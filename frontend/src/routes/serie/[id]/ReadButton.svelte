@@ -18,13 +18,16 @@
     progress,
     from,
     resume = false,
-    scope = $bindable(null)
+    scope = $bindable(null),
+    settled = $bindable(false)
   }: {
     unitId: string | null;
     progress?: EditionProgressOut | null;
     from?: string;
     resume?: boolean;
     scope?: 'full' | 'excerpt' | null;
+    /** The server has answered (a refusal included): nothing more will come for this unit. */
+    settled?: boolean;
   } = $props();
 
   const resuming = $derived(progress?.state === 'in_progress' ? progress : null);
@@ -41,11 +44,14 @@
   $effect(() => {
     const id = target;
     scope = null;
+    settled = false;
     if (!id) return;
     let stale = false;
     void readerPublication({ path: { carrier_type: 'unit', carrier_id: id } }).then(
       ({ data, error }) => {
-        if (!stale) scope = error === undefined && data ? data.scope : null;
+        if (stale) return;
+        scope = error === undefined && data ? data.scope : null;
+        settled = true;
       }
     );
     return () => {

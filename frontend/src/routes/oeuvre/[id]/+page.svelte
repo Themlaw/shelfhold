@@ -22,6 +22,8 @@
   let problem = $state<ProblemView | null>(null);
   let role = $state<string | null>(null);
   let resuming = $state(false);
+  let readScope = $state<'full' | 'excerpt' | null>(null);
+  let settled = $state(false);
   let ticket = 0;
 
   const workId = $derived(page.params.id ?? '');
@@ -101,12 +103,12 @@
         {/if}
         <p class="work__meta"><Badge>{t(`library.kind_${coverKind(sheet.kind)}` as MessageKey)}</Badge></p>
         <div class="btn-row work__actions">
-          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} resume={resuming} />
+          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} resume={resuming} bind:scope={readScope} bind:settled />
           {#if admin && sheet.edition_id}
             <Button href="/serie/{sheet.edition_id}" variant="secondary" size="lg" icon="gear">{t('work.admin_sheet')}</Button>
           {/if}
         </div>
-        {#if !sheet.read_unit_id}
+        {#if !sheet.read_unit_id || (settled && !readScope)}
           <p class="hint work__empty" role="status">{child ? t('work.unreadable_child') : t('work.unreadable')}</p>
         {/if}
         {#if sheet.summary}<p class="work__summary">{sheet.summary}</p>{/if}
