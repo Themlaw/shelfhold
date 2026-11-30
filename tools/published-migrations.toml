@@ -404,3 +404,8 @@ since = "1.3"
 file = "0118_plugin_revocation_scope.py"
 sha256 = "077d1727574e41abb632f9630fcc9759b9f400320552d9d4739699aebfe1d828"
 since = "1.3"
+
+[[migration]]
+file = "0119_natural_sort_title.py"
+sha256 = "7038f53f71e7f5e478f4adb9064ad7a7483b90dc75ebc2c34e192299ad2cfe8e"
+since = "1.4"
