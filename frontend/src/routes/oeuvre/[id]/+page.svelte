@@ -5,9 +5,10 @@
   // above a child's ceiling is not here, exactly as one that does not exist); the screen shows
   // nothing it was not given. The administrator keeps a door to the administration sheet.
   import { page } from '$app/state';
-  import { editionSheet, me as loadMe, readerContinue, workSheet } from '#lib/api/index.ts';
-  import type { SheetOut, WorkSheetOut } from '#lib/api/types.gen.ts';
+  import { editionSheet, me as loadMe, readerEditionProgress, workSheet } from '#lib/api/index.ts';
+  import type { EditionProgressOut, SheetOut, WorkSheetOut } from '#lib/api/types.gen.ts';
   import FollowControl from '#lib/components/FollowControl.svelte';
+  import WorkMarks from '#lib/components/WorkMarks.svelte';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -23,7 +24,7 @@
   let sheet = $state<WorkSheetOut | null>(null);
   let problem = $state<ProblemView | null>(null);
   let role = $state<string | null>(null);
-  let resuming = $state(false);
+  let progress = $state<EditionProgressOut | null>(null); // the chapter under way, when there is one
   let readScope = $state<'full' | 'excerpt' | null>(null);
   let settled = $state(false);
   let followSheet = $state<SheetOut | null>(null); // the administrator's view of what follows this book
@@ -39,11 +40,10 @@
     const mine = ++ticket;
     sheet = null;
     problem = null;
-    resuming = false;
-    const [got, mineRole, again] = await Promise.all([
+    progress = null;
+    const [got, mineRole] = await Promise.all([
       workSheet({ path: { work_id: id } }),
-      loadMe().catch(() => ({ data: undefined })),
-      readerContinue({ query: { limit: 50 } }).catch(() => ({ data: undefined }))
+      loadMe().catch(() => ({ data: undefined }))
     ]);
     if (mine !== ticket) return; // another book was asked for meanwhile
     role = mineRole.data?.role ?? null;
@@ -52,8 +52,19 @@
       return;
     }
     sheet = got.data;
+    void loadProgress(got.data.edition_id, mine);
     await loadFollow();
-    resuming = (again.data?.items ?? []).some((item) => item.work_id === id && item.state === 'in_progress');
+  }
+
+  /** Where this profile stands in the book: her own reading only, asked of the edition the sheet is of. */
+  async function loadProgress(editionId: string | null | undefined, mine: number): Promise<void> {
+    if (!editionId) return;
+    try {
+      const { data } = await readerEditionProgress({ path: { edition_id: editionId } });
+      if (mine === ticket) progress = data?.progress?.state === 'in_progress' ? data.progress : null;
+    } catch {
+      /* « Reprendre » is a help: the book stays readable without it */
+    }
   }
 
   /** Who follows this book is the administrator's to see; the others are not asked. */
@@ -121,7 +132,7 @@
         {/if}
         <p class="work__meta"><Badge>{t(`library.kind_${coverKind(sheet.kind)}` as MessageKey)}</Badge></p>
         <div class="btn-row work__actions">
-          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} resume={resuming} bind:scope={readScope} bind:settled />
+          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} progress={progress ?? undefined} bind:scope={readScope} bind:settled />
           {#if admin && sheet.edition_id}
             <Button href="/serie/{sheet.edition_id}" variant="secondary" size="lg" icon="gear">{t('work.admin_sheet')}</Button>
           {/if}
@@ -136,6 +147,7 @@
         {#if sheet.summary}<p class="work__summary">{sheet.summary}</p>{/if}
       </div>
     </div>
+    <WorkMarks workId={sheet.work_id} {child} />
     {#if followSheet}
       <FollowControl bindings={followSheet.bindings} followed={followSheet.followed} onchanged={loadFollow} />
     {/if}

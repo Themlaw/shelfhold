@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, Response
 from starlette.requests import Request
 
 from shelfhold.infrastructure.http_headers import (
+    FAVICON_CACHE,
     IMMUTABLE_CACHE,
     MANIFEST_TYPE,
     NO_CACHE,
@@ -22,6 +23,7 @@ API_SEGMENTS = frozenset({"api", "healthz", "readyz", "openapi.json", "opds", "k
 IMMUTABLE_PREFIXES = ("_app/immutable/", "reader-entry/assets/")
 READER_SEGMENT = "lire"  # the reader is its own page, under its own policy (ADR-0055)
 READER_DIR = "reader-entry"
+FAVICON_PATH = "favicon.ico"  # what a browser asks for on every page that names no icon
 WORKER_FILE = "service-worker.js"
 
 
@@ -65,6 +67,11 @@ def mount_spa(app: FastAPI, build_dir: Path) -> bool:
         raw_path = raw.decode("latin-1").split("?", 1)[0] if isinstance(raw, bytes) else "/" + path
         if "\0" in path or odd_path(raw_path, "/" + path):
             return Response(status_code=404)  # neutral: not a page, whatever its first segment says
+        if path == FAVICON_PATH:
+            # the pages the server writes itself (sign-in) name no icon on purpose: a visitor who
+            # is not signed in sees no name and no logo. An empty answer, not a 404 per page and
+            # never the icon of the app
+            return Response(status_code=204, headers={"Cache-Control": FAVICON_CACHE})
         segment = path.split("/", 1)[0]
         if segment in API_SEGMENTS:  # an API client expects a problem, not a blank
             request_id = getattr(request.state, "request_id", None)

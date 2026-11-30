@@ -23,12 +23,14 @@ const work = (n: number) => ({
   cover_hash: hash(n)
 });
 const me = (role: string) => http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'U', nav: [], role }));
+let shelvesAsked = 0;
 const shelves = (items: unknown[] | null) =>
-  http.get(`${BASE}/api/v1/shelves`, () =>
-    items
+  http.get(`${BASE}/api/v1/shelves`, () => {
+    shelvesAsked += 1;
+    return items
       ? HttpResponse.json({ items, since: 'x', removed: [] })
-      : HttpResponse.json({ type: '/api/v1/problems/forbidden', title: 'Accès refusé', status: 403, code: 'forbidden' }, { status: 403 })
-  );
+      : HttpResponse.json({ type: '/api/v1/problems/forbidden', title: 'Accès refusé', status: 403, code: 'forbidden' }, { status: 403 });
+  });
 const seen: URL[] = [];
 const works = (answer: (url: URL) => Record<string, unknown>) =>
   http.get(`${BASE}/api/v1/works`, ({ request }) => {
@@ -42,6 +44,7 @@ beforeAll(() => {
   client.setConfig({ baseUrl: BASE });
 });
 afterEach(() => {
+  shelvesAsked = 0;
   vi.mocked(goto).mockClear();
   server.resetHandlers();
   seen.length = 0;
@@ -92,6 +95,7 @@ describe('Library screen', () => {
     render(Page);
     expect(await screen.findByText('2 livres')).toBeInTheDocument();
     expect(screen.queryByLabelText('Étagère')).toBeNull();
+    expect(shelvesAsked).toBe(0); // the shelves are the administrator's: a child is not made to provoke a refusal on every visit
     expect(screen.getByLabelText('Série')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     // her saved selections, and the sheet of each book: never the administration sheet
@@ -185,6 +189,27 @@ describe('Library screen', () => {
     expect(goto).toHaveBeenLastCalledWith(expect.stringMatching(/\?tri=recent&vue=liste$/), expect.anything());
     expect(screen.getByRole('list', { name: 'Couvertures' }).tagName).toBe('UL');
     expect(screen.getByRole('link', { name: 'Titre 2' })).toHaveAttribute('href', '/oeuvre/W2');
+    // the cover opens the sheet too, as a target that is no second stop of the keyboard
+    const covers = screen.getAllByRole('link', { hidden: true }).filter((l) => l.getAttribute('aria-hidden') === 'true');
+    expect(covers.map((l) => l.getAttribute('href'))).toEqual(['/oeuvre/W1', '/oeuvre/W2']);
+    expect(covers.every((l) => l.getAttribute('tabindex') === '-1')).toBe(true);
+  });
+
+  // req: EF-SRC-039
+  it.each(['member', 'child'])('never asks a %s for the shelves, which are the administrator\'s', async (role) => {
+    server.use(me(role), shelves(null), works(() => ({ items: [work(1)], total: 1, series: [], since: 's', removed: [] })));
+    render(Page);
+    expect(await screen.findByText('1 livre')).toBeInTheDocument();
+    expect(shelvesAsked).toBe(0);
+    expect(screen.queryByLabelText('Étagère')).toBeNull();
+  });
+
+  // req: EF-SRC-039
+  it('still asks the administrator for the shelves, to filter by one', async () => {
+    server.use(me('admin'), shelves([SHELF]), works(() => ({ items: [work(1)], total: 1, series: [], since: 's', removed: [] })));
+    render(Page);
+    expect(await screen.findByLabelText('Étagère')).toBeInTheDocument();
+    expect(shelvesAsked).toBe(1);
   });
 
   // req: EF-SRC-039

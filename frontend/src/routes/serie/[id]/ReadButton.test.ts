@@ -24,7 +24,7 @@ const publication = (scope: 'full' | 'excerpt') => ({
 });
 const problem = (status: number, code: string) =>
   HttpResponse.json({ type: `/api/v1/problems/${code}`, title: code, status, code }, { status });
-const answer = (reply: () => Response, unit = 'U1') =>
+const answer = (reply: () => Response | Promise<Response>, unit = 'U1') =>
   http.get(`${BASE}/api/reader/unit/${unit}/publication`, reply);
 
 beforeAll(() => {
@@ -41,6 +41,19 @@ describe('the read button of the series sheet', () => {
     render(ReadButton, { unitId: 'U1' });
     const link = await screen.findByRole('link', { name: 'Lire' });
     expect(link).toHaveAttribute('href', '/lire/unit/U1');
+  });
+
+  // req: EF-UX-006
+  it('holds the place of "Lire" while the server has not answered, then gives way to the link', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(answer(async () => { await gate; return HttpResponse.json(publication('full')); }));
+    render(ReadButton, { unitId: 'U1' });
+    const waiting = await screen.findByRole('button', { name: 'Lire' });
+    expect(waiting).toHaveAttribute('aria-disabled', 'true');
+    release();
+    expect(await screen.findByRole('link', { name: 'Lire' })).toHaveAttribute('href', '/lire/unit/U1');
+    expect(screen.queryByRole('button', { name: 'Lire' })).toBeNull();
   });
 
   // req: EF-UX-006
@@ -61,6 +74,7 @@ describe('the read button of the series sheet', () => {
     render(ReadButton, { unitId: 'U1' });
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull(); // the place held while waiting is gone once the answer is a refusal
   });
 
   // req: EF-UX-006

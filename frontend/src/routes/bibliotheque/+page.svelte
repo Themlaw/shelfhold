@@ -10,7 +10,7 @@
   import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { listWorks, shelves as loadShelves } from '#lib/api/index.ts';
+  import { listWorks, me as loadMe, shelves as loadShelves } from '#lib/api/index.ts';
   import type { SeriesChoiceOut, ShelfItemOut, WorkItemOut } from '#lib/api/types.gen.ts';
   import { formatNumber, t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -170,8 +170,13 @@
     const value = getComputedStyle(document.documentElement).getPropertyValue(variantProperty('cover_layout')).trim();
     themeLayout = value === 'list' ? 'list' : 'grid';
     ready = true;
-    const shelves = await loadShelves();
-    shelfChoices = shelves.error === undefined && shelves.data ? shelves.data.items : null;
+    // the shelves are the administrator's (they carry the ceilings and the profiles of each one): the
+    // other profiles are not asked, so no refusal is provoked on every visit
+    const mine = await loadMe().catch(() => ({ data: undefined }));
+    if (mine.data?.role === 'admin') {
+      const shelves = await loadShelves();
+      shelfChoices = shelves.error === undefined && shelves.data ? shelves.data.items : null;
+    }
     await load();
   });
 </script>
@@ -327,14 +332,18 @@
       <ul class="rows" aria-label={t('library.covers')}>
         {#each works as work (work.work_id)}
           <li class="row">
-            <Cover
-              title={work.title}
-              seed={work.work_id}
-              author={work.author ?? null}
-              src={thumb(work.cover_hash, 160)}
-              kind={coverKind(work.kind)}
-              size="sm"
-            />
+            <!-- the cover opens the sheet as the title does: the same target, so it is no second stop for the keyboard or a reader of the screen -->
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+            <a class="row__cover" href={href(work)} tabindex="-1" aria-hidden="true">
+              <Cover
+                title={work.title}
+                seed={work.work_id}
+                author={work.author ?? null}
+                src={thumb(work.cover_hash, 160)}
+                kind={coverKind(work.kind)}
+                size="sm"
+              />
+            </a>
             <div class="row__text">
               {#if href(work)}
                 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
@@ -438,6 +447,10 @@
     min-height: var(--target);
     padding: var(--space-3) 0;
     border-top: var(--rule-hair) solid var(--color-rule);
+  }
+  .row__cover {
+    display: block;
+    flex: none;
   }
   .row__text {
     display: grid;

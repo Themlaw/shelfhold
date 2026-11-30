@@ -127,6 +127,9 @@
     --cv: var(--cover-1);
     --cvi: var(--cover-ink-1);
     position: relative;
+    /* what is drawn inside (the image sits at z-index 1) stays inside: a link laid over a card by
+       its own z-index is never covered by the picture, whatever the order of the two in the page */
+    isolation: isolate;
     display: grid;
     container: cover / inline-size;
     aspect-ratio: 2 / 3;

@@ -32,7 +32,7 @@ for (const role of ['admin', 'member', 'child'] as const) {
     await page.goto(`/oeuvre/${WORK}`);
     await page.getByRole('heading', { level: 1, name: 'Les Fables' }).waitFor();
     const sentence =
-      role === 'child' ? 'Ce livre n’est pas encore prêt. Demande à un parent.' : 'Ce livre n’a pas encore de fichier lisible.';
+      role === 'child' ? 'Ce livre n’est pas encore prêt. Demande à un parent.' : 'Ce livre n’a pas encore de fichier que Shelfhold sait lire.';
     await expect(page.getByText(sentence)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Lire' })).toHaveCount(0);
     await expectScreenAccessible(page);

@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from typing import Protocol
 from urllib.parse import quote, urlsplit
 
+FAVICON_CACHE = "public, max-age=86400"
 IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 NO_CACHE = "no-cache"
 PRIVATE_CACHE = "private, no-cache"  # the bytes of a book: one profile's browser, checked each time

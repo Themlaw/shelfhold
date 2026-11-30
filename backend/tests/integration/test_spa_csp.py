@@ -286,3 +286,22 @@ def test_a_build_that_loosens_the_worker_or_manifest_source_is_refused(
     migrate(settings)
     with pytest.raises(RuntimeError, match=name):
         create_app(settings.model_copy(update={"frontend_dir": build}))
+
+
+@pytest.mark.req("EF-UX-003")
+def test_the_favicon_a_browser_asks_for_is_an_empty_answer_never_the_icon_of_the_app(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """Every page that names no icon (the sign-in page the server writes) made the browser ask for
+    `/favicon.ico`, which was a 404 in the console of every page. The answer is empty: a visitor
+    who is not signed in sees no logo, even when the build has one."""
+    build = _build(tmp_path, _page(_csp(script=sha(BOOT))))
+    (build / "icons").mkdir()
+    (build / "icons" / "icon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>")
+    with _client(settings, build) as client:
+        response = client.get("/favicon.ico", follow_redirects=False)
+        assert response.status_code == 204
+        assert response.content == b""
+        assert "location" not in response.headers
+        # only the one address the browser asks for
+        assert client.get("/other/favicon.ico").status_code == 404
