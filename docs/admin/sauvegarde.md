@@ -104,6 +104,30 @@ shelfhold backup restore --from archive.tar.age --to /nouveau/dossier [--passphr
 lance `PRAGMA integrity_check` sur la base (écrite un instant dans `/data/tmp`, jamais sur la destination). Une archive tronquée, altérée ou une mauvaise
 phrase de passe donnent **la même phrase** (volontairement).
 
+## Depuis l'écran
+
+**Réglages → Sécurité** (`/reglages/securite`, administrateur) montre où en est la sauvegarde, sans
+jamais afficher un chemin ni la phrase de passe : le dossier et la phrase de passe sont-ils indiqués
+et lisibles, la dernière sauvegarde réussie, la prochaine prévue, le nombre gardé, et les
+avertissements de `shelfhold status` (`backup_not_configured`, `backup_incomplete`,
+`backup_passphrase_colocated`, `backup_same_device`, `backup_stale`) en phrases, chacune avec ce qu'il
+faut faire. Sur une instance neuve, l'écran donne les lignes du fichier compose à ajouter
+(`SHELFHOLD_BACKUP_DIR`, `SHELFHOLD_BACKUP_PASSPHRASE_FILE` en secret Docker) : un secret ne passe
+jamais par une page web, et rien ne se règle ici qui ne soit déjà lu là où la ligne de commande le lit.
+
+- **Sauvegarder maintenant** (`POST /api/v1/backup/run`) met en file la même tâche que la nuit,
+  avec, repliées, les options `--accept-colocated-passphrase` (à éviter : qui vole le dossier vole
+  aussi de quoi l'ouvrir) et `--with-manifests`. L'écran suit la tâche jusqu'à sa fin et dit la
+  cause d'un échec en phrase.
+- **Vérifier** une sauvegarde listée (`POST /api/v1/backup/verify`, par son seul nom d'archive)
+  fait `backup verify` en tâche de fond ; le résultat (réussite, ou cause de l'échec) reste affiché.
+- Les deux sont des actions réservées (`backup.run`, `backup.verify`) : une session
+  d'administrateur récente (le mot de passe est redemandé sur place), jamais une clé d'API.
+  `POST /api/v1/jobs/run` avec `backup.run` est soumis à la même règle.
+- **Restaurer** reste en ligne de commande (voir ci-dessous et
+  [ligne-de-commande-seulement.md](ligne-de-commande-seulement.md)) : la restauration remplace les
+  données et se fait sur une machine où Shelfhold ne tourne pas.
+
 ## Restaurer
 
 1. `shelfhold backup restore --from … --to /nouveau/data` : le dossier n'existe pas ou est vide, et

@@ -16,6 +16,17 @@ Une rotation interrompue se reprend en relançant la même commande. Les clés r
 
 Même règle : instance arrêtée, puis `shelfhold secrets export --passphrase-file <fichier> --out <fichier>` (`--out -` écrit sur la sortie standard). Le fichier produit est chiffré au format age ; il est à garder hors de l'hôte. Le fichier de phrase de passe doit appartenir au compte qui lance la commande et n'être accessible qu'à lui (`chmod 600`) ; la même règle vaut pour l'import. Un lien symbolique est refusé (copiez le fichier), de même qu'un fichier de `/proc`, `/sys` ou `/dev`. Seule exception : un secret Docker appartenant à root sous `/run/secrets/` (mode 0444), pourvu que personne d'autre ne puisse l'écrire.
 
+Depuis l'interface, **Réglages → Sécurité → Trousseau** exporte le trousseau sans arrêter
+l'instance (`POST /api/v1/setup/keyring-export`, action réservée `secrets.export` : session
+d'administrateur récente, jamais une clé d'API). La phrase de passe (12 caractères au moins) est
+saisie une fois, envoyée dans le corps de la requête, effacée du champ aussitôt et jamais renvoyée ;
+le fichier `keyring.age` est remis au navigateur et n'est gardé nulle part sur le serveur.
+L'écran lit aussi `secrets status` (`GET /api/v1/secrets/status`, administrateur) et en dit chaque
+avertissement en phrase avec ce qu'il faut faire (« la clé du trousseau est rangée dans le dossier de
+données », « le trousseau n'a jamais été exporté »…) ; la réponse ne contient que des codes, jamais un
+chemin ni une clé. La rotation et l'import restent en ligne de commande (voir
+[ligne-de-commande-seulement.md](ligne-de-commande-seulement.md)).
+
 ## Import d'un trousseau exporté
 
 `shelfhold secrets import --passphrase-file <fichier> --in <export>` fusionne les clés d'un export dans le trousseau, puis rejoue les pierres tombales en attente. C'est la sortie normale de l'état `tombstone_key_unknown` (une sauvegarde de `/data` antérieure à une rotation, un trousseau qui n'a pas suivi).

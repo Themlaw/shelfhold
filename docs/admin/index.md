@@ -65,3 +65,18 @@ que comme plugin tiers, hors dépôt, sans nom de site ni d'outil ici.
 
 Voir aussi [plugins-tiers.md](plugins-tiers.md), [cycle-de-vie.md](../plugins/cycle-de-vie.md),
 [isolation.md](../plugins/isolation.md).
+
+## Depuis l'écran
+
+**Réglages → Avancé → Modules** (`/reglages/modules`) explique en tête ce qu'est un module et un
+index, puis propose, repliés : **Ajouter un index** (adresse et clé publique du signataire),
+**Installer depuis un index** (un index épinglé et la clé du plugin :
+`POST /api/v1/plugins/install`, l'équivalent de `plugin install --index`) et, sur chaque module,
+**Désinstaller** (`DELETE /api/v1/plugins/{nom}`, l'équivalent de `plugin remove`). Les vérifications
+sont celles de la ligne de commande (signature, version, révocations, empreinte de la roue, données
+retenues d'un autre signataire), et installation et désinstallation sont des actions réservées
+(`plugin.install`, `plugin.remove` : session d'administrateur récente, jamais une clé d'API), avec
+leur ligne d'audit. Une roue donnée à la main (`--sha256`) n'a pas de route : elle reste sur le
+serveur. Les réglages, secrets et cookies d'une source apportée par un module se règlent sur sa
+fiche, dans **Sources**.
+
