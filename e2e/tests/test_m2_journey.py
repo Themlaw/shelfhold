@@ -299,9 +299,8 @@ def test_m2_epub_age_only_adult_library_journey(journey_m2: Journey) -> None:
     j.put_bytes("/import/Le Roman Seize.epub", original)
     assert j.shelfhold("import", "scan").code == 0
     edition, work = edition_of(j, "Le Roman Seize")
-    # the language of the file is not read from it: the book waits, and the administrator says it
-    assert "language_unknown" in j.waiting(), j.waiting()
-    assert j.shelfhold("edition", "set-lang", edition, "fr").code == 0
+    # the language is read from the file: the book does not wait for the administrator to say it
+    assert "language_unknown" not in j.waiting(), j.waiting()
     adults = str(j.sql(f"select id from shelf where name = '{BOOKS_SHELF}'")[0][0])
     filed = j.api(("POST", f"/api/v1/editions/{edition}/shelf", {"shelf_id": adults}))
     assert filed == [(200, {"filed": True, "reason": None})], (filed, j.waiting())

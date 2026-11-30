@@ -9122,6 +9122,184 @@
         "title": "RefreshOut",
         "type": "object"
       },
+      "RegroupConflictOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "string"
+          },
+          "work": {
+            "title": "Work",
+            "type": "string"
+          }
+        },
+        "required": [
+          "series",
+          "work",
+          "number"
+        ],
+        "title": "RegroupConflictOut",
+        "type": "object"
+      },
+      "RegroupDoneOut": {
+        "properties": {
+          "merged": {
+            "title": "Merged",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          },
+          "work": {
+            "title": "Work",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "units",
+          "merged",
+          "work"
+        ],
+        "title": "RegroupDoneOut",
+        "type": "object"
+      },
+      "RegroupGroupOut": {
+        "properties": {
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authors",
+            "type": "array"
+          },
+          "joins_existing": {
+            "title": "Joins Existing",
+            "type": "boolean"
+          },
+          "numbers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          },
+          "works": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Works",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "units",
+          "numbers",
+          "authors",
+          "joins_existing",
+          "works"
+        ],
+        "title": "RegroupGroupOut",
+        "type": "object"
+      },
+      "RegroupIn": {
+        "properties": {
+          "apply": {
+            "default": false,
+            "title": "Apply",
+            "type": "boolean"
+          },
+          "budget_s": {
+            "default": 20.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 120.0,
+            "title": "Budget S",
+            "type": "number"
+          }
+        },
+        "title": "RegroupIn",
+        "type": "object"
+      },
+      "RegroupOut": {
+        "properties": {
+          "alone": {
+            "default": 0,
+            "title": "Alone",
+            "type": "integer"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "conflicts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RegroupConflictOut"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "done": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RegroupDoneOut"
+            },
+            "title": "Done",
+            "type": "array"
+          },
+          "groups": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RegroupGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "merged_works": {
+            "title": "Merged Works",
+            "type": "integer"
+          },
+          "remaining": {
+            "default": 0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "series": {
+            "default": 0,
+            "title": "Series",
+            "type": "integer"
+          },
+          "unreadable": {
+            "default": 0,
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applied",
+          "merged_works"
+        ],
+        "title": "RegroupOut",
+        "type": "object"
+      },
       "RejectIn": {
         "additionalProperties": false,
         "properties": {
@@ -23686,6 +23864,67 @@
         "summary": "Health Page",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/imports/regroup": {
+      "post": {
+        "operationId": "regroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegroupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Regroup",
+        "tags": [
+          "imports"
         ]
       }
     },

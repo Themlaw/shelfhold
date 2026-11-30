@@ -71,6 +71,7 @@ from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.fsops import Fsops, FsopsError
 from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.schema import storage
+from shelfhold.library.adapters.import_meta import probe_file
 from shelfhold.library.adapters.pdf_store import NotAPdfError, check_pdf_shape
 from shelfhold.library.adapters.receive import sniff_kind
 from shelfhold.library.adapters.storage import (
@@ -87,6 +88,7 @@ from shelfhold.library.domain.failures import (
     TombstonedContentError,
     VariantAlreadyStoredError,
 )
+from shelfhold.library.domain.import_layout import Placement, place_file
 from shelfhold.library.replica import LibraryCopy, StoreCopy, library_copies, store_copies
 from shelfhold.library.tombstones.values import ContentHash
 
@@ -251,6 +253,10 @@ class ImportItem:
     trust: str  # `publisher` (a declared purchase) or `untrusted`
     sha256: str
     rel: str = ""  # where it lay, raw and relative to the folder (never printed)
+    # What the path and the file itself say of where it belongs (EF-BIB-025): the series, the
+    # place in it, the author. None when it was not read (a tree that is not ours to regroup).
+    placement: Placement | None = None
+    cover: bytes | None = None  # the bytes of its cover page, for the decode worker, never served
 
 
 @dataclass(frozen=True)
@@ -347,6 +353,7 @@ class ImportFolder:
         precheck: Precheck | None = None,
         default_trust: str = "untrusted",
         keep_source: bool = False,
+        read_meta: bool = True,
         entry_prefix: str = "",
         max_bytes: int = DEFAULT_MAX_RECEIVED_BYTES,
         settle_seconds: float = DEFAULT_SETTLE_SECONDS,
@@ -381,6 +388,7 @@ class ImportFolder:
         self._precheck = precheck
         self._default_trust = default_trust
         self._keep_source = keep_source  # a tree that is someone else's: read, never removed
+        self._read_meta = read_meta  # what the file says of itself decides its series
         self._prefix = entry_prefix  # its own namespace in the table of decisions
         self._max = max_bytes
         self._settle = settle_seconds
@@ -696,8 +704,24 @@ class ImportFolder:
             code = self._precheck(staged, kind, sha, trust)
             if code is not None:
                 return self._refuse(item, shown, code, sha, kind=kind)
-        unit_id, variant_id = self._target(ImportItem(kind, _title_of(name), trust, sha, item.rel))
+        unit_id, variant_id = self._target(self._described(staged, kind, name, trust, sha, item))
         return self._ingest_into(staged, sha, kind, unit_id, variant_id, item, shown)
+
+    def _described(
+        self, staged: Path, kind: str, name: str, trust: str, sha: str, item: Found
+    ) -> ImportItem:
+        """The file as the filing needs it: its title, and where it belongs by its path and by what
+        it says of itself. Reading either never refuses the file: it is then a book of its own."""
+        title = _title_of(name)
+        if not self._read_meta:
+            return ImportItem(kind, title, trust, sha, item.rel)
+        try:
+            probe = probe_file(staged, kind, limits=self._limits)
+            placement = place_file(item.rel, probe.embedded, kind)
+        except Exception:  # whatever a hostile file does, it is filed on its name
+            log.warning("import.placement_failed", kind=kind)
+            return ImportItem(kind, title, trust, sha, item.rel)
+        return ImportItem(kind, title, trust, sha, item.rel, placement, probe.cover)
 
     def _ingest_into(
         self, staged: Path, sha: str, kind: str, unit_id: str, variant_id: str, item: Found,

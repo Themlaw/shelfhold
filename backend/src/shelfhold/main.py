@@ -82,6 +82,7 @@ from shelfhold.interfaces.http_api.identity import (
     build_notification_prefs_router,
 )
 from shelfhold.interfaces.http_api.identity_headers import ForwardAuth
+from shelfhold.interfaces.http_api.import_regroup import build_import_regroup_router
 from shelfhold.interfaces.http_api.intents import build_intents_router
 from shelfhold.interfaces.http_api.jobs import build_jobs_router
 from shelfhold.interfaces.http_api.kobo import build_kobo_router
@@ -612,6 +613,7 @@ def create_app(
         build_tachibk_import_router(  # EF-INT-008: a Mihon backup, preview then apply
             lambda: ops_services().tachibk_import
         ),
+        build_import_regroup_router(ops_services),  # EF-BIB-025: flat imports gathered in series
         build_teams_router(  # EF-BIB-005: the switch to the preferred team, preview then job
             lambda: ops_services().team_switch
         ),

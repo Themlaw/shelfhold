@@ -132,6 +132,11 @@ _DECLARED = (
     # series, read markers and tracker hints in a profile: data enters the instance, so it is a
     # fresh admin session (or the host's command line), never a key, a member or a child
     _action("import.tachibk", Effect.MOVES_INSTANCE_DATA),
+    # EF-BIB-025: gathering the files imported one by one into series merges Works (their flags,
+    # their credits, their lists follow the survivor) and renumbers their Units: a fresh admin
+    # session, never a key, a member or a child; the plan is shown first and nothing is applied
+    # without the flag
+    _action("import.regroup", Effect.MOVES_INSTANCE_DATA),
     # M4 L35 (EF-BIB-005): the switch to the preferred team replaces the files already served, so it
     # is a fresh admin session, never a key, a member or a child (preview, apply and report alike)
     _action("team.switch", Effect.REWRITES_EXPORTED_FILES),

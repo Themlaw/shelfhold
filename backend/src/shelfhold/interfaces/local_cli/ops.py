@@ -530,6 +530,10 @@ def _import_scan(ops: OpsServices, _by: Principal, p: Params) -> object:
     )
 
 
+def _import_regroup(ops: OpsServices, _by: Principal, p: Params) -> object:
+    return ops.import_folder.regroup(apply=_flag(p, "apply"), budget_s=None)
+
+
 def _assemble_volume(ops: OpsServices, _by: Principal, p: Params) -> object:
     return ops.assembly.assemble(
         _text(p, "destination"), _text(p, "edition"), _text(p, "volume"),
@@ -911,6 +915,7 @@ OPS_METHODS: Mapping[str, tuple[OpsMethod, str | None]] = {
     "ops.backfill_start": (_backfill_start, None),
     "ops.import_scan": (_import_scan, None),
     "ops.import_tree": (_import_tree, None),
+    "ops.import_regroup": (_import_regroup, "import.regroup"),
     "ops.normalize_pages": (_normalize_pages, None),
     "ops.assemble_volume": (_assemble_volume, None),
     "ops.import_tachibk_preview": (_import_tachibk_preview, "import.tachibk"),

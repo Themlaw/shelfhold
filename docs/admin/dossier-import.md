@@ -37,9 +37,68 @@ shelfhold import scan              # range ce qui est prêt
 shelfhold import scan --purchase   # prend aussi le sous-dossier achats/ comme un achat déclaré
 ```
 
-Chaque fichier devient une Œuvre, une Édition et une Unité, rangée par la barrière des nouvelles
-Éditions comme tout ce qui arrive (une étagère sous 18+ ne la prend pas tant qu'elle n'est pas
-classée).
+Les fichiers d'une même série deviennent **une Œuvre, une Édition**, et chaque fichier une Unité
+(un chapitre, un tome) de cette Édition. L'Édition est rangée par la barrière des nouvelles Éditions
+comme tout ce qui arrive (une étagère sous 18+ ne la prend pas tant qu'elle n'est pas classée). Un
+fichier qui n'a ni numéro ni dossier de série (un livre seul) reste une Œuvre à lui.
+
+## Comment Shelfhold comprend vos fichiers
+
+Il ne suppose aucune organisation : il lit **le fichier lui-même**, puis **les dossiers**, puis **le
+nom**, champ par champ. La première source qui dit quelque chose l'emporte.
+
+| Champ | 1. Dans le fichier | 2. Dans les dossiers | 3. Dans le nom |
+|---|---|---|---|
+| Série | `ComicInfo.xml` `Series` ; EPUB : `calibre:series` ou collection EPUB 3 | le dossier le plus proche qui n'est ni technique ni un tome | le texte avant le numéro |
+| Numéro | `Number` ; EPUB : `calibre:series_index` / `group-position` | `Chapitre 12` en dossier | `Ch. 12`, `Chapter 12`, `c012`, `#12`, `12.5`, plage `3-4` |
+| Tome | `Volume` (une année à quatre chiffres n'est pas un tome) | `Volume 2`, `Vol. 02`, `Tome 2`, `T02`, `v2` | `Vol.2`, `v02`, `T2`, `Tome 02` |
+| Auteur, résumé, langue, sens de lecture | `Writer`/`Penciller`, `Summary`, `LanguageISO`, `Manga` ; EPUB : `dc:creator`, `dc:description`, `dc:language` ; PDF : `/Author` | | |
+| Couverture | la première image (ordre naturel des noms) du premier chapitre ou tome ; EPUB : la couverture déclarée | | |
+
+- Les formes courantes sont reconnues : Kavita (`Série/Série Vol. 01 Ch. 001.cbz`, `Série/Vol. 1/…`),
+  Komga (un dossier par série), Suwayomi / Mihon (`[Source]/Série/Scanlator_Chapter N.cbz`, avec ou
+  sans dossier de source), Calibre (`Auteur/Titre (id)/Titre - Auteur.epub`), fichiers à plat, ou un
+  mélange dans le même dossier.
+- Ignorés dans le nom : le groupe (`[Team]` ou `Team_` devant), l'extension, les étiquettes de qualité
+  `(Digital)`, `[1080p]` et l'année.
+- **Dossiers techniques** : `Specials`, `Extras`, `Downloads`, `Sources`, `manga`, `epub`… ne sont jamais
+  un nom de série. Un dossier au-dessus de la série (source, auteur) est un conteneur. Un dossier
+  `Specials` ou `Extras` classe son contenu hors de la suite principale.
+- **Conflit** (dossier « Punpun », fichier « Goodnight Punpun ») : le fichier gagne, le nom du dossier
+  est gardé comme titre alternatif, rien n'est fusionné en silence.
+- Un numéro qui n'en est pas un (`Extra`, `1a`) n'est jamais deviné : l'Unité garde son titre, sans
+  numéro, et rien n'est perdu.
+- Casse, espaces, accents (NFC ou NFD) et ponctuation ne distinguent pas deux séries : `one piece` et
+  `One  Piece` ne font qu'une. Deux séries du même titre dont les **auteurs diffèrent** clairement en
+  font deux.
+- Un fichier de la même série déposé plus tard (un nouveau chapitre) rejoint la série existante. Redéposer
+  le même fichier ne crée rien (même empreinte).
+- Un numéro déjà pris dans la série est signalé par la règle de numérotation habituelle ; rien n'est écrasé.
+- `ComicInfo.xml` et OPF sont lus comme des fichiers hostiles : pas d'entité externe, pas de bombe XML,
+  taille bornée ; un fichier illisible est simplement rangé d'après son chemin et son nom.
+
+## Regrouper ce qui a été importé avant
+
+Les fichiers importés avant cette lecture font une Œuvre chacun (« Alpha_Chapter 103 »). Pour les
+regrouper en séries :
+
+```
+shelfhold import regroup           # MONTRE le plan : séries proposées, œuvres fusionnées. Rien n'est modifié.
+shelfhold import regroup --apply   # l'applique
+```
+
+La commande relit le chemin d'origine de chaque fichier (gardé dans la base) et ce que le fichier rangé
+dit de lui-même. Elle est **réservée** (session administrateur récente, ou la commande locale de l'hôte).
+
+- Une transaction par série : une série est faite en entier ou pas du tout. Interrompue, elle se
+  reprend en la relançant ; sans rien à faire, elle ne fait rien.
+- Les Unités gardent leur identifiant : positions de lecture, états (lu, favori) et notes les suivent. Les
+  indicateurs par lecteur des œuvres fusionnées sont réunis (un favori reste favori).
+- Aucun fichier du store n'est touché ; une Unité dont la place est déjà prise dans la série reste où elle
+  est et est signalée.
+- Un livre seul (sans numéro ni dossier de série) et une série dont l'auteur diffère ne sont pas fusionnés.
+- Côté HTTP (écran d'import) : `POST /api/v1/imports/regroup`, corps `{"apply": false}` pour le plan,
+  `{"apply": true, "budget_s": 20}` pour appliquer. La réponse donne `remaining` : tant qu'il n'est pas 0, rappelez.
 
 ## Ce que Shelfhold refuse, et ce qu'il dit
 

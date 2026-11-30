@@ -259,6 +259,13 @@ from shelfhold.catalog.application.tombstone_screen import (
     TombstoneScreen,
     TombstoneScreenMissingError,
 )
+from shelfhold.catalog.application.work_fold import (
+    PlaceTakenError,
+    absorb_edition,
+    fold_work,
+    move_unit,
+    retitle_work,
+)
 from shelfhold.catalog.application.work_merge import (
     MERGE_WINDOW_DAYS,
     WorkMerged,
@@ -600,6 +607,7 @@ __all__ = [
     "OffsetVerdict",
     "PendingRevision",
     "PersonField",
+    "PlaceTakenError",
     "PreferredChange",
     "QueryRefusedError",
     "RatingRefusedError",
@@ -661,6 +669,7 @@ __all__ = [
     "WorkMergePlan",
     "WorkMergeRefusedError",
     "WorkMerged",
+    "absorb_edition",
     "add_external_id",
     "admission",
     "age_visible_works_clause",
@@ -689,6 +698,7 @@ __all__ = [
     "external_ids_of",
     "file_new_edition",
     "fold_title",
+    "fold_work",
     "guard_received",
     "history_marker",
     "holder_of",
@@ -704,6 +714,7 @@ __all__ = [
     "lock_field",
     "matching_clause",
     "matching_work_ids",
+    "move_unit",
     "natural_sort_title",
     "normalize_external_id",
     "numbered_mark",
@@ -742,6 +753,7 @@ __all__ = [
     "renumber_external_id",
     "resolve_work",
     "restore_epoch",
+    "retitle_work",
     "sanitize_url",
     "scope_code",
     "search_capability",
