@@ -12,7 +12,7 @@ test('test_spa_loads_no_third_party_resource', async ({ page }) => {
     if (/content security policy/i.test(msg.text())) cspViolations.push(msg.text());
   });
 
-  await signInAs(page, 'member');
+  await signInAs(page, 'admin');
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Bonjour.' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Le serveur répond.');

@@ -15,7 +15,7 @@ const violations = (page: Page) => {
 /** The worker, registered by the SPA and in control of the page (a reload hands the page to it). */
 async function controlled(page: Page) {
   // the shell is kept for someone signed in (a visitor is sent to the sign-in page of the server)
-  await signInAs(page, 'member');
+  await signInAs(page, 'admin');
   await page.goto('/');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -30,7 +30,7 @@ const directive = (csp: string, name: string) =>
 // req: EF-LEC-012, ENF-SEC-004
 test('service worker passes the hash CSP', async ({ page, request }) => {
   const seen = violations(page);
-  await signInAs(page, 'member');
+  await signInAs(page, 'admin');
   const home = await page.goto('/');
   const csp = home!.headers()['content-security-policy']!;
   expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
