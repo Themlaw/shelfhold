@@ -8590,7 +8590,7 @@ export type TrashEntryOut = {
     /**
      * Title
      */
-    title: string | null;
+    title?: string | null;
     /**
      * Unit Id
      */
@@ -8598,7 +8598,7 @@ export type TrashEntryOut = {
     /**
      * Work Id
      */
-    work_id: string | null;
+    work_id?: string | null;
 };
 
 /**

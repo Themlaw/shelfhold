@@ -14405,8 +14405,6 @@
         "required": [
           "deletion_id",
           "unit_id",
-          "work_id",
-          "title",
           "level",
           "files",
           "bytes",
