@@ -1518,7 +1518,6 @@
   "trackers.link_action": "Link",
   "trackers.lede": "A tracker keeps a record of your reading on an outside service. Nothing is written there without your agreement.",
   "trackers.loading": "Loading trackers…",
-  "trackers.child_title": "This is not open to your profile",
   "trackers.error_title": "Trackers could not be read",
   "trackers.link_help": "The token is the one the service gives you: it is never shown again.",
   "trackers.linked_list": "Linked trackers",
