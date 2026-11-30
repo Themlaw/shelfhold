@@ -32,6 +32,7 @@ from shelfhold.catalog.public import (
     removed_ids,
     restore_epoch,
     scope_code,
+    visible_work_sheet,
     window,
 )
 from shelfhold.events.since_key import SinceKey
@@ -64,6 +65,19 @@ class WorkItemOut(BaseModel):
     # the Unit a reader opens (`/api/reader/unit/{id}/publication`): the one she has under way,
     # else the first with a file, in an Edition she may see; None when no file can be opened
     read_unit_id: str | None = None
+
+
+class WorkSheetOut(BaseModel):
+    """What any reader's sheet of a Work shows. Nothing of the admin's: no path, no source."""
+
+    work_id: str
+    title: str
+    kind: str
+    authors: list[str]  # the contributors the metadata names, in order; empty when nobody said
+    summary: str | None
+    cover_hash: str | None
+    edition_id: str | None  # the first Edition she may see: its Units are `/editions/{id}/units`
+    read_unit_id: str | None  # the Unit "Lire" opens (as in the list); None: nothing to read yet
 
 
 class SeriesChoiceOut(BaseModel):
@@ -176,6 +190,28 @@ def build_catalog_lists_router(get_engine: Callable[[], Engine], key: SinceKey) 
                 for w in page
             ],
             total=total, series=series, since=token, removed=removed, removed_editions=editions,
+        )  # fmt: skip
+
+    @router.get(
+        "/works/{work_id}",
+        response_model=WorkSheetOut,
+        operation_id="work_sheet",
+        responses={404: {"description": "not-found"}},
+    )
+    def work_sheet(
+        work_id: str, principal: Annotated[Principal, Depends(require_principal)]
+    ) -> WorkSheetOut:
+        with get_engine().connect() as connection:
+            scope = reader_scope(connection, principal.user_id)
+            found = visible_work_sheet(connection, scope, work_id)
+            if found is None:  # hidden and absent answer alike
+                raise ProblemError("not_found", headers={"Cache-Control": "no-store"})
+            work, authors, summary = found
+            units = reading_units(connection, principal.user_id, [work.work_id])
+        return WorkSheetOut(
+            work_id=work.work_id, title=work.title, kind=work.kind, authors=authors,
+            summary=summary, cover_hash=cover_hash(work.cover_ref) if work.cover_ref else None,
+            edition_id=work.edition_id, read_unit_id=units.get(work.work_id),
         )  # fmt: skip
 
     @router.get("/shelves", response_model=ShelvesPageOut)

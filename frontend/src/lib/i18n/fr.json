@@ -1625,5 +1625,14 @@
   "trust.help.community": "Proposé par la communauté ; vérifiez avant de lui faire confiance.",
   "trust.help.unknown": "Origine non vérifiée ; à examiner avant activation.",
   "activity.kind.series.tombstoned_upstream": "Série retirée à la source",
-  "activity.kind.follow.stale": "Suivi périmé"
+  "activity.kind.follow.stale": "Suivi périmé",
+  "work.title": "Fiche du livre",
+  "work.loading": "Chargement…",
+  "work.resume": "Reprendre",
+  "work.admin_sheet": "Fiche d’administration",
+  "work.unreadable": "Ce livre n’a pas encore de fichier lisible.",
+  "work.unreadable_child": "Ce livre n’est pas encore prêt. Demande à un parent.",
+  "reader.back_to_sheet": "Revenir à la fiche",
+  "reader.admin_details": "Détails pour l’administrateur",
+  "home.see_sheet": "Voir la fiche"
 }

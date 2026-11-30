@@ -1625,5 +1625,14 @@
   "trust.help.community": "Offered by the community; review before trusting it.",
   "trust.help.unknown": "Unverified origin; review before enabling.",
   "activity.kind.series.tombstoned_upstream": "Series removed upstream",
-  "activity.kind.follow.stale": "Stale follow"
+  "activity.kind.follow.stale": "Stale follow",
+  "work.title": "Book page",
+  "work.loading": "Loading…",
+  "work.resume": "Resume",
+  "work.admin_sheet": "Administration sheet",
+  "work.unreadable": "This book has no readable file yet.",
+  "work.unreadable_child": "This book isn’t ready yet. Ask a parent.",
+  "reader.back_to_sheet": "Back to the book page",
+  "reader.admin_details": "Details for the administrator",
+  "home.see_sheet": "Open the book page"
 }

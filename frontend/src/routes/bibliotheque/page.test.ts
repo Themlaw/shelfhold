@@ -83,7 +83,7 @@ describe('Library screen', () => {
   });
 
   // req: EF-SRC-039, EF-USR-006
-  it('shows a child no shelf filter, no error and no link to a sheet', async () => {
+  it('shows a child no shelf filter, no error and no link to the administration sheet', async () => {
     server.use(
       me('child'),
       shelves(null),
@@ -94,15 +94,18 @@ describe('Library screen', () => {
     expect(screen.queryByLabelText('Étagère')).toBeNull();
     expect(screen.getByLabelText('Série')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    // the only link is her own saved selections (M5 L21); none goes to a sheet
-    expect(screen.queryAllByRole('link').map((l) => l.getAttribute('href')?.endsWith('/selections'))).toEqual([true]);
+    // her saved selections, and the sheet of each book: never the administration sheet
+    const hrefs = screen.queryAllByRole('link').map((l) => l.getAttribute('href') ?? '');
+    expect(hrefs.filter((h) => h.endsWith('/selections'))).toHaveLength(1);
+    expect(hrefs.filter((h) => h.startsWith('/oeuvre/'))).toEqual(['/oeuvre/W1', '/oeuvre/W2']);
+    expect(hrefs.some((h) => h.startsWith('/serie/'))).toBe(false);
     expect(screen.getByRole('heading', { name: 'Titre 1', level: 2 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Titre 2', level: 2 })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Titre 3' })).toBeNull();
   });
 
   // req: EF-BIB-020, ENF-PERF-004
-  it('draws a page of covers from thumbnails only, and the admin gets a link to each sheet', async () => {
+  it('draws a page of covers from thumbnails only, and each card opens the sheet of its book', async () => {
     server.use(
       me('admin'),
       shelves([]),
@@ -115,7 +118,7 @@ describe('Library screen', () => {
     for (const img of images) {
       expect(img.getAttribute('src')).toMatch(/^\/api\/v1\/thumbnails\/[0-9a-f]{64}\/320$/);
     }
-    expect(screen.getByRole('link', { name: 'Titre 5' })).toHaveAttribute('href', '/serie/E5');
+    expect(screen.getByRole('link', { name: 'Titre 5' })).toHaveAttribute('href', '/oeuvre/W5');
   });
 
   // req: EF-UX-008
@@ -181,7 +184,7 @@ describe('Library screen', () => {
     await user.click(screen.getByLabelText('Liste'));
     expect(goto).toHaveBeenLastCalledWith(expect.stringMatching(/\?tri=recent&vue=liste$/), expect.anything());
     expect(screen.getByRole('list', { name: 'Couvertures' }).tagName).toBe('UL');
-    expect(screen.getByRole('link', { name: 'Titre 2' })).toHaveAttribute('href', '/serie/E2');
+    expect(screen.getByRole('link', { name: 'Titre 2' })).toHaveAttribute('href', '/oeuvre/W2');
   });
 
   // req: EF-SRC-039
@@ -259,19 +262,23 @@ describe('Library screen', () => {
   });
 
   // req: EF-USR-006
-  it('gives a member and a child a link to read the first unit when the server gives one, never a sheet', async () => {
-    server.use(
-      me('member'),
-      shelves(null),
-      works(() => ({
-        items: [{ ...work(1), read_unit_id: 'U1' }, { ...work(2), read_unit_id: null }],
-        total: 2, series: [], since: 's', removed: []
-      }))
-    );
-    render(Page);
-    await screen.findByText('2 œuvres');
-    const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href'));
-    expect(hrefs).toContain('/lire/unit/U1');
-    expect(hrefs.some((h) => h?.startsWith('/serie/'))).toBe(false);
+  it('gives every card of every role a link to the sheet of its book, readable or not', async () => {
+    for (const role of ['admin', 'member', 'child']) {
+      server.use(
+        me(role),
+        shelves(null),
+        works(() => ({
+          items: [{ ...work(1), read_unit_id: 'U1' }, { ...work(2), read_unit_id: null }],
+          total: 2, series: [], since: 's', removed: []
+        }))
+      );
+      const { unmount } = render(Page);
+      await screen.findByText('2 œuvres');
+      const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href'));
+      expect(hrefs).toContain('/oeuvre/W1');
+      expect(hrefs).toContain('/oeuvre/W2'); // no file to read: the card still leads somewhere
+      expect(hrefs.some((h) => h?.startsWith('/lire/') || h?.startsWith('/serie/'))).toBe(false);
+      unmount();
+    }
   });
 });

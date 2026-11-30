@@ -67,6 +67,9 @@ const SCREENS = [
   { id: 'bibliotheque-recherche-vide', path: '/bibliotheque?q=zzzzzz' },
   { id: 'bibliotheque-selections', path: '/bibliotheque/selections', states: LIST },
   { id: 'bibliotheque-membre', path: '/bibliotheque', role: 'membre' },
+  { id: 'oeuvre', path: (ids) => (ids.work ? `/oeuvre/${ids.work}` : null), states: ['loading', 'error', '404'] },
+  { id: 'oeuvre-membre', path: (ids) => (ids.work ? `/oeuvre/${ids.work}` : null), role: 'membre' },
+  { id: 'oeuvre-enfant', path: (ids) => (ids.work ? `/oeuvre/${ids.work}` : null), role: 'enfant' },
   { id: 'serie', path: (ids) => (ids.edition ? `/serie/${ids.edition}` : null), states: ['loading', 'error', '403', '404'] },
   { id: 'serie-chapitres', path: (ids) => (ids.edition ? `/serie/${ids.edition}` : null), tab: 'Chapitres', states: ['empty'] },
   { id: 'serie-exports', path: (ids) => (ids.edition ? `/serie/${ids.edition}` : null), tab: 'Exports' },
@@ -178,6 +181,7 @@ async function discover() {
   const works = (await get('/api/v1/works?limit=200'))?.items ?? [];
   const wanted = works.find((w) => w.title === 'Vingt mille lieues sous les mers') ?? works[0];
   ids.edition = wanted?.edition_id;
+  ids.work = wanted?.work_id;
   ids.collection = (await get('/api/v1/collections'))?.items?.[0]?.id;
   const next = (await get('/api/reader/continue'))?.items?.[0];
   ids.carrier = next?.carrier_id;

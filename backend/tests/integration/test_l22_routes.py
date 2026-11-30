@@ -183,7 +183,8 @@ def test_a_door_refuses_what_it_cannot_read_before_the_service(api: AuthEnv, ops
         assert api.post(path, json=body).status_code == 422, path
     assert ops.calls == []
     # a verb that is not the door's
-    assert api.client.get("/api/v1/works/merge").status_code in (405, 401, 403)
+    # (`/works/{id}` is the sheet of one Work: it takes "merge" for an id nobody has)
+    assert api.client.get("/api/v1/works/merge").status_code in (404, 405, 401, 403)
     assert api.client.get(f"/api/v1/works/merges/{MERGE}/separate").status_code in (405, 401, 403)
 
 

@@ -673,6 +673,46 @@ def visible_editions_of_work(
     return found
 
 
+def visible_work_sheet(
+    connection: sa.Connection, scope: ReaderScope, work_id: str
+) -> tuple[VisibleWork, list[str], str | None] | None:
+    """What a reader's sheet of one Work says: the Work as the list shows it (`list_visible_works`,
+    the one filter, so a Work hidden from this reader and an absent one are the same None), its
+    contributors and its summary (the Work's, else a described field of its Edition). Unscoped past
+    the filter: the Edition read is the one the filter gave."""
+    found = list_visible_works(
+        connection, scope, limit=1, offset=0, extra=[catalog.work.c.id == work_id]
+    )
+    if not found:
+        return None
+    work = found[0]
+    if work.edition_id is None:
+        return work, [], None
+    authors = contributor_names(connection, work.work_id, work.edition_id)
+    described = connection.execute(
+        sa.select(catalog.work.c.description).where(catalog.work.c.id == work.work_id)
+    ).scalar()
+    summary = (described or "").strip() or None
+    if summary is None:
+        field = catalog.metadata_field.c
+        for value in connection.execute(
+            sa.select(field.value)
+            .where(
+                field.entity_type == "edition", field.entity_id == work.edition_id,
+                field.field == "description",
+            )
+            .order_by(field.lang)
+        ).scalars():  # fmt: skip
+            try:
+                decoded = json.loads(value)
+            except ValueError:
+                continue
+            if isinstance(decoded, str) and decoded.strip():
+                summary = decoded.strip()
+                break
+    return work, authors, summary
+
+
 def shelf_open_to(scope: ReaderScope, shelf_max_age: int | None) -> bool:
     """Whether a shelf may be named to this reader (the name of a shelf is household data): an
     unrestricted reader sees every shelf; a reader with a ceiling only the shelves that declare an

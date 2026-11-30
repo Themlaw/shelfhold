@@ -3,14 +3,14 @@
   // list, filtered by series and by shelf, in the order she picks, a page at a time. The server
   // decides all of it: the list is already her view (a child gets no hidden Work, no hidden
   // series, no count that includes one), the shelf filter exists only for whoever the server lets
-  // read the shelves, and the link to a series sheet only for the admin (the sheet is the admin's
-  // door: the list gives no other address to open a Work). The view (filters, order, layout,
+  // read the shelves, and every volume opens the sheet of its book (`/oeuvre/…`), whoever she is:
+  // no card is dead, whether or not a file can be read yet. The view (filters, order, layout,
   // page) is in the address, so sharing it and going back work.
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { onMount, untrack } from 'svelte';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { listWorks, me as loadMe, shelves as loadShelves } from '#lib/api/index.ts';
+  import { listWorks, shelves as loadShelves } from '#lib/api/index.ts';
   import type { SeriesChoiceOut, ShelfItemOut, WorkItemOut } from '#lib/api/types.gen.ts';
   import { formatNumber, t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -58,7 +58,6 @@
   let total = $state(0);
   let series = $state<SeriesChoiceOut[]>([]);
   let shelfChoices = $state<ShelfItemOut[] | null>(null);
-  let isAdmin = $state(false);
   let loaded = $state(false);
   let ready = false;
   let problem = $state<ProblemView | null>(null);
@@ -85,9 +84,8 @@
 
   const thumb = (hash: string | null | undefined, size: 160 | 320): string | null =>
     hash && /^[0-9a-f]{64}$/.test(hash) ? `/api/v1/thumbnails/${hash}/${size}` : null;
-  // the sheet is the admin's door; anyone else opens the first readable unit when the server gives one
-  const href = (work: WorkItemOut): string | null =>
-    isAdmin ? (work.edition_id ? `/serie/${work.edition_id}` : null) : work.read_unit_id ? `/lire/unit/${work.read_unit_id}` : null;
+  // every volume opens the sheet of its book, whoever asks (the server already chose what she sees)
+  const href = (work: WorkItemOut): string => `/oeuvre/${work.work_id}`;
   const kindLabel = (work: WorkItemOut): string => t(`library.kind_${coverKind(work.kind)}` as MessageKey);
 
   function address(v: View): string {
@@ -170,8 +168,7 @@
     const value = getComputedStyle(document.documentElement).getPropertyValue(variantProperty('cover_layout')).trim();
     themeLayout = value === 'list' ? 'list' : 'grid';
     ready = true;
-    const [mine, shelves] = await Promise.all([loadMe(), loadShelves()]);
-    isAdmin = mine.data?.role === 'admin';
+    const shelves = await loadShelves();
     shelfChoices = shelves.error === undefined && shelves.data ? shelves.data.items : null;
     await load();
   });

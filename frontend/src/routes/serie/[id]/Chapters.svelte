@@ -16,7 +16,8 @@
 
   const PAGE_SIZE = 50;
 
-  let { editionId }: { editionId: string } = $props();
+  // `workId`: the sheet the reader brings her back to when a chapter cannot be opened
+  let { editionId, workId }: { editionId: string; workId?: string } = $props();
 
   let items = $state<EditionUnitOut[]>([]);
   let total = $state(0);
@@ -75,7 +76,7 @@
         <ChapterRow
           number={unit.number}
           title={unit.title ?? t('chapters.untitled', { number: unit.number })}
-          href={unit.readable ? `/lire/unit/${unit.id}` : null}
+          href={unit.readable ? `/lire/unit/${unit.id}${workId ? `?from=${workId}` : ''}` : null}
           state={rowState(unit)}
         >
           {#snippet end()}

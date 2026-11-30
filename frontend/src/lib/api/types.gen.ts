@@ -8822,6 +8822,46 @@ export type WorkOut = {
 };
 
 /**
+ * WorkSheetOut
+ *
+ * What any reader's sheet of a Work shows. Nothing of the admin's: no path, no source.
+ */
+export type WorkSheetOut = {
+    /**
+     * Authors
+     */
+    authors: Array<string>;
+    /**
+     * Cover Hash
+     */
+    cover_hash: string | null;
+    /**
+     * Edition Id
+     */
+    edition_id: string | null;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Read Unit Id
+     */
+    read_unit_id: string | null;
+    /**
+     * Summary
+     */
+    summary: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Work Id
+     */
+    work_id: string;
+};
+
+/**
  * WorksPageOut
  */
 export type WorksPageOut = {
@@ -21012,6 +21052,48 @@ export type RateBatchResponses = {
 };
 
 export type RateBatchResponse = RateBatchResponses[keyof RateBatchResponses];
+
+export type WorkSheetData = {
+    body?: never;
+    path: {
+        /**
+         * Work Id
+         */
+        work_id: string;
+    };
+    query?: never;
+    url: '/api/v1/works/{work_id}';
+};
+
+export type WorkSheetErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * not-found
+     */
+    404: unknown;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type WorkSheetError = WorkSheetErrors[keyof WorkSheetErrors];
+
+export type WorkSheetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkSheetOut;
+};
+
+export type WorkSheetResponse = WorkSheetResponses[keyof WorkSheetResponses];
 
 export type PurgeWorkData = {
     body: PurgeIn;

@@ -3,6 +3,7 @@
   // "Lire un extrait" when only an extract may be read here, nothing when there is nothing to
   // read or nothing the profile may see. The server decides which; asking for the manifest only
   // tells it, and writes nothing.
+  import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { readerPublication } from '#lib/api/index.ts';
   import type { EditionProgressOut } from '#lib/api/types.gen.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -10,24 +11,47 @@
 
   // `progress` (the sheet gives it): a reading under way names the chapter to resume at, none says
   // « Commencer »; left out, the verb is the plain « Lire ».
+  // `from` (the work the sheet is of) travels in the address so the reader can bring her back to it;
+  // `resume` says « Reprendre » for a reading under way when the caller knows no chapter.
   let {
     unitId,
     progress,
-    scope = $bindable(null)
-  }: { unitId: string | null; progress?: EditionProgressOut | null; scope?: 'full' | 'excerpt' | null } = $props();
+    from,
+    resume = false,
+    scope = $bindable(null),
+    settled = $bindable(false)
+  }: {
+    unitId: string | null;
+    progress?: EditionProgressOut | null;
+    from?: string;
+    resume?: boolean;
+    scope?: 'full' | 'excerpt' | null;
+    /** The server has answered (a refusal included): nothing more will come for this unit. */
+    settled?: boolean;
+  } = $props();
 
   const resuming = $derived(progress?.state === 'in_progress' ? progress : null);
   const target = $derived(resuming?.unit_id ?? unitId);
+  const address = $derived.by(() => {
+    const query = new SvelteURLSearchParams();
+    if (scope === 'excerpt') query.set('scope', 'excerpt');
+    if (from) query.set('from', from);
+    const text = query.toString();
+    return `/lire/unit/${target}${text ? `?${text}` : ''}`;
+  });
 
   // The sheet is kept when one series gives way to another: the answer follows the Unit.
   $effect(() => {
     const id = target;
     scope = null;
+    settled = false;
     if (!id) return;
     let stale = false;
     void readerPublication({ path: { carrier_type: 'unit', carrier_id: id } }).then(
       ({ data, error }) => {
-        if (!stale) scope = error === undefined && data ? data.scope : null;
+        if (stale) return;
+        scope = error === undefined && data ? data.scope : null;
+        settled = true;
       }
     );
     return () => {
@@ -43,12 +67,14 @@
     size="lg"
     icon="read"
     data-sveltekit-reload
-    href={scope === 'excerpt' ? `/lire/unit/${target}?scope=excerpt` : `/lire/unit/${target}`}
+    href={address}
   >
     {#if scope === 'excerpt'}
       {t('reader.read_excerpt')}
     {:else if resuming}
       {t('sheet.resume', { number: resuming.number })}
+    {:else if resume}
+      {t('work.resume')}
     {:else if progress !== undefined}
       {t('sheet.start')}
     {:else}

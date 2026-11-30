@@ -41,13 +41,18 @@ const SCREENS = [
 
 const MAX_STOPS = 300;
 
-/** Every workshop screen, with the sheet of the first series of the library: no screen is exempt. */
+/** Every workshop screen, with the sheet of the first book of the library and the administration
+ *  sheet it leads to: no screen is exempt. */
 async function allScreens(page: Page): Promise<string[]> {
   await page.goto('/bibliotheque');
   await settle(page);
-  const sheet = await page.locator('a[href^="/serie/"]').first().getAttribute('href');
-  expect(sheet, 'the synthetic library has a series with a sheet').not.toBeNull();
-  return [...SCREENS, sheet as string];
+  const sheet = await page.locator('a[href^="/oeuvre/"]').first().getAttribute('href');
+  expect(sheet, 'the synthetic library has a book with a sheet').not.toBeNull();
+  await page.goto(sheet as string);
+  await settle(page);
+  const admin = await page.locator('a[href^="/serie/"]').first().getAttribute('href');
+  expect(admin, 'the sheet of a book leads the administrator to the administration sheet').not.toBeNull();
+  return [...SCREENS, sheet as string, admin as string];
 }
 
 /** The screens hold an event stream open, so the network never goes idle: wait for the screen itself. */

@@ -21,4 +21,4 @@ setUiLanguage(detectLanguage(navigator.languages));
 
 const target = document.getElementById('reader');
 const opened = parseLocation(location.pathname, location.search);
-if (target) mount(Reader, { target, props: opened ?? { carrierType: '', carrierId: '', scope: null } });
+if (target) mount(Reader, { target, props: opened ?? { carrierType: '', carrierId: '', scope: null, from: null } });

@@ -80,7 +80,7 @@
         : t('home.continue_open_in', { destination: destinationName(item.target) });
     const label = t('home.continue_open', { open: verb, title: item.title, number: item.number });
     if (item.target === 'kept_copy' && item.carrier_type && item.carrier_id) {
-      const href = `/lire/${encodeURIComponent(item.carrier_type)}/${encodeURIComponent(item.carrier_id)}`;
+      const href = `/lire/${encodeURIComponent(item.carrier_type)}/${encodeURIComponent(item.carrier_id)}?from=${encodeURIComponent(item.work_id)}`;
       return { href, external: false, verb: t('home.continue_read'), label };
     }
     const href = webAddress(item.open_url);
@@ -169,8 +169,8 @@
             {where(hero)}
             {#if trace(hero)}<span class="hero__trace">{trace(hero)}</span>{/if}
           </p>
-          {#if open}
-            <div class="btn-row">
+          <div class="btn-row">
+            {#if open}
               <Button
                 href={open.href}
                 variant="primary"
@@ -181,8 +181,9 @@
               >
                 {open.external ? open.verb : t('home.resume')}
               </Button>
-            </div>
-          {/if}
+            {/if}
+            <Button href="/oeuvre/{hero.work_id}" variant={open ? 'secondary' : 'primary'} size="lg">{t('home.see_sheet')}</Button>
+          </div>
         </div>
       </section>
     {/if}
@@ -205,6 +206,9 @@
                 {#if open}
                   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address of this app, or of the reader's server -->
                   <a class="resume__open standalone" href={open.href} aria-label={open.label} rel={open.external ? 'noopener noreferrer' : undefined}>{open.verb}</a>
+                {:else}
+                  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+                  <a class="resume__open standalone" href="/oeuvre/{item.work_id}">{t('home.see_sheet')}</a>
                 {/if}
               </div>
             </li>
@@ -265,7 +269,7 @@
                 author={work.author ?? null}
                 src={thumb(work.cover_hash)}
                 kind={coverKind(work.kind)}
-                href={admin && work.edition_id ? `/serie/${work.edition_id}` : null}
+                href={`/oeuvre/${work.work_id}`}
               />
             </div>
           {/each}
