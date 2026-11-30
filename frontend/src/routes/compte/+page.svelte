@@ -1,0 +1,173 @@
+<script lang="ts">
+  // « Compte et sécurité »: the one door to what protects an account: the password, the passkeys,
+  // the identity provider, and the devices signed in (with the way to close the others at once).
+  // What is not for a role is not drawn: a child sees her password and her sessions, an adult the
+  // same plus the passkeys, and the administrator the sessions of everyone too.
+  import { onMount } from 'svelte';
+  import { me, sessionRevoke, sessionsList, sessionsRevokeOthers } from '#lib/api/index.ts';
+  import type { SessionItem } from '#lib/api/types.gen.ts';
+  import { AdminAction } from '#lib/admin-action.svelte.ts';
+  import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import { Guard } from '#lib/guard.svelte.ts';
+  import { formatDateTime } from '#lib/i18n/format.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { csrfToken } from '#lib/passkeys.ts';
+  import Badge from '#lib/ui/atoms/Badge.svelte';
+  import Button from '#lib/ui/atoms/Button.svelte';
+  import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
+  import Alert from '#lib/ui/molecules/Alert.svelte';
+  import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
+  import ErrorState from '#lib/ui/molecules/ErrorState.svelte';
+  import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
+  import PageHead from '#lib/ui/organisms/PageHead.svelte';
+
+  const guard = new Guard();
+  const action = new AdminAction();
+  let role = $state<string | null>(null);
+  let sessions = $state<SessionItem[] | null>(null);
+  const headers = () => ({ 'X-CSRF-Token': csrfToken() });
+  const child = $derived(role === 'child');
+  const admin = $derived(role === 'admin');
+  const others = $derived((sessions ?? []).filter((s) => !s.current));
+
+  async function load(): Promise<void> {
+    await guard.run(async () => {
+      const [who, list] = await Promise.all([me({ throwOnError: true }), sessionsList({ throwOnError: true })]);
+      role = who.data.role;
+      sessions = list.data.items;
+    });
+  }
+  onMount(load);
+
+  async function closeOthers(): Promise<void> {
+    const ok = await action.act(async () => {
+      await sessionsRevokeOthers({ headers: headers(), throwOnError: true });
+    }, t('account.others_closed'));
+    if (ok) await load();
+  }
+
+  async function closeOne(session: SessionItem): Promise<void> {
+    const ok = await action.act(async () => {
+      await sessionRevoke({ headers: headers(), path: { session_id: session.id }, throwOnError: true });
+    }, t('account.one_closed'));
+    if (ok) await load();
+  }
+</script>
+
+<svelte:head><title>{t('nav.account')}</title></svelte:head>
+
+<main class="page">
+  <PageHead title={t('nav.account')} lede={child ? t('account.lede_child') : t('account.lede')} />
+
+  {#if guard.state === 'signed_out'}
+    <ErrorState kind="signed-out" title={t('admin.signed_out_title')} headingLevel={2}>{t('admin.signed_out')}</ErrorState>
+  {:else if guard.state === 'forbidden' || guard.state === 'failed'}
+    <ErrorState kind="server" title={t('account.failed_title')} headingLevel={2}>
+      {t('account.failed')}
+      {#snippet actions()}<Button icon="refresh" onclick={load}>{t('error.retry')}</Button>{/snippet}
+    </ErrorState>
+  {:else if sessions === null}
+    <div aria-busy="true">
+      <p class="visually-hidden" role="status">{t('account.loading')}</p>
+      <Skeleton /><Skeleton short />
+    </div>
+  {:else}
+    <section class="section" aria-labelledby="acc-secure">
+      <div class="section-head"><h2 id="acc-secure">{t('account.access')}</h2></div>
+      <ul class="doors" role="list">
+        <li>
+          <div>
+            <strong>{t('account.password')}</strong>
+            <p class="hint">{child ? t('account.password_help_child') : t('account.password_help')}</p>
+          </div>
+          <Button href="/compte/mot-de-passe" icon="key">{t('account.password_change')}</Button>
+        </li>
+        {#if admin}
+          <li>
+            <div>
+              <strong>{t('nav.passkeys')}</strong>
+              <p class="hint">{t('account.passkeys_help')}</p>
+            </div>
+            <Button href="/compte/passkeys">{t('account.manage')}</Button>
+          </li>
+          <li>
+            <div>
+              <strong>{t('account.oidc')}</strong>
+              <p class="hint">{t('account.oidc_help')}</p>
+            </div>
+            <Button href="/reglages/compte/oidc">{t('account.manage')}</Button>
+          </li>
+        {/if}
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="acc-sessions">
+      <div class="section-head">
+        <h2 id="acc-sessions">{t('account.sessions')}</h2>
+        {#if admin}<Button href="/compte/sessions" variant="ghost">{t('account.all_sessions')}</Button>{/if}
+      </div>
+      <p class="hint">{child ? t('account.sessions_help_child') : t('account.sessions_help')}</p>
+      {#if action.notice}<Alert tone="success" title={action.notice} live="polite" />{/if}
+      {#if action.problem}<ProblemAlert problem={action.problem} kind={refusalOf(action.problem)} level={3} />{/if}
+      {#if sessions.length === 0}
+        <EmptyState title={t('account.sessions_none')} headingLevel={3} art={false} />
+      {:else}
+        <ul class="sessions" role="list" data-testid="sessions">
+          {#each sessions as session (session.id)}
+            <li>
+              <div>
+                <strong>{session.device ?? t('account.device_unknown')}</strong>
+                {#if session.current}<Badge tone="accent">{t('account.this_one')}</Badge>{/if}
+                <p class="hint">
+                  {t('account.seen', { when: formatDateTime(session.last_seen_at) })}
+                  {#if session.ip}· {session.ip}{/if}
+                </p>
+              </div>
+              {#if !session.current}
+                <Button size="sm" variant="danger-ghost" onclick={() => closeOne(session)}>{t('account.close')}</Button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        {#if others.length > 0}
+          <div class="btn-row">
+            <Button variant="danger-ghost" icon="logout" onclick={closeOthers} loading={action.busy}>
+              {t('account.close_others', { count: others.length })}
+            </Button>
+          </div>
+        {:else}
+          <p class="hint">{t('account.only_this')}</p>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+
+  {#if guard.reauthMethods}
+    <ReauthPrompt methods={guard.reauthMethods} ondone={() => guard.afterReauth()} oncancel={() => guard.cancelReauth()} />
+  {/if}
+  {#if action.reauthMethods}
+    <ReauthPrompt methods={action.reauthMethods} ondone={() => action.afterReauth()} oncancel={() => action.cancelReauth()} />
+  {/if}
+</main>
+
+<style>
+  .doors,
+  .sessions {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .doors > li,
+  .sessions > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block: var(--space-3);
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+  p {
+    margin: 0;
+  }
+</style>
