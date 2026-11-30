@@ -17,7 +17,8 @@
   const PAGE_SIZE = 50;
 
   // `workId`: the sheet the reader brings her back to when a chapter cannot be opened
-  let { editionId, workId }: { editionId: string; workId?: string } = $props();
+  // `linked`: false when nothing of the book can be opened: the chapters are plain text (their progress stays)
+  let { editionId, workId, linked = true }: { editionId: string; workId?: string; linked?: boolean } = $props();
 
   let items = $state<EditionUnitOut[]>([]);
   let total = $state(0);
@@ -45,7 +46,7 @@
   }
 
   const rowState = (unit: EditionUnitOut) =>
-    !unit.readable ? 'locked' : unit.read_state === 'read' ? 'read' : unit.read_state === 'in_progress' ? 'current' : undefined;
+    !unit.readable && linked ? 'locked' : unit.read_state === 'read' ? 'read' : unit.read_state === 'in_progress' ? 'current' : undefined;
 
   $effect(() => {
     void editionId;
@@ -76,7 +77,7 @@
         <ChapterRow
           number={unit.number}
           title={unit.title ?? t('chapters.untitled', { number: unit.number })}
-          href={unit.readable ? `/lire/unit/${unit.id}${workId ? `?from=${workId}` : ''}` : null}
+          href={unit.readable && linked ? `/lire/unit/${unit.id}${workId ? `?from=${workId}` : ''}` : null}
           state={rowState(unit)}
         >
           {#snippet end()}

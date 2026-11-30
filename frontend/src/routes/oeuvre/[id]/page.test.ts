@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -108,6 +108,22 @@ describe('Sheet of a book', () => {
     render(Page);
     expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Lire' })).toBeNull();
+  });
+
+  // req: EF-USR-015
+  it('lists the chapters as plain text, their progress kept, when nothing of the book can be opened', async () => {
+    serve('member', sheet(), [unit('U1', true, 'in_progress')], true);
+    server.use(
+      http.get(`${BASE}/api/reader/unit/U1/publication`, () =>
+        HttpResponse.json({ type: '/api/v1/problems/no_readable_copy', title: 'x', status: 409, code: 'no_readable_copy' }, { status: 409 })
+      )
+    );
+    render(Page);
+    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
+    expect(screen.getByText('Vous pouvez le signaler à la personne qui administre la bibliothèque.')).toBeInTheDocument();
+    const chapters = await screen.findByRole('list', { name: 'Chapitres' });
+    expect(within(chapters).queryByRole('link')).toBeNull();
+    expect(within(chapters).getByText('En cours')).toBeInTheDocument();
   });
 
   // req: EF-USR-015, ENF-SEC-010

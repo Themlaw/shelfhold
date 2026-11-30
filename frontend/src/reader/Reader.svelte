@@ -11,7 +11,7 @@
   // a comfort change is asked its portée — « pour cet appareil » ou « partout » — and the tab
   // order is the ADR's: the bar, the content, then the pagination.
   import { onDestroy, onMount } from 'svelte';
-  import { me as loadMe, readerPublication, readerPutPosition, readerPutSettings, readerSettings } from '#lib/api/index.ts';
+  import { me as loadMe, readerPublication, readerPutPosition, readerPutSettings, readerSettings, workSheet } from '#lib/api/index.ts';
   import OfflineKeep from '#lib/offline/OfflineKeep.svelte';
   import { offlineStore } from '#lib/offline/runtime.ts';
   import { createQueueingPut } from '#lib/offline/sync.ts';
@@ -78,6 +78,7 @@
   let toolbar = $state<HTMLElement | null>(null);
   let problem = $state<ProblemView | null>(null);
   let problemStatus = $state<number | null>(null); // the HTTP status of the refusal, for the words around it
+  let bookTitle = $state<string | null>(null); // the book the sheet is of, when a book cannot be opened and the address names it
   let role = $state<string | null>(null); // asked only when a book cannot be opened: the words depend on who reads
   let unsupported = $state<'format' | 'browser' | 'policy' | null>(null);
   let view = $state<PublicationView | null>(null);
@@ -248,7 +249,14 @@
     if (error !== undefined || !data) {
       problem = problemView(error);
       problemStatus = httpStatus;
-      if (problem.code === 'no_readable_copy') role = (await loadMe().catch(() => ({ data: undefined }))).data?.role ?? null;
+      if (problem.code === 'no_readable_copy') {
+        const [mine, sheet] = await Promise.all([
+          loadMe().catch(() => ({ data: undefined })),
+          from ? workSheet({ path: { work_id: from } }).catch(() => ({ data: undefined })) : Promise.resolve({ data: undefined })
+        ]);
+        role = mine.data?.role ?? null;
+        bookTitle = sheet.data?.title ?? null;
+      }
       return;
     }
     view = toView(data);
@@ -421,8 +429,9 @@
     </div>
   {:else if problem && noCopy}
     <div class="state" role="alert">
-      <ErrorState kind="not-found" title={t('reader.unreadable_title')}>
-        <p>{role === 'child' ? t('work.unreadable_child') : t('work.unreadable')}</p>
+      <ErrorState kind="not-found" title={t('reader.no_file_title')}>
+        {#if bookTitle}<p class="state__book">{bookTitle}</p>{/if}
+        <p>{role === 'child' ? t('work.unreadable_child') : t('reader.no_file')}</p>
         {#if role === 'admin'}
           <details class="admin-details">
             <summary>{t('reader.admin_details')}</summary>
@@ -440,6 +449,8 @@
             {:else}
               <Button variant="primary" icon="left" onclick={() => history.back()}>{t('reader.back_to_sheet')}</Button>
             {/if}
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the library is a page of the app, the reader is not: a full load -->
+            <Button href="/bibliotheque" icon="books" data-sveltekit-reload>{t('reader.other_books')}</Button>
           </div>
         {/snippet}
       </ErrorState>

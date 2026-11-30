@@ -14,6 +14,7 @@
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Cover from '#lib/ui/atoms/Cover.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
+  import Alert from '#lib/ui/molecules/Alert.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
   import Chapters from '../../serie/[id]/Chapters.svelte';
   import ReadButton from '../../serie/[id]/ReadButton.svelte';
@@ -29,6 +30,8 @@
   const workId = $derived(page.params.id ?? '');
   const child = $derived(role === 'child');
   const admin = $derived(role === 'admin');
+  // nothing to open: no unit to read, or the server answered that its copy cannot be read here
+  const unreadable = $derived(sheet !== null && (!sheet.read_unit_id || (settled && !readScope)));
 
   async function load(id: string): Promise<void> {
     const mine = ++ticket;
@@ -108,14 +111,18 @@
             <Button href="/serie/{sheet.edition_id}" variant="secondary" size="lg" icon="gear">{t('work.admin_sheet')}</Button>
           {/if}
         </div>
-        {#if !sheet.read_unit_id || (settled && !readScope)}
-          <p class="hint work__empty" role="status">{child ? t('work.unreadable_child') : t('work.unreadable')}</p>
+        {#if unreadable}
+          <div class="work__empty">
+            <Alert tone="warning" title={child ? t('work.unreadable_child') : t('work.unreadable')} live="polite">
+              {#if !child}{t('work.unreadable_hint')}{/if}
+            </Alert>
+          </div>
         {/if}
         {#if sheet.summary}<p class="work__summary">{sheet.summary}</p>{/if}
       </div>
     </div>
     {#if sheet.edition_id}
-      <Chapters editionId={sheet.edition_id} workId={sheet.work_id} />
+      <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} />
     {/if}
   {/if}
 </main>
@@ -162,7 +169,7 @@
   }
   .work__empty {
     max-width: var(--measure);
-    margin-top: var(--space-3);
+    margin-top: var(--space-4);
   }
   .work__skeleton {
     display: grid;

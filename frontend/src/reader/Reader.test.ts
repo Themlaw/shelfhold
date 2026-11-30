@@ -251,7 +251,9 @@ describe('the reader of images', () => {
   it('says in one plain sentence that a book has no readable file, and brings the reader back to its sheet', async () => {
     server.use(...noCopy('member'));
     render(Page, { props: { ...props, from: '01HZZZZZZZZZZZZZZZZZZZZZZW' } });
-    expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
+    expect(await screen.findByText('Il n’y a pas de fichier pour l’instant.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ce livre n’est pas encore lisible' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voir d’autres livres' })).toHaveAttribute('href', '/bibliotheque');
     expect(screen.getByRole('link', { name: 'Revenir à la fiche' })).toHaveAttribute('href', '/oeuvre/01HZZZZZZZZZZZZZZZZZZZZZZW');
     expect(screen.queryByText(/neutralis/i)).toBeNull();
     expect(screen.queryByText(/REQ-77/)).toBeNull();
