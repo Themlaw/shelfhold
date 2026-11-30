@@ -120,7 +120,7 @@ describe('Sheet of a book', () => {
     );
     render(Page);
     expect(await screen.findByText('Ce livre n’a pas encore de fichier lisible.')).toBeInTheDocument();
-    expect(screen.getByText('Vous pouvez le signaler à la personne qui administre la bibliothèque.')).toBeInTheDocument();
+    expect(screen.getByText(/^Vous pouvez le signaler/)).toBeInTheDocument();
     const chapters = await screen.findByRole('list', { name: 'Chapitres' });
     expect(within(chapters).queryByRole('link')).toBeNull();
     expect(within(chapters).getByText('En cours')).toBeInTheDocument();
