@@ -17,7 +17,7 @@ const target = (load: () => unknown): { status: number; location: string } => {
 describe('the old wizard addresses', () => {
   // req: EF-UX-001
   it('lead to the screen that replaced each of them', () => {
-    expect(target(kavita)).toMatchObject({ status: 307, location: '/reglages/destinations/ajouter' });
+    expect(target(kavita)).toMatchObject({ status: 307, location: '/reglages/destinations/ajouter?kind=kavita' });
     expect(target(dossier)).toMatchObject({ status: 307, location: '/reglages/destinations' });
     expect(target(etageres)).toMatchObject({ status: 307, location: '/reglages/etageres' });
     expect(target(fin)).toMatchObject({ status: 307, location: '/mise-en-route' });

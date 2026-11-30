@@ -254,7 +254,7 @@ export function attentionCount(view: HealthView): number {
   );
 }
 
-/** A name to read for a source key (`mangadex`, `standard-ebooks`): the key itself would do for a
+/** A name to read for a source key (`gutenberg`, `standard-ebooks`): the key itself would do for a
  * machine, a person reads it with a capital and spaces. */
 export function sourceLabel(pluginId: string): string {
   const words = pluginId.replace(/[-_]+/g, ' ').trim();

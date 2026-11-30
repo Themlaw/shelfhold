@@ -103,6 +103,6 @@ describe('a new instance is not an alarm', () => {
   // req: EF-UX-001
   it('names a source with a capital and spaces', () => {
     expect(sourceLabel('standard-ebooks')).toBe('Standard ebooks');
-    expect(sourceLabel('mangadex')).toBe('Mangadex');
+    expect(sourceLabel('gutenberg')).toBe('Gutenberg');
   });
 });
