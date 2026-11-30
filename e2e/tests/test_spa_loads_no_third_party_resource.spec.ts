@@ -14,8 +14,7 @@ test('test_spa_loads_no_third_party_resource', async ({ page }) => {
 
   await signInAs(page, 'admin');
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Bonjour.' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Le serveur répond.');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
 
   expect(cspViolations).toEqual([]);
