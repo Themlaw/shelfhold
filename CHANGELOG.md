@@ -15,6 +15,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versionnement
 - `admin keys create --scope admin --read-only` (ou `--scope request --read-only`) est refusé avec `key-scope-read-only-conflict` au lieu de créer en silence une clé admin qui écrit.
 - Les réponses JSON de `/api/v1/` portent `Cache-Control: no-store` par défaut ; une route qui fixe sa politique (`ETag`, `Cache-Control`) la garde.
 
+### Corrigé
+
+- **Le dossier d'import comprend les séries (EF-SRC-012, EF-BIB-025)** : les fichiers d'une même série (même dossier, même `Series` du `ComicInfo.xml`, même `calibre:series` d'un EPUB) forment une seule Œuvre dont chaque fichier est un chapitre ou un tome, au lieu d'une Œuvre « Alpha_Chapter 103 » par fichier. Les métadonnées internes l'emportent, puis les dossiers (source, `Specials`, `Volume 2`… reconnus), puis le nom du fichier ; auteur, résumé, langue, sens de lecture et couverture (première page) sont repris. `shelfhold import regroup [--apply]` (et `POST /api/v1/imports/regroup`, action réservée) regroupe ce qui a déjà été importé à plat, sans perdre lecture, favoris ni notes. Voir `docs/admin/dossier-import.md`.
+
 ## 1.3.0 - 2026-11-25
 
 Clôture de M6 : plugins tiers isolés et index signé, SDK 2.0 prêt à publier sur PyPI, trackers, synchronisation Kobo minimale, dossier Kobo et KEPUB, caches et quotas, écrans (modules, trackers, webhooks, « Même œuvre ? »), copies hors ligne pour tout profil, annulation d'une marque de lecture, Komga (relais de scan, audit quotidien, preuve fraîche), une seule requête « lu ailleurs ». Candidate : `1.3.0-rc.1`. **La 1.2.0 n'a pas été publiée** : la 1.3.0 la contient (section suivante), on passe directement de la 1.1.0 à la 1.3.0.
