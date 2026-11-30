@@ -6,7 +6,7 @@
   import { healthPage } from '#lib/api/index.ts';
   import HealthEntry from '#lib/components/HealthEntry.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
-  import { healthView, type HealthView } from '#lib/healthPage.ts';
+  import { healthSummary, healthSummaryMessage, healthView, type HealthAction, type HealthView } from '#lib/healthPage.ts';
   import { formatDate, formatNumber, t, tOr } from '#lib/i18n/index.ts';
   import { formatBytes } from '#lib/bytes.ts';
   import Alert from '#lib/ui/molecules/Alert.svelte';
@@ -30,21 +30,8 @@
     view = healthView(data);
   });
 
-  // what asks for the administrator, counted from the entries the server gave
-  const attention = $derived(
-    view
-      ? (view.sources.length === 0 ? 1 : view.sources.filter((s) => s.state !== 'ok').length) +
-          view.lostOriginals.length +
-          view.backup.warnings.length +
-          (!view.backup.lastOkAt && view.backup.warnings.length === 0 ? 1 : 0) +
-          view.kavitaAudit.length +
-          view.unreadableWebhooks.length +
-          view.libraryTypeChanges.length +
-          view.caches.filter((c) => c.over).length +
-          (view.withdrawalPending.count > 0 ? 1 : 0) +
-          (view.jurisdiction && !view.jurisdiction.confirmed ? 1 : 0)
-      : 0
-  );
+  // the one classification of the page, shared with the home panel: ok, attention or urgent
+  const summary = $derived(view ? healthSummary(view) : null);
 
   const figures = $derived.by<Stat[]>(() => {
     if (!view) return [];
@@ -87,65 +74,73 @@
     ];
   });
 
-  type AttentionItem = { title: string; detail?: string; href?: string; actionLabel?: string };
+  type AttentionItem = {
+    say: string;
+    href?: string;
+    actionLabel?: string;
+    code?: string | null;
+    action?: HealthAction | null;
+  };
   const attentionItems = $derived.by<AttentionItem[]>(() => {
     if (!view) return [];
     const items: AttentionItem[] = [];
     if (view.sources.length === 0) {
       items.push({
-        title: t('health_page.stat_sources_none'),
-        detail: t('health_page.sources'),
+        say: t('health_page.say.no_sources'),
         href: '/sources',
         actionLabel: t('health_page.sources_link')
       });
     }
     for (const source of view.sources.filter((s) => s.state !== 'ok')) {
       items.push({
-        title: `${source.pluginId} — ${t(`health_page.state.${source.state}`)}`,
-        detail: source.code ? tOr(`health_page.code.${source.code}`, t('health_page.code.default')) : undefined,
+        say: t('health_page.say.source_not_ok', { name: source.pluginId, state: t(`health_page.state.${source.state}`) }),
+        code: source.code,
+        action: source.action,
         href: '/sources',
         actionLabel: t('health_page.sources_link')
       });
     }
     for (const entry of view.lostOriginals) {
-      items.push({ title: entry.subject ?? t('health_page.lost_originals'), detail: entry.code ? healthCodeLabel(entry.code) : undefined });
+      items.push({ say: t('health_page.say.lost_originals'), code: entry.code, action: entry.action });
     }
     for (const entry of view.backup.warnings) {
-      items.push({ title: healthCodeLabel(entry.code), detail: entry.action?.text || undefined });
+      items.push({
+        say: tOr(`health_page.say.${entry.code}`, t('health_page.say.backup_warning')),
+        code: entry.code,
+        action: entry.action
+      });
     }
     if (!view.backup.lastOkAt && view.backup.warnings.length === 0) {
-      items.push({ title: t('health_page.stat_backup_missing'), detail: t('health_page.backup_never') });
+      items.push({ say: t('health_page.say.backup_never') });
     }
     for (const entry of view.kavitaAudit) {
-      items.push({ title: entry.subject ?? t('health_page.kavita_audit'), detail: healthCodeLabel(entry.code) });
+      items.push({ say: t('health_page.say.kavita_audit'), code: entry.code, action: entry.action });
     }
     for (const entry of view.unreadableWebhooks) {
-      items.push({ title: entry.subject ?? t('health_page.unreadable_webhooks'), detail: healthCodeLabel(entry.code) });
+      items.push({ say: t('health_page.say.webhooks'), code: entry.code, action: entry.action });
     }
     for (const entry of view.libraryTypeChanges) {
-      items.push({ title: entry.subject ?? t('health_page.library_types'), detail: healthCodeLabel(entry.code) });
+      items.push({ say: t('health_page.say.library_types'), code: entry.code, action: entry.action });
     }
     for (const cache of view.caches.filter((c) => c.over)) {
-      items.push({ title: t(`health_page.cache_kind_${cache.kind}`), detail: t('health_page.cache_over') });
+      items.push({ say: t('health_page.say.cache_over', { kind: t(`health_page.cache_kind_${cache.kind}`) }), code: null });
     }
     if (view.withdrawalPending.count > 0) {
       items.push({
-        title: t('health_page.withdrawal', { count: view.withdrawalPending.count }),
-        detail: healthCodeLabel('withdrawal_pending')
+        say: t('health_page.say.withdrawal', { count: view.withdrawalPending.count }),
+        code: 'withdrawal_pending',
+        action: view.withdrawalPending.action
       });
     }
     if (view.jurisdiction && !view.jurisdiction.confirmed) {
       items.push({
-        title: t('health_page.jurisdiction', { country: view.jurisdiction.country }),
-        detail: healthCodeLabel('rights.jurisdiction_unconfirmed')
+        say: t('health_page.say.jurisdiction', { country: view.jurisdiction.country }),
+        code: 'rights.jurisdiction_unconfirmed',
+        action: view.jurisdiction.action
       });
     }
     return items;
   });
-
-  function healthCodeLabel(code: string): string {
-    return tOr(`health_page.code.${code}`, code);
-  }
 </script>
 
 <svelte:head>
@@ -156,7 +151,7 @@
   <PageHead
     title={t('health_page.title')}
     crumbs={[{ label: t('health_page.crumb'), href: '/reglages' }, { label: t('health_page.title') }]}
-    lede={view ? (attention > 0 ? t('health_page.lede_attention', { count: attention }) : t('health_page.lede_ok')) : undefined}
+    lede={summary ? healthSummaryMessage(summary) : undefined}
   />
   {#if problem}
     <ProblemAlert {problem} kind={refusalOf(problem)} />
@@ -172,13 +167,27 @@
         <div class="section-head"><h2 id="h-attention">{t('health_page.attention')}</h2></div>
         <div class="attention-list">
           {#each attentionItems as item, i (i)}
-            <Alert tone="warning" title={item.title}>
-              {#if item.detail}<p class="attention-detail">{item.detail}</p>{/if}
+            <Alert tone={summary?.level === 'urgent' ? 'danger' : 'warning'} title={item.say}>
               {#snippet actions()}
                 {#if item.href && item.actionLabel}
                   <Button href={item.href} variant="ghost" size="sm" iconEnd="right">{item.actionLabel}</Button>
                 {/if}
               {/snippet}
+              {#if item.code || item.action}
+                <details class="tech">
+                  <summary>{t('health_page.technical')}</summary>
+                  <div class="tech-body">
+                    {#if item.code}<code class="tech-code">{item.code}</code>{/if}
+                    {#if item.action}
+                      <p class="tech-action">
+                        {#if item.action.text}{item.action.text}{/if}
+                        <span class="tech-command">{t('health_page.run')} <code>{item.action.command}</code></span>
+                        {#if item.action.reserved}<Badge tone="warning" icon="lock">{t('health_page.reserved')}</Badge>{/if}
+                      </p>
+                    {/if}
+                  </div>
+                </details>
+              {/if}
             </Alert>
           {/each}
         </div>
@@ -431,9 +440,43 @@
     display: grid;
     gap: var(--space-3);
   }
-  .attention-detail {
+  .tech summary {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .tech-body {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+  .tech-code,
+  .tech-command code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--step--1);
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+  }
+  .tech-action {
     margin: 0;
-    font-size: var(--step-0);
+    color: var(--color-muted);
+  }
+  .tech-command {
+    display: block;
+  }
+  .tech-command code {
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+  }
+  .tech-action :global(.badge) {
+    max-width: 100%;
+    white-space: normal;
   }
   .health .section > p,
   .health .section .muted {

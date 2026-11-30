@@ -2,6 +2,7 @@
 // documents loosely, so each one is narrowed here, field by field: an entry that does not have the
 // expected shape is dropped, never displayed half-way. Nothing in a document is a secret or a path.
 import type { HealthPageOut } from '#lib/api/types.gen.ts';
+import { t } from '#lib/i18n/index.ts';
 
 export interface HealthAction {
   command: string;
@@ -170,4 +171,38 @@ export function healthView(page: HealthPageOut): HealthView {
       arrivalsPending: num(page.stats.arrivals_pending)
     }
   };
+}
+
+/** How many points ask for the administrator, counted from the entries the server gave. */
+export function attentionCount(view: HealthView): number {
+  return (
+    (view.sources.length === 0 ? 1 : view.sources.filter((s) => s.state !== 'ok').length) +
+    view.lostOriginals.length +
+    view.backup.warnings.length +
+    (!view.backup.lastOkAt && view.backup.warnings.length === 0 ? 1 : 0) +
+    view.kavitaAudit.length +
+    view.unreadableWebhooks.length +
+    view.libraryTypeChanges.length +
+    view.caches.filter((c) => c.over).length +
+    (view.withdrawalPending.count > 0 ? 1 : 0) +
+    (view.jurisdiction && !view.jurisdiction.confirmed ? 1 : 0)
+  );
+}
+
+export type HealthSummary = { level: 'ok' | 'attention' | 'urgent'; count: number };
+
+/** The one classification of the health page, shared by every screen that shows it (the page
+ * itself and the home panel): `urgent` when something is already broken or lost (an original
+ * file lost, a source down), `attention` when points wait, `ok` when nothing does. */
+export function healthSummary(view: HealthView): HealthSummary {
+  const count = attentionCount(view);
+  const urgent = view.lostOriginals.length > 0 || view.sources.some((s) => s.state === 'degraded');
+  return { level: count === 0 ? 'ok' : urgent ? 'urgent' : 'attention', count };
+}
+
+/** The one sentence that says the classification, in the language of the interface. */
+export function healthSummaryMessage(summary: HealthSummary): string {
+  if (summary.level === 'ok') return t('health_page.summary_ok');
+  if (summary.level === 'urgent') return t('health_page.summary_urgent', { count: summary.count });
+  return t('health_page.summary_attention', { count: summary.count });
 }

@@ -45,6 +45,33 @@ let requestCalls = 0;
 let resume: unknown[] = [];
 let resumeQuery: URLSearchParams | null = null;
 
+// the health page of the server, as the home panel reads it for an administrator
+const HEALTH_OK = {
+  generated_at: '2026-11-13T09:00:00Z',
+  sources: [{ plugin_id: 'good', state: 'ok', code: null, since: null, action: null }],
+  irreplaceable: { count: 0, without_kept_copy: 0, single_copy: 0, store_backup: { declared: true, age_days: 1 } },
+  lost_originals: [],
+  withdrawal_pending: { count: 0, action: null },
+  kavita_audit: [],
+  unreadable_webhooks: [],
+  library_type_changes: [],
+  page_map_warnings: [],
+  kosync_unknown: [],
+  jurisdiction: null,
+  backup: { last_ok_at: '2026-11-12T01:00:00Z', age_hours: 1, warnings: [] },
+  stats: { human_interventions: {}, units_exported: 0, arrivals_pending: 0 },
+  caches: []
+};
+// one source paused, no backup yet: two points to check, none urgent
+const HEALTH_ATTENTION = {
+  ...HEALTH_OK,
+  sources: [
+    { plugin_id: 'good', state: 'ok', code: null, since: null, action: null },
+    { plugin_id: 'down', state: 'paused', code: null, since: null, action: null }
+  ],
+  backup: { last_ok_at: null, age_hours: null, warnings: [] }
+};
+
 const request = (id: string, state: string, family: string, open: string | null = null) => ({
   id,
   state,
@@ -111,9 +138,28 @@ describe('home page', () => {
   });
 
   // req: ENF-OPS-003
-  it('calls /healthz through the generated client (the instance panel of an administrator)', async () => {
-    server.use(http.get(`${BASE}/api/v1/requests/queue`, () => HttpResponse.json({ items: [] })));
+  it('shows the administrator the same one-sentence summary as the Health page', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/requests/queue`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/health/page`, () => HttpResponse.json(HEALTH_OK))
+    );
     render(Page, { data: { user: { name: 'Claire', role: 'admin' } } });
+    expect(await screen.findByText('Tout fonctionne.')).toBeInTheDocument();
+  });
+
+  // req: ENF-OPS-003
+  it('tells the administrator how many points to check, in the same words as the Health page', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/requests/queue`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/health/page`, () => HttpResponse.json(HEALTH_ATTENTION))
+    );
+    render(Page, { data: { user: { name: 'Claire', role: 'admin' } } });
+    expect(await screen.findByText(/Tout fonctionne, 2 points à voir/)).toBeInTheDocument();
+  });
+
+  // req: ENF-OPS-003
+  it('still calls /healthz through the generated client for a visitor, before signing in', async () => {
+    render(Page);
     expect(await screen.findByText('Le serveur répond.')).toBeInTheDocument();
   });
 

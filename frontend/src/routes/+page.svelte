@@ -300,7 +300,7 @@
       {#if admin || !user}
         <!-- the state of the instance: the administrator's panel, and what a visitor sees before signing in -->
         <aside class="panel" aria-label={t('home.instance')}>
-          <HealthStatus />
+          <HealthStatus admin={admin} />
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
           <p><a class="standalone" href="/sante">{t('home.open_health')}</a></p>
         </aside>
