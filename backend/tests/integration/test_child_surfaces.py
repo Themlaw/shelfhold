@@ -218,6 +218,9 @@ OPEN = {
     "GET /api/v1/me/works/{work_id}/title": "me_title",
     "GET /api/v1/search": "search",
     "GET /api/v1/works": "works_since",  # M3 L11: the list of Works and its `?since=` removals
+    # the sheet of one Work: the list's own filter on one id; a hidden Work is an absent one
+    # (`test_work_sheet.py`)
+    "GET /api/v1/works/{work_id}": "work_sheet",
     # M3 L24: a cover's thumbnail, by session only; hers when an Edition she may see points at it
     "GET /api/v1/thumbnails/{content_hash}/{size}": "thumbnail",
     "GET /content/{ticket}/{path:path}": "content",  # M5 L05a: the bytes of a book, by ticket
@@ -585,7 +588,7 @@ SURFACES = (
     "search", "search_pages", "search_key", "federated", "me_state_get", "me_state_put",
     "me_state_list", "me_title", "activity", "notification", "works_since", "sse", "thumbnail",
     "content", "reader", "continue_reading", "work_redirect", "opds", "support_author",
-    "collections", "relations", "selections", "edition_units",
+    "collections", "relations", "selections", "edition_units", "work_sheet",
     "lite",
 )  # fmt: skip
 METHODS = ("get", "post", "put", "patch", "delete")
@@ -1139,6 +1142,23 @@ def _surface_edition_units(world: World) -> None:
     shown = world.kid.get(f"/api/v1/editions/{world.seed.editions['ok']}/units")
     assert shown.status_code == 200
     assert [i["title"] for i in shown.json()["items"]] == ["Open unit"]
+    world.clean(shown.text)
+
+
+def _surface_work_sheet(world: World) -> None:
+    """A Work above her ceiling, or on a shelf closed to her, answers like an absent id, and the
+    sheet of a visible one names nothing hidden."""
+    absent = world.kid.get(f"/api/v1/works/{MISSING}")
+    assert absent.status_code == 404
+    for key in HIDDEN_TITLES:
+        if key not in world.seed.works:
+            continue
+        answer = world.kid.get(f"/api/v1/works/{world.seed.works[key]}")
+        assert _shape(answer) == _shape(absent), key
+        assert world.seed.title_of(key) not in answer.text
+        world.clean(answer.text)
+    shown = world.kid.get(f"/api/v1/works/{world.seed.works['ok']}")
+    assert shown.status_code == 200
     world.clean(shown.text)
 
 
