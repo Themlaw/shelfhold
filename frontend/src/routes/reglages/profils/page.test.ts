@@ -66,7 +66,7 @@ describe('Profils', () => {
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).type).toBe('password');
     await user.selectOptions(screen.getByLabelText('Rôle'), 'child');
-    await user.type(screen.getByLabelText(/Classification maximale des livres/), '10');
+    await user.selectOptions(screen.getByLabelText(/Classification maximale des livres/), '10');
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     await screen.findByRole('status');
     expect(body).toEqual({
@@ -268,9 +268,10 @@ describe('Profils', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     const described = input.getAttribute('aria-describedby') ?? '';
     expect(described.split(' ').some((id) => document.getElementById(id)?.textContent?.includes('10 caractères minimum'))).toBe(true);
-    // the same refusal is told next to the button, inside the form
+    // told once, under the field; near the button only a short summary, not the same sentence again
     const form = input.closest('form') as HTMLElement;
-    expect(within(form).getAllByText(/Mot de passe trop court/).length).toBeGreaterThan(1);
+    expect(within(form).getAllByText(/Mot de passe trop court/)).toHaveLength(1);
+    expect(within(form).getByRole('alert')).toHaveTextContent('Corrigez les champs signalés');
   });
 
   // req: EF-USR-001
@@ -294,15 +295,19 @@ describe('Profils', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    // an adult has no ceiling: the text says so, and a child's says it is not their age
+    expect(screen.getByText(/aucun plafond d’âge/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Rôle'), 'child');
     expect(screen.getByText(/Ce n’est pas l’âge de l’enfant/)).toBeInTheDocument();
+    expect(screen.queryByText(/aucun plafond d’âge/)).toBeNull();
+    await user.selectOptions(screen.getByLabelText(/Classification maximale/), '10');
     await user.type(screen.getByLabelText('Nom'), 'Lea');
     await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
     await user.click(screen.getByRole('button', { name: 'Créer' }));
     const done = await screen.findByRole('status');
     expect(done).toHaveTextContent('Identifiant de connexion : Lea');
-    // told at the top of the page, near the button that opened the form, not under the table
-    expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('table').compareDocumentPosition(done) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    // told right under the table, next to the row it is about
+    expect(screen.getByRole('table').compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // req: EF-USR-001
@@ -311,5 +316,79 @@ describe('Profils', () => {
     render(Page);
     await screen.findByRole('group', { name: 'Classification maximale des livres' });
     expect(screen.getByText(/nombre de livres/)).toBeInTheDocument();
+  });
+
+  // req: EF-USR-001
+  it('proposes a member by default, never an administrator', async () => {
+    list([profile('p1', 'admin', 'admin')]);
+    render(Page);
+    await userEvent.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    expect((screen.getByLabelText('Rôle') as HTMLSelectElement).value).toBe('member');
+  });
+
+  // req: EF-USR-001
+  it('tells every complaint at the first submit, and asks a child for a ceiling from a list', async () => {
+    list([profile('p1', 'admin', 'admin')]);
+    let posts = 0;
+    server.use(http.post(`${BASE}/api/v1/profiles`, () => { posts += 1; return HttpResponse.json({}, { status: 500 }); }));
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    await user.selectOptions(screen.getByLabelText('Rôle'), 'child');
+    await user.type(screen.getByLabelText('Mot de passe du profil'), 'court');
+    await user.click(screen.getByRole('button', { name: 'Créer' }));
+    expect(await screen.findByText('Indiquez un nom.')).toBeInTheDocument();
+    expect(screen.getByText(/Mot de passe trop court/)).toBeInTheDocument();
+    expect(screen.getByText('Choisissez un âge pour un profil enfant.')).toBeInTheDocument();
+    expect(posts).toBe(0);
+    // the ceiling is a list of marks, the same as the approval sheet, not a free number
+    const ceiling = screen.getByLabelText(/Classification maximale/) as HTMLSelectElement;
+    expect(ceiling.tagName).toBe('SELECT');
+    expect([...ceiling.options].map((o) => o.textContent)).toEqual(['Choisir un âge', 'Tous publics', '10+', '12+', '13+', '16+', '18+']);
+    // a correction takes its complaint away
+    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    expect(screen.queryByText('Indiquez un nom.')).toBeNull();
+  });
+
+  // req: EF-USR-001
+  it('warns, without blocking, of a name that differs from a profile only by case or accents', async () => {
+    list([profile('p1', 'Léo', 'member')]);
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    await user.type(screen.getByLabelText('Nom'), 'leo');
+    expect(screen.getByText(/Il existe déjà un profil « Léo »/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Nom'));
+    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    expect(screen.queryByText(/Il existe déjà un profil/)).toBeNull();
+  });
+
+  // req: EF-USR-001
+  it('closes and empties the form after a creation, password included, and scrolls to the new row', async () => {
+    list([profile('p1', 'admin', 'admin')]);
+    server.use(
+      http.post(`${BASE}/api/v1/profiles`, () => {
+        list([profile('p1', 'admin', 'admin'), profile('p2', 'Lea', 'member')]);
+        return HttpResponse.json(profile('p2', 'Lea', 'member'), { status: 201 });
+      })
+    );
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Nouveau profil' }));
+    await user.type(screen.getByLabelText('Nom'), 'Lea');
+    await user.type(screen.getByLabelText('Mot de passe du profil'), NEW_PW);
+    await user.click(screen.getByRole('button', { name: 'Créer' }));
+    await screen.findByText(/Profil créé\./);
+    expect(screen.queryByLabelText('Mot de passe du profil')).toBeNull();
+    // opened again, nothing is left of the last one
+    await user.click(screen.getByRole('button', { name: 'Nouveau profil' }));
+    expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Mot de passe du profil') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Rôle') as HTMLSelectElement).value).toBe('member');
+    await waitFor(() =>
+      expect(scrolled.mock.contexts.some((row) => (row as HTMLElement).dataset?.profile === 'p2')).toBe(true)
+    );
   });
 });
