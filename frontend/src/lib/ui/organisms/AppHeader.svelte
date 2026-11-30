@@ -23,6 +23,7 @@
     searchHref = '/chercher',
     signInHref = '/login',
     needsAdmin = false,
+    loading = false,
     notice,
     onscheme,
     onsignout
@@ -32,6 +33,8 @@
     searchHref?: string;
     signInHref?: string;
     needsAdmin?: boolean;
+    /** the page is still being opened: the mark and the name only, no tool that would not work yet */
+    loading?: boolean;
     /** the notice of the moment, docked in the masthead on a wide screen */
     notice?: Snippet;
     onscheme?: (scheme: Scheme) => void;
@@ -68,7 +71,7 @@
     </span>
   </a>
 
-  {#if user}
+  {#if user && !loading}
     <SearchBar
       class="masthead__search"
       action={searchHref}
@@ -81,6 +84,9 @@
   {#if notice}<div class="masthead__notice">{@render notice()}</div>{/if}
 
   <div class="masthead__tools">
+    {#if loading}
+      <!-- nothing yet -->
+    {:else}
     {#if user}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
       <a class="tool masthead__mobile" href={searchHref} aria-label={t('ui.header.search_label')}>
@@ -124,6 +130,7 @@
       <a class="signin" href={signInHref} data-sveltekit-reload>
         <Icon name="key" /><span>{t('ui.account.sign_in')}</span>
       </a>
+    {/if}
     {/if}
   </div>
 </header>

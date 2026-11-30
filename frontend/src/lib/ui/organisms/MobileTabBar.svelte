@@ -80,11 +80,21 @@
     text-decoration: none;
     cursor: pointer;
   }
-  /* a label wraps on several lines when the screen is narrow (a 200 % zoom): the bar grows,
-     it never overlaps itself */
+  /* a word is never cut in the middle: when the cells are too narrow for the words (a 200 % zoom,
+     a very small screen), the bar keeps its icons alone; the label stays in the page for the screen reader (and carries
+     the « to do » count of the dot with it) */
   .tabbar__label {
-    overflow-wrap: anywhere;
     text-align: center;
+  }
+  @media (max-width: 23rem) {
+    .tabbar__label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   .tabbar--comfortable .tabbar__item {
     min-height: 48px;

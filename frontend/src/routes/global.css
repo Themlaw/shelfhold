@@ -441,6 +441,14 @@ a.standalone {
   min-width: 44px;
 }
 
+/* with the tab bar at the foot of the screen, what is scrolled to (a focused button, an anchor) stops
+   above the bar, never under it */
+@media (max-width: 60rem) {
+  html {
+    scroll-padding-block-end: calc(var(--tabbar-h) + var(--space-4));
+  }
+}
+
 /* ENF-A11Y-004: below 600 px the tables become stacked cards and the main action of a form stays
    in reach at the bottom of the screen. */
 @media (max-width: 599.98px) {

@@ -4,6 +4,7 @@
   // the colophon (the source link, ENF-LEG-012), and on a phone the tab bar with « More » that
   // opens the whole table. Nobody signed in: nothing is drawn, the visitor goes to the sign-in page of the server.
   import { onMount } from 'svelte';
+  import { hideBoot } from '#lib/boot.ts';
   import { afterNavigate } from '$app/navigation';
   import { patchPreferences } from '#lib/api/index.ts';
   import { guardOfflineSession, startOfflineSync, wipeOfflineCopies } from '#lib/offline/runtime.ts';
@@ -35,6 +36,11 @@
 
   // The installable shell (EF-LEC-012): registered by the SPA, never by the reader, and only on a build
   // (the worker is a product of `vite build`).
+  // the line drawn while the shell was opening gives way to the screen (not for a visitor who is being
+  // sent to the sign-in page: it stays until the page leaves)
+  $effect(() => {
+    if (!data.signedOut) hideBoot();
+  });
   onMount(() => {
     if (import.meta.env.PROD) void registerServiceWorker(navigator, location.pathname);
   });

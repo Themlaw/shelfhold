@@ -17,6 +17,10 @@
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
   import { copySize } from './copy-size.ts';
 
+  // the words are « tu » for a child's profile, « vous » for the others
+  let { data }: { data?: { user?: { role?: string } | null } } = $props();
+  const child = $derived(data?.user?.role === 'child');
+
   let copies = $state<CopyMeta[]>([]);
   let profile = $state<string | null>(null);
   let loaded = $state(false);
@@ -88,7 +92,7 @@
     </div>
   {:else if failed}
     <Alert tone="danger" title={t('offline.load_failed_title')} live="assertive" headingLevel={2}>
-      <p>{t('offline.load_failed')}</p>
+      <p>{t(child ? 'offline.load_failed_child' : 'offline.load_failed')}</p>
       {#snippet actions()}
         <Button icon="refresh" onclick={() => void load()}>{t('error.retry')}</Button>
       {/snippet}
@@ -96,7 +100,7 @@
   {:else if copies.length === 0}
     <EmptyState title={t('offline.empty_title')}>
       <p>{t('offline.empty')}</p>
-      <p class="hint">{t('offline.empty_hint')}</p>
+      <p class="hint">{t(child ? 'offline.empty_hint_child' : 'offline.empty_hint')}</p>
       {#snippet actions()}
         <Button href="/bibliotheque" variant="primary" icon="books">{t('offline.browse')}</Button>
       {/snippet}

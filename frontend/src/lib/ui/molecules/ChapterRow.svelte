@@ -62,9 +62,7 @@
   .chapter__title a,
   .chapter__text {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
     color: var(--color-ink);
     text-decoration: none;
   }
