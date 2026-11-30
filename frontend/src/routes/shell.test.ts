@@ -77,7 +77,7 @@ describe('table of contents by role (EF-UX-005)', () => {
   });
 
   // req: EF-UX-005
-  it('an admin also has the family and the instance: approve, profiles, activity, health, settings, modules', () => {
+  it('an admin also has the family and the instance: approve, profiles, activity, health, settings, security, advanced, modules', () => {
     shell(ADMIN, { name: 'Claire', role: 'admin' });
     expect(contents()).toEqual([
       'Accueil',
@@ -92,6 +92,8 @@ describe('table of contents by role (EF-UX-005)', () => {
       'Activité',
       'Santé',
       'Réglages',
+      'Sécurité',
+      'Avancé',
       'Import',
       'Modules',
       'Compte et sécurité',

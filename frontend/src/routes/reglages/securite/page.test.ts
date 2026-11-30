@@ -150,13 +150,13 @@ describe('Sécurité', () => {
     expect(await screen.findByText('La clé du trousseau est rangée dans le dossier de données')).toBeTruthy();
     expect(screen.getByText("Le trousseau n'a jamais été exporté")).toBeTruthy();
     const user = userEvent.setup();
-    const button = screen.getByRole('button', { name: 'Exporter le trousseau' });
+    const button = screen.getByRole('button', { name: 'Télécharger la copie chiffrée' });
     expect(button.getAttribute('aria-disabled')).toBe('true'); // too short: nothing leaves
-    const field = screen.getByLabelText(/Phrase de passe de l'export/) as HTMLInputElement;
+    const field = screen.getByLabelText(/Phrase de passe de la copie/) as HTMLInputElement;
     expect(field.type).toBe('password');
     await user.type(field, PHRASE);
     await user.click(button);
-    expect(await screen.findByText('Trousseau exporté')).toBeTruthy();
+    expect(await screen.findByText('Copie du trousseau téléchargée')).toBeTruthy();
     expect(posted).toEqual({ passphrase: PHRASE });
     expect(field.value).toBe(''); // cleared at once, never shown again
     expect(created).toHaveBeenCalledOnce();
