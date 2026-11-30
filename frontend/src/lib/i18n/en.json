@@ -753,7 +753,6 @@
   "toRate.edition_rate": "Classify the Edition alone",
   "toRate.edition_rated": "Edition classified: {age}.",
   "devices.title": "Connect a device",
-  "devices.reader_opds": "E-reader: catalogue (OPDS)",
   "devices.error": "The operation failed. Reload the page and try again.",
   "devices.forbidden": "This screen is for administration: your profile has no access to it.",
   "devices.signed_out": "Sign-in required: open an administration session, then come back to this page.",

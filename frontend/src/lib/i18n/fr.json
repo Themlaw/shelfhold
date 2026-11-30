@@ -753,7 +753,6 @@
   "toRate.edition_rate": "Classer l'Édition seule",
   "toRate.edition_rated": "Édition classée : {age}.",
   "devices.title": "Connecter un appareil",
-  "devices.reader_opds": "Liseuse : catalogue (OPDS)",
   "devices.error": "L'opération a échoué. Rechargez la page puis recommencez.",
   "devices.forbidden": "Écran réservé à l'administration : votre profil n'y a pas accès.",
   "devices.signed_out": "Connexion requise : ouvrez une session d'administration, puis revenez sur cette page.",
