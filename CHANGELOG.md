@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versionnement
 
 ## Non publié
 
+### Ajouté
+
+- **Sources et lecteurs depuis l'écran** : liste complète des sources avec leur état et fiche par source (réglages, secrets, cookies, revérifier, reconnecter, droits du compte de service), ajout de Suwayomi avec test de connexion sans écriture, bibliothèques libres et recherche par la famille ; lecteurs (Kavita, Komga, Calibre-Web Automated, Kobo, dossier, ou aucun) avec fiche (revérifier, reconnecter, renouveler la clé, progression). Nouvelles routes : `GET /api/v1/sources`, `POST /api/v1/sources/suwayomi/test`, `POST /api/v1/sources/suwayomi/confirm-roles` ; `GET /api/v1/targets` donne l'adresse, le compte, l'expiration de la clé et les dossiers.
+- **Kavita par clé** : `target add kavita --api-key-file` (et `rotate-key --api-key-file`, `POST /api/v1/targets` avec `api_key`) : la clé collée sert une fois à créer la clé nommée de Shelfhold, vérifie que le compte est administrateur, et n'est jamais gardée. Le refus d'un Kavita sans mot de passe (OIDC) est dit précisément.
+
 ### Sécurité
 
 - **Portée des clés d'API (SEC-1, EF-USR-024)** : une clé de lecture de l'admin lit comme son profil et n'ouvre plus aucune surface d'administration (vue d'ensemble des profils, statistiques, configuration, plugins, audits de comptes, connexion d'appareils, recherche fédérée, recherche et estimation sur une source…) : 403. Une seule règle partagée (session de l'admin ou clé de portée `admin` qui écrit), vérifiée route par route par un méta-test sur tout le document OpenAPI.
