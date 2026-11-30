@@ -69,7 +69,9 @@ export type PlaceId =
   | 'modules'
   | 'devices'
   | 'passkeys'
-  | 'trackers';
+  | 'trackers'
+  | 'import'
+  | 'account';
 
 export interface Place {
   id: PlaceId;
@@ -101,7 +103,9 @@ const PLACES: Record<PlaceId, Place> = {
   modules: { id: 'modules', href: '/reglages/modules', labelKey: 'nav.modules', icon: 'plug' },
   devices: { id: 'devices', href: '/appareils', labelKey: 'nav.devices', icon: 'device' },
   passkeys: { id: 'passkeys', href: '/compte/passkeys', labelKey: 'nav.passkeys', icon: 'key' },
-  trackers: { id: 'trackers', href: '/compte/trackers', labelKey: 'nav.trackers', icon: 'bookmark' }
+  trackers: { id: 'trackers', href: '/compte/trackers', labelKey: 'nav.trackers', icon: 'bookmark' },
+  import: { id: 'import', href: '/import', labelKey: 'nav.import', icon: 'download' },
+  account: { id: 'account', href: '/compte', labelKey: 'nav.account', icon: 'gear' }
 };
 
 /** The role of `/api/v1/me`, as this client knows it; anything else is nobody. */
@@ -147,6 +151,7 @@ export function tableOfContents(
         tabs.has('activity') && 'activity',
         admin && 'health',
         admin && 'settings',
+        admin && 'import',
         admin && 'modules'
       ])
     },
@@ -154,7 +159,7 @@ export function tableOfContents(
       id: 'account',
       labelKey: 'nav.group.account',
       // devices and passkeys are the administrator's to set up (the server refuses them to the other roles)
-      items: pick([admin && 'devices', admin && 'passkeys', !child && 'trackers'])
+      items: pick([!child && 'account', admin && 'devices', admin && 'passkeys', !child && 'trackers'])
     }
   ];
   return groups.filter((group) => group.items.length > 0);

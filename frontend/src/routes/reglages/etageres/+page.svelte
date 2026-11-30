@@ -5,6 +5,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
   import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
+  import ShelfSettings from '#lib/components/ShelfSettings.svelte';
+  import ShelfWithdrawals from '#lib/components/ShelfWithdrawals.svelte';
+  import type { ShelfItemOut } from '#lib/api/types.gen.ts';
   import PlanPreview from '#lib/components/PlanPreview.svelte';
   import ShelfBindings, { type Target } from '#lib/components/ShelfBindings.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
@@ -41,7 +44,7 @@
     blocked: { code: string; src: string }[];
     warnings: { code: string; readers: number; exact: boolean; series: string[] }[];
   };
-  type Shelf = { id: string; name: string; max_age_rating: number | null };
+  type Shelf = ShelfItemOut;
   type DestState = {
     template: Template;
     preview: NamingPreview | null;
@@ -236,6 +239,8 @@
         </table>
       {/if}
     </section>
+    <ShelfSettings {shelves} onchanged={load} />
+    <ShelfWithdrawals {shelves} />
     <details class="advanced">
       <summary>{t('shelves.advanced')}</summary>
       <p class="hint">{t('shelves.advanced_hint')}</p>
