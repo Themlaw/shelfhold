@@ -78,10 +78,13 @@ class TypedIn(BaseModel):
 
 
 class TrashEntryOut(BaseModel):
-    """One deletion of one Unit in the bins: never a path, never a title."""
+    """One deletion of one Unit in the bins: never a path. The Work and its title are there while
+    the Unit still has a row, so that the admin recognises what she restores or erases."""
 
     deletion_id: str | None
     unit_id: str
+    work_id: str | None
+    title: str | None
     level: str
     files: int
     bytes: int
@@ -226,7 +229,7 @@ def build_library_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
 
     @router.get("/trash", response_model=TrashListOut)
     def trash_list(_admin: Admin) -> TrashListOut:
-        """The « Corbeille » screen: what the bins hold and until when. No path, no title."""
+        """The « Corbeille » screen: what the bins hold and until when. No path."""
         with refusals():
             return TrashListOut(**get_ops().library.trash_list())
 

@@ -973,14 +973,39 @@ class ShelfSummary:
     max_age_rating: int | None
 
 
-def list_shelves(connection: Connection) -> list[ShelfSummary]:
-    """The shelves, in name order: what `GET /shelves` lists (the admin's, M3 L11). No allowed
-    profile, no path, no phrase: the list says a shelf exists and under which ceiling."""
+@dataclass(frozen=True)
+class ShelfSettings:
+    """What the admin's shelves screen shows and changes of a shelf (never a path, never a
+    phrase): the ceiling, who may read it, the two switches and the way a kept copy is made."""
+
+    id: str
+    name: str
+    max_age_rating: int | None
+    allowed_profiles: tuple[str, ...]
+    skip_read_upgrades: bool
+    purge_upstream: bool
+    link_mode: str
+    hold_until_rated: bool
+
+
+def list_shelf_settings(connection: Connection) -> list[ShelfSettings]:
+    """The shelves with their settings, in name order (the admin's `GET /shelves`)."""
     shelf = export.shelf.c
     rows = connection.execute(
-        sa.select(shelf.id, shelf.name, shelf.max_age_rating).order_by(shelf.name, shelf.id)
-    )
-    return [ShelfSummary(r.id, r.name, r.max_age_rating) for r in rows]
+        sa.select(
+            shelf.id, shelf.name, shelf.max_age_rating, shelf.allowed_profiles,
+            shelf.skip_read_upgrades, shelf.purge_upstream_after_export, shelf.link_mode,
+            shelf.hold_until_rated,
+        ).order_by(shelf.name, shelf.id)
+    )  # fmt: skip
+    return [
+        ShelfSettings(
+            r.id, r.name, r.max_age_rating, tuple(r.allowed_profiles or ()),
+            bool(r.skip_read_upgrades), bool(r.purge_upstream_after_export), str(r.link_mode),
+            bool(r.hold_until_rated),
+        )
+        for r in rows
+    ]  # fmt: skip
 
 
 def list_shelves_open_to(connection: Connection, user_id: str) -> list[ShelfSummary]:

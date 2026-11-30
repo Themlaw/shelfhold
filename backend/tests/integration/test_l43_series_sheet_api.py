@@ -145,6 +145,7 @@ def test_series_sheet_reorders_sources_and_shows_inactive_reason(world: World) -
     shown = world.sheet()
     assert [b["id"] for b in shown["bindings"]][:3] == world.bindings
     assert [b["rank"] for b in shown["bindings"]][:3] == [1, 2, 3]
+    assert all(b["remote_id"] for b in shown["bindings"])  # lot 5: what « Ne plus suivre » names
     (inactive,) = [b for b in shown["bindings"] if not b["active"]]
     assert inactive["id"] == world.inactive
     assert inactive["disabled_reason"] == "removed_upstream"

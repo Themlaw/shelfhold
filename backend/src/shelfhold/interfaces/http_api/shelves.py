@@ -27,6 +27,7 @@ from shelfhold.export.domain.bindings import BindingError
 from shelfhold.headless.actor import Actor
 from shelfhold.identity.public import RESERVED_ACTIONS, Principal, audit_actor
 from shelfhold.interfaces.http_api.auth import require_session, reserved_action
+from shelfhold.interfaces.http_api.ops import refusals
 from shelfhold.interfaces.http_api.problems import ProblemError
 from shelfhold.ops.errors import OpsError
 
@@ -37,6 +38,7 @@ _PROFILES = RESERVED_ACTIONS["shelf.allowed_profiles"]
 _FAMILY = RESERVED_ACTIONS["shelf.choose_family"]
 _WITHDRAW = RESERVED_ACTIONS["shelf.withdraw"]
 _BIND = RESERVED_ACTIONS["shelf.bind_destination"]
+_PURGE_UPSTREAM = RESERVED_ACTIONS["shelf.purge_upstream"]
 
 
 def _actor(principal: Principal) -> Actor:
@@ -68,6 +70,16 @@ class PrecreatedOut(BaseModel):
 
 class SkipReadUpgradesIn(BaseModel):
     skip_read_upgrades: bool
+
+
+class ShelfPurgeUpstreamIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+
+
+class ShelfLinkModeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    link_mode: Literal["copy", "hardlink"]
 
 
 class CeilingIn(BaseModel):
@@ -237,6 +249,36 @@ def build_shelves_router(
             )
         except LookupError:
             raise ProblemError("not_found") from None
+        return body
+
+    @router.post("/{shelf_id}/purge-upstream")
+    def set_purge_upstream(
+        shelf_id: str,
+        body: ShelfPurgeUpstreamIn,
+        principal: Principal = Depends(reserved_action(_PURGE_UPSTREAM)),  # noqa: B008
+    ) -> ShelfPurgeUpstreamIn:
+        """Let the connected service erase the downloads of this shelf after a verified export
+        (EF-SRC-009): the twin of `shelf purge-upstream --on|--off`, by the same method, and a
+        reserved action as it ends in a deletion nobody brings back (a fresh admin session, never
+        a key). Off by default; the nightly deed still obeys "Mettre à l'abri" (EF-BIB-038)."""
+        with refusals():
+            get_ops().library.shelf_purge_upstream(
+                shelf=shelf_id, enabled=body.enabled, principal=principal
+            )
+        return body
+
+    @router.post("/{shelf_id}/link-mode")
+    def set_link_mode(
+        shelf_id: str,
+        body: ShelfLinkModeIn,
+        principal: Principal = Depends(_admin_session),  # noqa: B008
+    ) -> ShelfLinkModeIn:
+        """How a kept copy of the shelf is made, `copy` or `hardlink` (EF-EXP-015): the twin of
+        `shelf link-mode`, not a deletion and so not a reserved action."""
+        with refusals():
+            get_ops().library.shelf_link_mode(
+                shelf=shelf_id, link_mode=body.link_mode, principal=principal
+            )
         return body
 
     @router.post("/{shelf_id}/destinations", status_code=201)
