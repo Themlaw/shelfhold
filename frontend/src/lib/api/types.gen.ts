@@ -689,6 +689,149 @@ export type BackfillIn = {
 };
 
 /**
+ * BackupOut
+ */
+export type BackupOut = {
+    /**
+     * Archives
+     */
+    archives: Array<string>;
+    /**
+     * Colocated Accepted
+     */
+    colocated_accepted: boolean;
+    /**
+     * Dir Set
+     */
+    dir_set: boolean;
+    /**
+     * Folder
+     */
+    folder: string;
+    /**
+     * Last Ok At
+     */
+    last_ok_at: string | null;
+    last_verified: BackupVerifiedOut | null;
+    /**
+     * Next Due At
+     */
+    next_due_at: string | null;
+    /**
+     * Passphrase Readable
+     */
+    passphrase_readable: boolean;
+    /**
+     * Passphrase Set
+     */
+    passphrase_set: boolean;
+    /**
+     * Retention
+     */
+    retention: number;
+    /**
+     * Running
+     */
+    running: boolean;
+    /**
+     * Runs
+     */
+    runs: Array<BackupRunOut>;
+    /**
+     * Stale Hours
+     */
+    stale_hours: number;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
+ * BackupRunIn
+ */
+export type BackupRunIn = {
+    /**
+     * Accept Colocated
+     */
+    accept_colocated?: boolean;
+    /**
+     * With Manifests
+     */
+    with_manifests?: boolean;
+};
+
+/**
+ * BackupRunOut
+ */
+export type BackupRunOut = {
+    /**
+     * Cause
+     */
+    cause: string | null;
+    /**
+     * File Name
+     */
+    file_name: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Size
+     */
+    size: number | null;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * State
+     */
+    state: string;
+};
+
+/**
+ * BackupVerifiedOut
+ */
+export type BackupVerifiedOut = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Cause
+     */
+    cause?: string | null;
+    /**
+     * Members
+     */
+    members?: number | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Ok
+     */
+    ok: boolean;
+};
+
+/**
+ * BackupVerifyIn
+ */
+export type BackupVerifyIn = {
+    /**
+     * Name
+     */
+    name?: string | null;
+};
+
+/**
  * BatchRatedOut
  */
 export type BatchRatedOut = {
@@ -3169,6 +3312,42 @@ export type ImportVerdictOut = {
 };
 
 /**
+ * InstallIn
+ *
+ * What the index vouches for: the repository (its address, as pinned) and the plugin's key.
+ * No wheel and no digest travel: the signed index says both.
+ */
+export type InstallIn = {
+    /**
+     * Index Url
+     */
+    index_url: string;
+    /**
+     * Key
+     */
+    key: string;
+};
+
+/**
+ * InstalledOut
+ */
+export type InstalledOut = {
+    /**
+     * Deprecated
+     */
+    deprecated?: boolean;
+    /**
+     * Held
+     */
+    held?: string | null;
+    plugin: PluginOut;
+    /**
+     * Replaced By
+     */
+    replaced_by?: string | null;
+};
+
+/**
  * IntentOut
  */
 export type IntentOut = {
@@ -3312,6 +3491,16 @@ export type JobOut = {
      * Status
      */
     status: string;
+};
+
+/**
+ * JobRunIn
+ */
+export type JobRunIn = {
+    /**
+     * Kind
+     */
+    kind: string;
 };
 
 /**
@@ -6036,6 +6225,20 @@ export type RemovalPreviewIn = {
 };
 
 /**
+ * RemovedOut
+ */
+export type RemovedOut = {
+    /**
+     * Orphaned
+     */
+    orphaned: number;
+    /**
+     * Removed
+     */
+    removed: string;
+};
+
+/**
  * RenamePlanIn
  *
  * Either a template (the fields given are the candidate's, the rest the default's) or a list
@@ -6590,6 +6793,42 @@ export type ScanOut = {
 };
 
 /**
+ * ScheduleOut
+ */
+export type ScheduleOut = {
+    /**
+     * Items
+     */
+    items: Array<ScheduledJobOut>;
+};
+
+/**
+ * ScheduledJobOut
+ */
+export type ScheduledJobOut = {
+    /**
+     * Cron
+     */
+    cron: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Last Run At
+     */
+    last_run_at: string | null;
+    /**
+     * Next Due At
+     */
+    next_due_at: string | null;
+};
+
+/**
  * ScopeIn
  */
 export type ScopeIn = {
@@ -6673,6 +6912,20 @@ export type SecretStateOut = {
 };
 
 /**
+ * SecretWarningOut
+ */
+export type SecretWarningOut = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
  * SecretsImportIn
  *
  * Two plain file names in `<data folder>/import/` on the host of the server: the passphrase
@@ -6709,6 +6962,16 @@ export type SecretsImportOut = {
      * Replayed
      */
     replayed: number;
+};
+
+/**
+ * SecretsStatusOut
+ */
+export type SecretsStatusOut = {
+    /**
+     * Warnings
+     */
+    warnings: Array<SecretWarningOut>;
 };
 
 /**
@@ -8757,6 +9020,28 @@ export type UnresolvedOut = {
      * Series
      */
     series: string;
+};
+
+/**
+ * UpdateCheckOut
+ */
+export type UpdateCheckOut = {
+    /**
+     * Current
+     */
+    current: string;
+    /**
+     * Latest
+     */
+    latest: string | null;
+    /**
+     * Newer
+     */
+    newer: boolean;
+    /**
+     * State
+     */
+    state: string;
 };
 
 /**
@@ -12272,6 +12557,109 @@ export type SessionRevokeResponses = {
 
 export type SessionRevokeResponse = SessionRevokeResponses[keyof SessionRevokeResponses];
 
+export type BackupStateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup';
+};
+
+export type BackupStateErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type BackupStateError = BackupStateErrors[keyof BackupStateErrors];
+
+export type BackupStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: BackupOut;
+};
+
+export type BackupStateResponse = BackupStateResponses[keyof BackupStateResponses];
+
+export type BackupRunData = {
+    body: BackupRunIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup/run';
+};
+
+export type BackupRunErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type BackupRunError = BackupRunErrors[keyof BackupRunErrors];
+
+export type BackupRunResponses = {
+    /**
+     * Response Backup Run
+     *
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type BackupRunResponse = BackupRunResponses[keyof BackupRunResponses];
+
+export type BackupVerifyData = {
+    body: BackupVerifyIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup/verify';
+};
+
+export type BackupVerifyErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type BackupVerifyError = BackupVerifyErrors[keyof BackupVerifyErrors];
+
+export type BackupVerifyResponses = {
+    /**
+     * Response Backup Verify
+     *
+     * Successful Response
+     */
+    202: JobAccepted;
+};
+
+export type BackupVerifyResponse = BackupVerifyResponses[keyof BackupVerifyResponses];
+
 export type BulkRatePreviewData = {
     body: BulkRatePreviewIn;
     path?: never;
@@ -15265,6 +15653,39 @@ export type JobsListResponses = {
 
 export type JobsListResponse = JobsListResponses[keyof JobsListResponses];
 
+export type JobsRunData = {
+    body: JobRunIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/jobs/run';
+};
+
+export type JobsRunErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type JobsRunError = JobsRunErrors[keyof JobsRunErrors];
+
+export type JobsRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: Done;
+};
+
+export type JobsRunResponse = JobsRunResponses[keyof JobsRunResponses];
+
 export type JobStatusData = {
     body?: never;
     path: {
@@ -16774,6 +17195,39 @@ export type ReadPluginsResponses = {
 
 export type ReadPluginsResponse = ReadPluginsResponses[keyof ReadPluginsResponses];
 
+export type InstallPluginData = {
+    body: InstallIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugins/install';
+};
+
+export type InstallPluginErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type InstallPluginError = InstallPluginErrors[keyof InstallPluginErrors];
+
+export type InstallPluginResponses = {
+    /**
+     * Successful Response
+     */
+    201: InstalledOut;
+};
+
+export type InstallPluginResponse = InstallPluginResponses[keyof InstallPluginResponses];
+
 export type ReadAttestationsData = {
     body?: never;
     path: {
@@ -16891,6 +17345,44 @@ export type WithdrawResponses = {
 };
 
 export type WithdrawResponse = WithdrawResponses[keyof WithdrawResponses];
+
+export type RemovePluginData = {
+    body?: never;
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/api/v1/plugins/{name}';
+};
+
+export type RemovePluginErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type RemovePluginError = RemovePluginErrors[keyof RemovePluginErrors];
+
+export type RemovePluginResponses = {
+    /**
+     * Successful Response
+     */
+    200: RemovedOut;
+};
+
+export type RemovePluginResponse = RemovePluginResponses[keyof RemovePluginResponses];
 
 export type DisablePluginData = {
     body?: never;
@@ -19196,6 +19688,39 @@ export type RootTakeoverResponses = {
 
 export type RootTakeoverResponse = RootTakeoverResponses[keyof RootTakeoverResponses];
 
+export type ScheduleData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/schedule';
+};
+
+export type ScheduleErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ScheduleError = ScheduleErrors[keyof ScheduleErrors];
+
+export type ScheduleResponses = {
+    /**
+     * Successful Response
+     */
+    200: ScheduleOut;
+};
+
+export type ScheduleResponse = ScheduleResponses[keyof ScheduleResponses];
+
 export type SearchData = {
     body?: never;
     path?: never;
@@ -19284,6 +19809,39 @@ export type SecretsImportResponses = {
 };
 
 export type SecretsImportResponse = SecretsImportResponses[keyof SecretsImportResponses];
+
+export type SecretsStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/secrets/status';
+};
+
+export type SecretsStatusErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SecretsStatusError = SecretsStatusErrors[keyof SecretsStatusErrors];
+
+export type SecretsStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: SecretsStatusOut;
+};
+
+export type SecretsStatusResponse = SecretsStatusResponses[keyof SecretsStatusResponses];
 
 export type ListSelectionsData = {
     body?: never;
@@ -22149,6 +22707,39 @@ export type DeletionRestoreResponses = {
 };
 
 export type DeletionRestoreResponse = DeletionRestoreResponses[keyof DeletionRestoreResponses];
+
+export type UpdateCheckData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/update/check';
+};
+
+export type UpdateCheckErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type UpdateCheckError = UpdateCheckErrors[keyof UpdateCheckErrors];
+
+export type UpdateCheckResponses = {
+    /**
+     * Successful Response
+     */
+    200: UpdateCheckOut;
+};
+
+export type UpdateCheckResponse = UpdateCheckResponses[keyof UpdateCheckResponses];
 
 export type ListWebhooksData = {
     body?: never;

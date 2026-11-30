@@ -115,6 +115,7 @@ from shelfhold.interfaces.http_api.request_lists import build_request_lists_rout
 from shelfhold.interfaces.http_api.requests import build_requests_router
 from shelfhold.interfaces.http_api.revisions import build_revisions_router
 from shelfhold.interfaces.http_api.search import build_search_router
+from shelfhold.interfaces.http_api.security import build_security_router
 from shelfhold.interfaces.http_api.selections import build_selections_router
 from shelfhold.interfaces.http_api.series_sheet import build_series_sheet_router
 from shelfhold.interfaces.http_api.setup import build_setup_router
@@ -697,6 +698,7 @@ def create_app(
             lambda: engine, resolved, clock.now, lambda: steps_remaining(ops_services)
         ),  # M3 L15: admin only
         build_ops_router(ops_services),  # EF-INT-023: the exits
+        build_security_router(ops_services),  # L6: backup, keyring status, update, periodic jobs
         # M4 L29 (EF-INT-019, EF-INT-020): history, blocklist, storage and network; admin only
         build_ops_dashboard_router(lambda: engine, clock.now),
         build_webhooks_router(webhook_admin),  # M4 L24: signed webhooks; admin only, reserved
@@ -715,6 +717,7 @@ def create_app(
             lambda: RepoStore(engine, now=clock.now, layout=Layout.of(resolved.data_dir)),
             lambda: index_fetcher(composition.network),
             lambda: installed_versions(resolved),  # M6 L09a: the lifecycle, by the plugin key
+            composition.vault,  # M7 L6: held data moves only with the keyring (fail closed)
         ),
     )
 

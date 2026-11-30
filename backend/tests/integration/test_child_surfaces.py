@@ -372,6 +372,15 @@ CLOSED = (
     "GET /api/v1/jobs",
     "GET /api/v1/jobs/{job_id}",
     "POST /api/v1/jobs/{job_id}/retry",
+    # M7 L6: the periodic jobs and `jobs run`, the backup, the keyring status and the update
+    # check are the admin's; running and checking a backup are reserved actions
+    "GET /api/v1/schedule",
+    "POST /api/v1/jobs/run",
+    "GET /api/v1/backup",
+    "POST /api/v1/backup/run",
+    "POST /api/v1/backup/verify",
+    "GET /api/v1/secrets/status",
+    "POST /api/v1/update/check",
     "GET /api/v1/merge-suggestions/works",
     # M3 L22: merging Works, "Séparer", the exported-series plan, the Edition merge plan and what
     # a merge of contributors proposes: reserved to a fresh admin session
@@ -406,6 +415,9 @@ CLOSED = (
     "POST /api/v1/plugins/{name}/pin",
     "DELETE /api/v1/plugins/{name}/pin",
     "POST /api/v1/plugins/{name}/rollback",
+    # M7 L6: installing what a pinned index vouches for, and removing, are reserved actions
+    "POST /api/v1/plugins/install",
+    "DELETE /api/v1/plugins/{name}",
     "POST /api/v1/probe",
     "GET /api/v1/profiles",
     "POST /api/v1/profiles",
@@ -593,6 +605,8 @@ BODIES = {
         "digest": "d" * 64
     },
     "PUT /api/v1/setup/steps/{step}": {"choice": "later"},
+    "POST /api/v1/jobs/run": {"kind": "backup.run"},
+    "POST /api/v1/plugins/install": {"index_url": "https://index.example/i.json", "key": "x"},
     "POST /api/v1/request-lists": {"text": "A title"},
     "POST /api/v1/request-lists/for-child/{user_id}": {"text": "A title"},
     "POST /api/v1/ops/blocklist": {"source_key": "s", "remote_unit_id": "x", "reason": "other"},

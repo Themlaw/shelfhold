@@ -114,6 +114,8 @@ def audit_rows(env: AuthEnv, action: str) -> list[tuple[object, ...]]:
 # call below meets an unknown plugin (404): nothing was done, no line
 # M6 L09a: the rollback route writes its own line once the previous kept version is back; the
 # generic call below meets an unknown plugin (404): nothing was done, no line
+# M7 L6: the install and the removal from the screen write their own line, like the CLI, once the
+# guard agreed; the generic call below is a 422 (empty body) or an unknown plugin (404): no line
 SELF_AUDITED = {
     "request.unmask",
     "reconcile.forget_root",
@@ -121,6 +123,8 @@ SELF_AUDITED = {
     "plugin.enable_isolated",
     "plugin.disable_isolated",
     "plugin.rollback",
+    "plugin.install",
+    "plugin.remove",
 }
 SERVICE_AUDITED = {"queue.control"}
 # M3 L07: the session revocations leave one line per session closed, by the service, and none when

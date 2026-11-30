@@ -60,6 +60,9 @@ CODES: tuple[ErrorCode, ...] = (
     ErrorCode("plugin.update_refused", 422, "admin"),
     ErrorCode("plugin.rollback_refused", 422, "admin"),
     ErrorCode("plugin.pin_refused", 422, "admin"),  # the pin itself was refused
+    # M7 L6: the install of a plugin an index vouches for, and its removal, from the screen
+    ErrorCode("plugin.install_refused", 422, "admin"),
+    ErrorCode("plugin.remove_refused", 422, "admin"),
     # M6 L09b (EF-SRC-030): a host upgrade left an installed plugin out of api or min_host
     ErrorCode("plugin.incompatible", 409, "admin", event=True),
     # EF-SRC-003: a plugin's Fetcher asked for a host outside its DomainRules

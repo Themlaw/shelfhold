@@ -236,6 +236,16 @@ _DECLARED = (
     # M6 L09b (EF-BIB-054 (4), EF-SRC-030): a plugin's sources move to the replacement its
     # index named — an identity migration through the tombstones, the admin's word, never a key
     _action("plugin.migrate_to", Effect.MIGRATES_IDENTITY),
+    # M7 L6: installing the plugin a pinned signed index vouches for puts third-party code on
+    # the disk, and removing one retires its secrets and its bindings: the admin's word, a fresh
+    # session or the host CLI, never a key. A wheel by hand stays on the host (no route)
+    _action("plugin.install", Effect.ACCEPTS_ADMIN_RISK),
+    _action("plugin.remove", Effect.ACCEPTS_ADMIN_RISK),
+    # M7 L6 (EF-INT-015): `backup run` copies the whole instance and its keyring (sealed under the
+    # passphrase) to a folder that leaves the house, and `backup verify` opens an archive with it:
+    # a fresh admin session or the host CLI, never a key
+    _action("backup.run", Effect.MOVES_INSTANCE_DATA),
+    _action("backup.verify", Effect.MOVES_INSTANCE_DATA),
 )
 
 RESERVED_ACTIONS: Mapping[str, ReservedAction] = MappingProxyType(

@@ -332,6 +332,10 @@ FRESHNESS_LINE = {
             "plugin.disable_isolated",  # M6 L06: silencing a plugin is an admin gesture too
             "plugin.adopt_state",  # M6 L08: a previous signer's held data moves on this word
             "plugin.rollback",  # M6 L09a: code the index no longer vouches for comes back
+            "plugin.install",  # M7 L6: third-party code an index vouches for lands on disk
+            "plugin.remove",  # M7 L6: a plugin's secrets and bindings are retired
+            "backup.run",  # M7 L6: the whole instance and its keyring leave for the backup folder
+            "backup.verify",  # M7 L6: an archive is opened with the passphrase
             "tracker.link",  # M6 L13: a remote account's token is a secret, sealed
             "tracker.push_opt_in",  # M6 L13: the profile's reading goes out to the tracker
         ),
