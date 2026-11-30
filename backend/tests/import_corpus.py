@@ -308,7 +308,7 @@ def suwayomi() -> list[Case]:
     medium = Case(
         "suwayomi", "medium", "a source folder above the series, names only",
         (
-            *_chapters("", "[Mangadex] (EN)/Dungeon Test", ["1", "2", "10"], info=False,
+            *_chapters("", "[Source Site] (EN)/Dungeon Test", ["1", "2", "10"], info=False,
                        first_seed=700),
             *_chapters("", "Dungeon Other", ["5", "6"], info=False, first_seed=750),
         ),

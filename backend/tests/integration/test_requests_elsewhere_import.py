@@ -14,7 +14,7 @@ from shelfhold.infrastructure.clock import SystemClock
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.schema import identity
-from tests.import_env import CLEAN_EPUB
+from tests.import_corpus import epub
 from tests.integration.test_import_wiring import drop, folder_for
 from tests.l50_env import seeded
 
@@ -58,7 +58,8 @@ def test_a_file_dropped_in_the_folder_closes_the_request_put_aside(
             settings.model_copy(update={"import_dir": folder}),
             engine, clock=SystemClock(), network=env.inst.network,
         )  # fmt: skip
-        drop(folder, "un livre achete.epub", CLEAN_EPUB)  # the name has no accent, no capital
+        # the file names its title (it wins over the path), with its accent and capitals
+        drop(folder, "un livre achete.epub", epub("Un Livre Acheté"))
         report = ImportOps(comp).scan()
         assert [o["state"] for o in report["outcomes"]] == ["stored"]
         with engine.connect() as connection:
