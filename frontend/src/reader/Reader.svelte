@@ -10,7 +10,8 @@
   // follow the priority the server resolves (a series beats the mode, a device beats the default),
   // a comfort change is asked its portée — « pour cet appareil » ou « partout » — and the tab
   // order is the ADR's: the bar, the content, then the pagination.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { focusTrap } from './focusTrap.ts';
   import { me as loadMe, readerPosition, readerPublication, readerPutPosition, readerPutSettings, readerSettings, workSheet } from '#lib/api/index.ts';
   import OfflineKeep from '#lib/offline/OfflineKeep.svelte';
   import { offlineStore } from '#lib/offline/runtime.ts';
@@ -391,14 +392,34 @@
     await write(change, scope);
   }
 
+  /** Close the sheets and the question; the focus goes back to the button that opened the sheet
+   * that was open, else to the first control of the bar. */
+  async function closeSheets(): Promise<void> {
+    const opener = panel ? 'settings' : help ? 'help' : null;
+    help = false;
+    pending = null;
+    panel = false;
+    await tick();
+    const button = opener ? toolbar?.querySelector<HTMLElement>(`[data-opens="${opener}"]`) : null;
+    (button ?? toolbar?.querySelector<HTMLElement>('button, a'))?.focus();
+  }
+
+  function toggleSheet(which: 'settings' | 'help'): void {
+    const open = which === 'settings' ? panel : help;
+    if (open) {
+      void closeSheets();
+      return;
+    }
+    panel = which === 'settings';
+    help = which === 'help'; // one sheet at a time: the one that is open holds the focus
+  }
+
   function onKey(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === 'Escape') {
-      // the focus is never trapped: Escape gives it back to the controls, from anywhere
-      help = false;
-      pending = null;
-      panel = false;
-      toolbar?.querySelector<HTMLElement>('button, a')?.focus();
+      // Escape closes what is open and gives the focus back to the button that opened it; with
+      // nothing open, to the controls
+      void closeSheets();
       return;
     }
     // a key relayed from a document of the book has the window for target, which is not an element
@@ -563,11 +584,19 @@
             variant={panel ? 'secondary' : 'ghost'}
             pressed={panel}
             aria-expanded={panel}
-            onclick={() => (panel = !panel)}
+            data-opens="settings"
+            onclick={() => toggleSheet('settings')}
           />
         {/if}
         {#if keepable}<OfflineKeep {carrierType} {carrierId} compact />{/if}
-        <IconButton icon="help" label={t('reader.help')} pressed={help} aria-expanded={help} onclick={() => (help = !help)} />
+        <IconButton
+          icon="help"
+          label={t('reader.help')}
+          pressed={help}
+          aria-expanded={help}
+          data-opens="help"
+          onclick={() => toggleSheet('help')}
+        />
       </div>
     </header>
     <!-- said once to a screen reader, shown nowhere: the keys are in the help -->
@@ -619,11 +648,18 @@
       </div>
     </footer>
     {#if panel && view?.kind === 'pages'}
-      <section class="sheet" aria-label={t('reader.settings')} data-reader-settings>
+      <div
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reader-settings-title"
+        data-reader-settings
+        use:focusTrap
+      >
         <span class="sheet__grip" aria-hidden="true"></span>
         <div class="sheet__head">
-          <h2>{t('reader.settings')}</h2>
-          <IconButton icon="x" label={t('reader.close_settings')} onclick={() => (panel = false)} />
+          <h2 id="reader-settings-title">{t('reader.settings')}</h2>
+          <IconButton icon="x" label={t('reader.close_settings')} onclick={() => void closeSheets()} />
         </div>
         <fieldset>
           <legend>{t('reader.settings_direction')}</legend>
@@ -654,7 +690,7 @@
             />
           {/each}
         </fieldset>
-      </section>
+      </div>
     {/if}
     {#if pending}
       <div class="dock" role="group" aria-label={t('reader.scope_question')} data-reader-scope>
@@ -669,11 +705,18 @@
       </div>
     {/if}
     {#if help}
-      <section class="sheet" aria-label={t('reader.help')} data-reader-help>
+      <div
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reader-help-title"
+        data-reader-help
+        use:focusTrap
+      >
         <span class="sheet__grip" aria-hidden="true"></span>
         <div class="sheet__head">
-          <h2>{t('reader.help')}</h2>
-          <IconButton icon="x" label={t('reader.close_help')} onclick={() => (help = false)} />
+          <h2 id="reader-help-title">{t('reader.help')}</h2>
+          <IconButton icon="x" label={t('reader.close_help')} onclick={() => void closeSheets()} />
         </div>
         <ul class="keys">
           <li>{t('reader.help_turn')}</li>
@@ -681,7 +724,7 @@
           <li>{t('reader.help_help')}</li>
           <li>{t('reader.help_escape')}</li>
         </ul>
-      </section>
+      </div>
     {/if}
   {/if}
 </main>
@@ -720,6 +763,15 @@
     z-index: var(--z-sticky);
     background: var(--color-surface-chrome);
     border-color: var(--color-rule);
+  }
+  /* a short window (200 % zoom): the bars are not fixed, they scroll with the page */
+  @media (max-height: 30rem) {
+    .bar {
+      position: relative; /* not sticky; still the anchor of a message laid under the bar */
+    }
+    .foot {
+      position: static;
+    }
   }
   .bar {
     top: 0;
@@ -848,8 +900,9 @@
     font: italic 600 var(--step-1) / var(--leading-ui) var(--font-text);
   }
 
-  /* the sheets (settings, help): the bottom of a phone, the right edge of a large screen. They
-     hold no focus: Escape or the close button, and the page behind stays readable */
+  /* the sheets (settings, help): the bottom of a phone, the right edge of a large screen. Dialogs:
+     they hold the focus, Escape or the close button gives it back to the button that opened them,
+     and the page behind stays readable */
   .sheet {
     position: fixed;
     z-index: var(--z-overlay);

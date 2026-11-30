@@ -209,6 +209,7 @@ class FakeKavita:
         default_factory=lambda: {API_KEY: "admin", OTHER_KEY: "admin"}
     )
     member_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
+    member_sessions: set[str] = field(default_factory=set)  # sessions a member's key opened
     # Reading progress per ACCOUNT (not per key), as Kavita keeps it (`AppUserProgress`):
     # (user name, chapter id) -> {"page": int, "modified": ISO UTC string}. `clock_skew` is how far
     # this server's own clock is from the real one (a Kavita whose host has a wrong clock).
@@ -240,7 +241,19 @@ class FakeKavita:
         return self.key_is_valid(headers.get("x-api-key")) or bearer in self.sessions
 
     def _login(self, recorded: RecordedRequest) -> httpx2.Response:
+        """`POST /api/Account/login`: the account and its password, or an Auth Key alone
+        (`{"apiKey": ...}`, which is how a Kavita behind OIDC lets an automation in)."""
         body = json.loads(recorded.body or b"{}")
+        if "apiKey" in body:
+            key = body["apiKey"]
+            if not self.key_is_valid(key):
+                return self._text(401, "Unauthorized")
+            session = secrets.token_hex(8)
+            self.sessions.add(session)
+            name = self.key_accounts.get(str(key), self.account[0])
+            if key in self.member_profiles:  # a member's key opens a session that is no admin's
+                self.member_sessions.add(session)
+            return self._json({"username": name, "token": session})
         if (body.get("username"), body.get("password")) != self.account:
             return self._text(401, "Unauthorized")
         session = secrets.token_hex(8)
@@ -430,7 +443,8 @@ class FakeKavita:
             return self._hub_token(recorded)
         if not self._authenticated(recorded.headers):
             return self._text(401, "Unauthorized")
-        if ALLOWED[route] and not self.is_admin:
+        bearer = recorded.headers.get("authorization", "").removeprefix("Bearer ")
+        if ALLOWED[route] and (not self.is_admin or bearer in self.member_sessions):
             return self._text(403, "Forbidden")
         if route[1].startswith(("/api/collection", "/api/readinglist")):
             return self.shelves.handle(self, recorded)

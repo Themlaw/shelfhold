@@ -122,6 +122,14 @@ describe('Réglages', () => {
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
+  // req: EF-UX-009
+  it('shows the API keys page from the settings, where it was impossible to find', async () => {
+    serve([row('a.key', { level: 'essential' })]);
+    render(Page);
+    const link = await screen.findByRole('link', { name: "Clés d'API pour vos scripts" });
+    expect(link.getAttribute('href')).toBe('/reglages/avance/cles-api');
+  });
+
   // req: EF-UX-004, EF-USR-006, EF-BIB-021
   it('links the three workshop screens for the admin and reaches each one by keyboard', async () => {
     serve([row('a.key', { level: 'essential' })]);

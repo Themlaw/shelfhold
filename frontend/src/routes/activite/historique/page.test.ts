@@ -57,7 +57,7 @@ afterAll(() => server.close());
 
 describe("Activity history", () => {
   // req: EF-INT-019
-  it("lists the events with their stable code and their date", async () => {
+  it("lists the events in words, with their date, and never as their code", async () => {
     server.use(
       history([
         entry(2),
@@ -68,8 +68,9 @@ describe("Activity history", () => {
     render(Page);
     const region = await screen.findByRole("region", { name: "Événements" });
     expect(
-      within(region).getAllByText("series.tombstoned_upstream"),
+      within(region).getAllByText("Série retirée à la source"),
     ).toHaveLength(2);
+    expect(within(region).queryByText("series.tombstoned_upstream")).toBeNull();
     expect(within(region).getByText("Une série")).toBeInTheDocument();
     expect(within(region).getAllByRole("listitem")).toHaveLength(2);
   });
@@ -91,11 +92,11 @@ describe("Activity history", () => {
       blocks([]),
     );
     render(Page);
-    await screen.findByText("series.tombstoned_upstream");
+    await screen.findByText("Série retirée à la source");
     await userEvent.click(
       screen.getByRole("button", { name: "Voir les plus anciens" }),
     );
-    expect(await screen.findByText("follow.stale")).toBeInTheDocument();
+    expect(await screen.findByText("Suivi périmé")).toBeInTheDocument();
     expect(seen).toEqual([null, "5"]);
     expect(
       screen.queryByRole("button", { name: "Voir les plus anciens" }),

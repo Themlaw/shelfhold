@@ -92,7 +92,7 @@
     </Button>
   {/if}
   {#if state === 'failed' || state === 'excerpt' || state === 'not_readable' || state === 'no_profile'}
-    <div class="note">
+    <div class="note" class:note--bar={compact} data-testid="offline-note">
       <Alert
         tone={state === 'failed' ? 'danger' : 'warning'}
         live="assertive"
@@ -106,7 +106,14 @@
   .kept {
     display: inline-flex;
   }
-  /* in a bar that wraps, the message takes a row of its own */
+  /* the message of a reader's bar is laid under the bar, over the page: it never pushes the title
+     nor the buttons about (at 200 % it deformed the whole bar) */
+  .note--bar {
+    position: absolute;
+    inset: 100% 0 auto 0;
+    z-index: var(--z-sticky);
+    padding: var(--space-2) var(--space-3) 0;
+  }
   .note {
     flex: 1 1 100%;
     min-width: 0;

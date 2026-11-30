@@ -114,7 +114,7 @@
   {@const kind = kindOf(row)}
   <div data-testid="setting-field" data-key={row.key}>
     {#if kind === 'boolean'}
-      <SettingRow label={labelOf(row.key)} meta={row.key} help={helpOf(row.key)}>
+      <SettingRow label={labelOf(row.key)} help={helpOf(row.key)}>
         {#snippet children(control)}
           <Switch
             {...control}
@@ -127,7 +127,7 @@
         {/snippet}
       </SettingRow>
     {:else}
-      <SettingRow label={labelOf(row.key)} meta={row.key} help={helpOf(row.key)}>
+      <SettingRow label={labelOf(row.key)} help={helpOf(row.key)}>
         {#snippet children(control)}
           {#if kind === 'secret'}
             <p class="origin"><Icon name="lock" size="sm" />{t('settings.secret')}</p>

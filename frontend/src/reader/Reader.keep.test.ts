@@ -111,7 +111,10 @@ describe('the reader offers the offline copy', () => {
     render(Page, { props });
     await screen.findByAltText('Page 1 sur 3');
     await user.click(screen.getByRole('button', { name: 'Lire hors ligne' }));
-    expect(await screen.findByText('Reconnecte-toi pour garder une copie.')).toBeInTheDocument();
+    const note = await screen.findByText(/Impossible de garder une copie pour l’instant/);
+    expect(note).toBeInTheDocument();
+    expect(note.textContent).not.toMatch(/Reconnecte-toi|réessaie/); // the interface says « vous », never « tu »
+    expect(screen.getByTestId('offline-note')).toHaveClass('note--bar'); // laid under the bar: it moves nothing
     expect(await holder.store.copies(ALICE)).toEqual([]);
   });
 });

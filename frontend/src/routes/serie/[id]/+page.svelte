@@ -88,6 +88,7 @@
   let status = $state<Status>('unknown');
   let fieldKey = $state('');
   let fieldValue = $state('');
+  let newTitle = $state('');
   let confirmingSeparate = $state(false);
   let separated = $state<SeparateOut | null>(null);
   let plan = $state<AttachPlanOut | null>(null);
@@ -98,6 +99,11 @@
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
   const edits = $derived<SheetFieldOut[]>(sheet?.fields ?? []);
   const merge = $derived(sheet?.merges[0] ?? null);
+  // the title a person gave the book by hand: the one-line rename of a title that came from a
+  // file name ("scan final", "12"); it locks the field like the manual edition below does
+  const titleField = $derived(
+    edits.find((f) => f.field === 'title' && f.on === 'work') ?? edits.find((f) => f.field === 'title') ?? null
+  );
   const selected = $derived(edits.find((f) => `${f.on}|${f.field}|${f.lang}` === fieldKey) ?? null);
 
   // The facts of the edition the server knows: what it does not know is not written.
@@ -127,6 +133,7 @@
     problem = null;
     sheet = data;
     status = data.upstream_status;
+    newTitle = data.title;
     const first = data.fields[0];
     if (!fieldKey && first) fieldKey = `${first.on}|${first.field}|${first.lang}`;
   }
@@ -231,6 +238,22 @@
           async () => {
             message = t('sheet.age.rated', { age: t(ageLabel(chosenAge!)) });
             chosenAge = null;
+            await load();
+          }
+        )
+      : Promise.resolve();
+
+  const rename = () =>
+    titleField && newTitle.trim() !== ''
+      ? guarded(
+          () =>
+            fieldLock({
+              headers: headers(),
+              path: { edition_id: editionId, field: titleField.field },
+              body: { value: newTitle.trim(), lang: titleField.lang, on: titleField.on }
+            }),
+          async () => {
+            message = t('sheet.rename.done');
             await load();
           }
         )
@@ -489,6 +512,30 @@
     </section>
     <!-- the second step: replace what is already served (a reserved action, a fresh session) -->
     <SwitchReport {editionId} />
+  {/if}
+
+  {#if sheet.can.edit_field && titleField}
+    <section class="section" aria-labelledby="rename-title">
+      <div class="section-head"><h2 id="rename-title">{t('sheet.rename.title')}</h2></div>
+      <form
+        class="stack sheet__form"
+        onsubmit={(event) => {
+          event.preventDefault();
+          void rename();
+        }}
+      >
+        <Field label={t('sheet.rename.label')} hint={t('sheet.rename.hint')}>
+          {#snippet children(control)}
+            <Input {...control} bind:value={newTitle} />
+          {/snippet}
+        </Field>
+        <div class="btn-row">
+          <Button type="submit" variant="primary" disabled={newTitle.trim() === '' || newTitle.trim() === sheet.title}>
+            {t('sheet.rename.save')}
+          </Button>
+        </div>
+      </form>
+    </section>
   {/if}
 
   {#if sheet.can.edit_field && edits.length > 0}

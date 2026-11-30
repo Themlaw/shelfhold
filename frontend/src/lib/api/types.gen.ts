@@ -3226,6 +3226,10 @@ export type ImportFolderOut = {
      */
     entries: Array<ImportEntryOut>;
     /**
+     * Folder
+     */
+    folder?: string | null;
+    /**
      * Truncated
      */
     truncated: boolean;

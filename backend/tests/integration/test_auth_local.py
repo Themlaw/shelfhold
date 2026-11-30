@@ -388,6 +388,23 @@ def test_page_style_is_public_cached_by_etag_and_names_no_remote_host(
     assert not re.search(r"https?://|@import", css)
 
 
+@pytest.mark.req("EF-USR-021")
+def test_login_page_skips_to_the_form_and_the_forgotten_password_says_what_to_do(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    """A keyboard user can skip to the form; « Mot de passe oublié ? » opens a box that says to ask
+    the administrator, and what the administrator does (the page stays neutral: no tool name)."""
+    with auth_env(monkeypatch, settings) as env:
+        html = env.client.get("/login", headers={"Accept-Language": "fr"}).text
+        css = env.client.get("/pages/paper-ink.css").text
+    assert re.search(r'<a class="skip" href="#login">Aller au contenu</a>', html)
+    assert 'id="login"' in html and 'href="#help"' in html and 'id="help"' in html
+    assert "Demandez à la personne qui administre la bibliothèque" in html
+    assert "admin reset-password" in html and "shelfhold" not in re.sub(r'href="[^"]*"', "", html.lower())
+    assert "Nom d&#x27;utilisateur" in html or "Nom d'utilisateur" in html
+    assert re.search(r"\.help \{[^}]*display: none", css) and ".help:target" in css
+
+
 @pytest.mark.req("ENF-PRIV-002")
 def test_login_page_neutral_no_og_tags(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
     with auth_env(monkeypatch, settings) as env:

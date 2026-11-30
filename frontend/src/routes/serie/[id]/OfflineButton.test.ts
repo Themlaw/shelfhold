@@ -78,7 +78,7 @@ describe('the offline button', () => {
     held.api = api({ entry: async () => new Response('no', { status: 500 }) });
     render(OfflineButton, { unitId: 'U1' });
     await user.click(await screen.findByRole('button', { name: 'Lire hors ligne' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('réessaie');
+    expect(await screen.findByRole('alert')).toHaveTextContent('réessayer avec le réseau');
   });
 
   // req: EF-LEC-012
@@ -86,7 +86,7 @@ describe('the offline button', () => {
     const user = userEvent.setup();
     render(OfflineButton, { unitId: 'U1' });
     await user.click(await screen.findByRole('button', { name: 'Lire hors ligne' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Reconnecte-toi');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de garder une copie pour l’instant');
   });
 
   // req: EF-LEC-012

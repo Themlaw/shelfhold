@@ -24,6 +24,13 @@ const as = (role: string, others = 1) =>
       HttpResponse.json({ items: [session('s1', true), ...Array.from({ length: others }, (_, i) => session(`o${i}`, false))] })
     )
   );
+const named = (id: string, device: string, current = false) => ({ ...session(id, current), device });
+const serve = (items: unknown[]) =>
+  server.use(
+    http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'u1', role: 'member', username: 'x', nav: [], can_change_password: true })),
+    http.get(`${BASE}/api/v1/auth/sessions`, () => HttpResponse.json({ items })),
+    http.get(`${BASE}/api/v1/household`, () => HttpResponse.json({ admins: ['Camille'], children: [] }))
+  );
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
@@ -87,5 +94,22 @@ describe('Compte et sécurité', () => {
     render(Page);
     await screen.findByRole('link', { name: 'Changer le mot de passe' });
     expect(screen.queryByRole('region', { name: 'Les enfants de la maison' })).toBeNull();
+  });
+
+  // req: EF-UX-009
+  it('names the device on each close button, and says "other session" in the singular', async () => {
+    serve([named('s1', 'Firefox · Linux', true), named('s2', 'Chrome · Android')]);
+    render(Page);
+    expect(await screen.findByRole('button', { name: 'Fermer la session de Chrome · Android' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fermer l’autre session' })).toBeInTheDocument();
+    expect(screen.queryByText(/Fermer les 1/)).toBeNull();
+  });
+
+  // req: EF-UX-009
+  it('says "other sessions" in the plural', async () => {
+    serve([named('s1', 'Firefox', true), named('s2', 'Chrome'), named('s3', 'Safari')]);
+    render(Page);
+    expect(await screen.findByRole('button', { name: 'Fermer les 2 autres sessions' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fermer la session de Safari' })).toBeInTheDocument();
   });
 });

@@ -1,7 +1,8 @@
 """Simulated Kavita over HTTP for the E2E (EF-INT-024): the in-process fake of the backend tests
 behind a socket, plus what an in-process fake does not need.
 
-- the two set-up routes of `shelfhold target add kavita` (login, named key), which the operating
+- the set-up routes of `shelfhold target add kavita` (login by account or by Auth Key, the
+  administrator's user list, named key), which the operating
   client's allow-list refuses and the fake therefore does not know;
 - a scan that really looks at the shared library volume: a `scan-folder` call makes Kavita index
   the CBZ that Shelfhold wrote there, so "readable in Kavita" is proved by the files on disk.
@@ -150,6 +151,10 @@ def handle(method: str, target: str, headers: dict[str, str], body: bytes):  # t
         return 404, {}, b"Not Found"
     if (method, lowered) == ("POST", "/api/account/login"):
         data = json.loads(body or b"{}")
+        if "apiKey" in data:  # an Auth Key alone signs in, as in Kavita (OIDC-only installations)
+            if not fake.key_is_valid(data["apiKey"]):
+                return 401, {}, b"Unauthorized"
+            return _json({"username": ADMIN, "token": TOKEN})
         if data.get("username") != ADMIN or data.get("password") != PASSWORD:
             return 401, {}, b"Unauthorized"
         return _json({"username": ADMIN, "token": TOKEN, "apiKey": "default-key-never-read"})
@@ -161,6 +166,11 @@ def handle(method: str, target: str, headers: dict[str, str], body: bytes):  # t
                  "expiresAtUtc": asked.get("expiresUtc")}  # fmt: skip
         keys.append(entry)
         return _json(entry)
+    if lowered == "/api/users" and method == "GET":
+        # the administrator's route, which the set-up client uses to check an Auth Key's account
+        if headers.get("authorization") != f"Bearer {TOKEN}":
+            return 401, {}, b"Unauthorized"
+        return _json(fake.users)
     if lowered == "/api/account/auth-keys" and method == "GET":
         return _json(keys)
     if lowered == "/api/account/auth-key" and method == "DELETE":

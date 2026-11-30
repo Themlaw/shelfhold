@@ -130,7 +130,7 @@ test.describe('test_m5_journey_lite_without_javascript', () => {
   test('/lite browses and downloads with JavaScript off, for the person the device is paired to', async ({ page }) => {
     const { lite } = world();
     await page.goto('/lite/sign-in');
-    await page.getByLabel('Identifiant').fill(lite.identifier);
+    await page.getByLabel("Nom d'utilisateur").fill(lite.identifier);
     await page.getByLabel('Secret').fill(lite.secret);
     await page.getByRole('button').click();
     await expect(page).toHaveURL(/\/lite\/?$/);
@@ -150,7 +150,7 @@ test.describe('test_m5_journey_lite_without_javascript', () => {
   test('the child of the household sees none of it', async ({ page }) => {
     const { lite } = world();
     await page.goto('/lite/sign-in');
-    await page.getByLabel('Identifiant').fill(lite.child.identifier);
+    await page.getByLabel("Nom d'utilisateur").fill(lite.child.identifier);
     await page.getByLabel('Secret').fill(lite.child.secret);
     await page.getByRole('button').click();
     await page.goto('/lite/works');

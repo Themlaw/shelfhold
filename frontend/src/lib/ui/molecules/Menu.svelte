@@ -46,7 +46,8 @@
     {/snippet}
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
-    <DropdownMenu.Content {align} sideOffset={6}>
+    <!-- the header's double rule hangs a few pixels under the bar (more at 200 %): the menu starts below it -->
+    <DropdownMenu.Content {align} sideOffset={14} collisionPadding={8}>
       {#snippet child({ wrapperProps, props, open: shown })}
         {#if shown}
           <div {...wrapperProps} class="menu-layer">
@@ -115,6 +116,9 @@
     border: var(--rule-hair) solid var(--color-rule-strong);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-2);
+    /* never taller than the room there is: it scrolls inside instead of running under the bar */
+    max-height: var(--bits-dropdown-menu-content-available-height, 80dvh);
+    overflow-y: auto;
   }
   .menu__item {
     display: flex;

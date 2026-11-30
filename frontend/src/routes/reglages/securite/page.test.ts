@@ -64,13 +64,15 @@ describe('Sécurité', () => {
       last_ok_at: null, next_due_at: null, archives: [], warnings: ['backup_not_configured']
     }));
     render(Page);
-    expect(await screen.findByText("Aucune sauvegarde n'est réglée")).toBeTruthy();
+    expect(await screen.findByText("La sauvegarde n'est pas encore activée")).toBeTruthy();
+    // one sentence says why the screen cannot do it, and what to do
+    expect(screen.getByText(/que seul le fichier compose de votre serveur peut régler/)).toBeTruthy();
     const compose = screen.getByTestId('backup-compose').textContent ?? '';
     expect(compose).toMatch(/SHELFHOLD_BACKUP_DIR/);
     expect(compose).toMatch(/SHELFHOLD_BACKUP_PASSPHRASE_FILE/);
     expect(screen.queryByRole('button', { name: 'Sauvegarder maintenant' })).toBeNull();
     // the warning is not said twice: the explanation above already says it
-    expect(screen.getAllByText("Aucune sauvegarde n'est réglée")).toHaveLength(1);
+    expect(screen.queryAllByText("Aucune sauvegarde n'est réglée")).toHaveLength(0);
     // restoring stays on the command line, and the page says why
     expect(screen.getByText(/machine où Shelfhold ne tourne pas/)).toBeTruthy();
   });

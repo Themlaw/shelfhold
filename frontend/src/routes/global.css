@@ -448,6 +448,14 @@ a.standalone {
     scroll-padding-block-end: calc(var(--tabbar-h) + var(--space-4));
   }
 }
+/* a short window (200 % zoom, a phone on its side): the bars are not fixed, so nothing is kept for
+   them and the content has the whole height */
+@media (max-height: 30rem) {
+  :root {
+    --tabbar-h: 0px;
+    --notice-h: 0px;
+  }
+}
 
 /* ENF-A11Y-004: below 600 px the tables become stacked cards and the main action of a form stays
    in reach at the bottom of the screen. */

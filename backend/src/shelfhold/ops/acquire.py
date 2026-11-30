@@ -60,6 +60,7 @@ if TYPE_CHECKING:
 
 __all__ = ["AcquireOps"]
 
+_EVERY_ASK = "suwayomi*"  # the federated search: a fresh link at every ask
 REQUEST_CLASS = "request"  # EF-INT-017: a person's request, ahead of the catch-up batches
 
 
@@ -79,13 +80,21 @@ class AcquireOps:
         if registry is None:
             raise ExitUnavailableError("the sources are not loaded: the server is not running")
         link = comp.suwayomi() if connected_key == "suwayomi" else None  # opened outside the loop
+
+        def connected(key: str) -> Any:
+            if key != "suwayomi":
+                return None
+            # a federated search asks it once per round, and each ask closes its fetcher: a link
+            # of its own every time
+            return comp.suwayomi() if connected_key == _EVERY_ASK else link
+
         return NativeAcquirer(
             comp.engine, comp.clock, comp.bus, registry, comp.source_fetchers(),
             staging_dir=comp.settings.data_dir / "tmp",
             max_bytes=comp.settings.received_cbz_max_bytes,
             source_settings=self._settings_of,
             source_secrets=self._secrets_of,
-            connected=(lambda key: link if key == "suwayomi" else None),
+            connected=connected,
             work_screen=CatalogScreens(comp).open,
         )  # fmt: skip
 
@@ -148,8 +157,15 @@ class AcquireOps:
         registry = comp.plugins()
         if registry is None:
             raise ExitUnavailableError("the sources are not loaded: the server is not running")
-        acquirer = self.acquirer()
+        # a Suwayomi the admin connected from the screen is searched without any switch to flip
+        link = comp.suwayomi()
+        acquirer = self.acquirer(connected_key=_EVERY_ASK if link is not None else None)
         sources: list[FederatedSource] = []
+        if link is not None:
+            manifest = link.service.manifest
+            sources.append(
+                FederatedSource("suwayomi", manifest.name, format_of(manifest.content_kinds))
+            )
         with comp.engine.connect() as connection:
             for record in registry.active():
                 manifest = record.manifest

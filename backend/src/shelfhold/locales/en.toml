@@ -23,7 +23,7 @@
   target_url_help = "Kavita server address (http(s)://host[:port])."
   target_user_help = "Dedicated Kavita account (administrator)."
   target_password_file_help = "File containing the password; “-” for standard input (never as an argument)."
-  target_api_key_file_help = "File containing an Auth Key created in Kavita (Settings, Auth Keys), for a Kavita that does not take passwords; “-” for standard input. Shelfhold uses it once to create its own key and does not keep it."
+  target_api_key_file_help = "File containing an Auth Key created in Kavita (Settings, “Clients” section), for a Kavita that does not take passwords; “-” for standard input. Shelfhold uses it once to create its own key and does not keep it."
   target_name_help = "Destination name (default: kavita)."
   target_path_map_help = "Path table in JSON: [{{\"local\": \"/library/manga\", \"remote\": \"/manga\"}}]."
   target_add_komga_help = "Adds a Komga: the API key of a dedicated administrator account, sealed, never read back."
@@ -360,7 +360,7 @@
 
 [login]
   title = "Connection"
-  username = "Identifier"
+  username = "Username"
   password = "Password"
   remember = "Remember me"
   submit = "Log in"
@@ -376,7 +376,9 @@
   lede = "Sign in with your username and password."
   remember_hint = "Keeps the session open on this device. Avoid it on a shared computer."
   or = "or"
-  help = "No profile yet, or a lost password? The person who runs the library creates profiles and resets passwords."
+  help = "Lost your password, or no profile yet? Ask the person who runs the library: they create profiles and reset passwords."
+  help_admin = "Are you the administrator? The reset is done in a terminal, on the machine that hosts this server: the “admin reset-password” command is described in the installation guide. It asks for the new password without showing it and closes all your sessions."
+  skip = "Skip to the content"
   lite = "E-reader version"
 
 [oidc_confirm]
@@ -2579,25 +2581,29 @@
     cause = "Kavita only gives a key with an administrator account: Shelfhold does not record it without you recognizing this risk."
 
   [errors."target.exchange_failed"]
-    title = "Exchanging the Kavita account for a named key failed."
-    action = "Check the address, account (administrator) and password; nothing was recorded."
-    cause = "Kavita refused the exchange: incorrect address, account that is not an administrator or incorrect password."
+    title = "Shelfhold could not sign in to Kavita."
+    action = "Check the address, the key or the account (administrator); nothing was recorded."
+    cause = "Kavita refused the sign-in: incorrect address, account that is not an administrator, wrong key or wrong password."
 
   [errors."target.exchange_failed".reasons.unreachable]
     action = "Check the address (the one Shelfhold must reach from its own network, for example the name of the Kavita container) and that Kavita is running."
     cause = "Shelfhold could not reach Kavita at this address."
 
   [errors."target.exchange_failed".reasons.password_refused]
-    action = "Check the account name and password, or sign in with a key created in Kavita (Settings, Auth Keys)."
+    action = "Check the account name and password, or sign in with a key created in Kavita (Settings, “Clients” section)."
     cause = "Kavita refused the account name or the password."
 
   [errors."target.exchange_failed".reasons.password_disabled]
-    action = "Use a key: create one in Kavita (Settings, Auth Keys) and paste it here."
+    action = "Use a key: create one in Kavita (Settings, “Clients” section) and paste it here."
     cause = "Your Kavita does not accept passwords (OIDC sign-in): only a key can open the connection."
 
   [errors."target.exchange_failed".reasons.key_refused]
-    action = "Create a new key in Kavita (Settings, Auth Keys), copy it whole and paste it here."
+    action = "Create a new key in Kavita (Settings, “Clients” section), copy it whole and paste it here."
     cause = "Kavita did not recognise this key: it is wrong, expired or deleted."
+
+  [errors."target.exchange_failed".reasons.key_login_unavailable]
+    action = "Check the address and the Kavita version (0.9.1 or later), then try again. If Kavita sits behind a proxy, check that it lets sign-ins through. Otherwise sign in with the account and password. Your key is not at fault."
+    cause = "Kavita did not answer the key sign-in as expected: this is not a refusal of your key, but an unexpected answer (a version that is too old, a proxy or an error in Kavita)."
 
   [errors."target.exchange_failed".reasons.not_admin]
     action = "Create the key from an administrator account of Kavita."

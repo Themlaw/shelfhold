@@ -1,9 +1,9 @@
 <script lang="ts">
   // "Add a source": the Suwayomi that downloads the series (the form, with the Docker address
   // proposed), and the free libraries as explained switches, with the family search (D13). A free
-  // library is switched on by the instance's configuration (`SHELFHOLD_ACTIVE_SOURCES`), not from
-  // this screen: the screen says which ones are on, lets the admin say which may be searched by
-  // the family, and says where to switch on the others.
+  // library is switched on at the server, not from this screen: the screen says which ones are on,
+  // lets the admin say which may be searched by the family, and says that the others are not
+  // available yet (in words: never the name of a setting).
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import { listSources, markFamily } from '#lib/admin/api.ts';

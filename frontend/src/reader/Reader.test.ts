@@ -623,8 +623,36 @@ describe('the reader of images', () => {
     expect(await screen.findByRole('heading', { name: 'Aide du lecteur' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('heading', { name: 'Aide du lecteur' })).toBeNull();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Quitter la lecture' })).toHaveFocus()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aide du lecteur' })).toHaveFocus());
+  });
+
+  // req: EF-LEC-011
+  it('holds the focus in the settings and the help, and gives it back to the button that opened them', async () => {
+    server.use(...serve(publication()));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    for (const [button, heading] of [
+      ['Réglages de lecture', 'Réglages de lecture'],
+      ['Aide du lecteur', 'Aide du lecteur']
+    ] as const) {
+      const opener = screen.getByRole('button', { name: button });
+      await user.click(opener);
+      const dialog = await screen.findByRole('dialog', { name: heading });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      // Tab goes round inside the dialog: never out to the buttons it hides
+      for (let step = 0; step < 12; step += 1) {
+        await user.tab();
+        expect(dialog.contains(document.activeElement)).toBe(true);
+      }
+      for (let step = 0; step < 12; step += 1) {
+        await user.tab({ shift: true });
+        expect(dialog.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(opener).toHaveFocus());
+    }
   });
 });

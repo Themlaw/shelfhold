@@ -90,7 +90,12 @@
         {:else if column.key === 'seen'}
           {formatDateTime(session.last_seen_at)}
         {:else if !session.current}
-          <Button size="sm" variant="danger-ghost" onclick={() => close(session)}>{t('account.close')}</Button>
+          <Button
+            size="sm"
+            variant="danger-ghost"
+            aria-label={t('account.close_named_admin', { name: session.username, device: session.device ?? t('account.device_unknown') })}
+            onclick={() => close(session)}>{t('account.close')}</Button
+          >
         {/if}
       {/snippet}
       {#snippet empty()}

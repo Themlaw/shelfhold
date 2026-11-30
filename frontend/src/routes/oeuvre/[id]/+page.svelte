@@ -166,6 +166,12 @@
     flex: 0 0 auto;
     width: min(100%, 14rem);
   }
+  /* a short window (200 % zoom): a smaller cover, so that "Lire" shows without scrolling */
+  @media (max-height: 30rem) {
+    .work__cover {
+      width: min(100%, 6rem);
+    }
+  }
   .work__title {
     overflow-wrap: anywhere;
   }

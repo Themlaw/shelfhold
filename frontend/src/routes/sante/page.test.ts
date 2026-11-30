@@ -115,7 +115,7 @@ describe('Health page', () => {
       )
     );
     render(Page);
-    expect(await screen.findByText(/Tout fonctionne, 6 points à voir\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Rien n’est cassé, 6 points à voir\./)).toBeInTheDocument();
   });
 
   // req: ENF-OBS-005
@@ -244,7 +244,7 @@ describe('Health page', () => {
     const region = await screen.findByRole('region', { name: 'À traiter' });
     expect(within(region).getByText(/Tant qu’elle ne répond pas/)).toBeInTheDocument();
     expect(within(region).getByRole('link', { name: 'Ouvrir cette source' })).toHaveAttribute('href', '/sources/down');
-    expect(within(region).getAllByRole('link', { name: 'Régler la sauvegarde' })[0]).toHaveAttribute('href', '/reglages/securite');
+    expect(within(region).getAllByRole('link', { name: 'Voir comment activer la sauvegarde' })[0]).toHaveAttribute('href', '/reglages/securite');
     expect(within(region).getByRole('link', { name: 'Ouvrir les étagères' })).toHaveAttribute('href', '/reglages/etageres');
     // a command is never the main action: it stays folded in the technical details
     for (const command of within(region).getAllByText(/^shelfhold /)) {
@@ -323,7 +323,9 @@ describe('Health page', () => {
       )
     );
     render(Page);
-    expect(await screen.findByText('Tout fonctionne.')).toBeInTheDocument();
+    // never "everything works" while getting-started steps are missing
+    expect(await screen.findByText('Rien n’est cassé, mais 7 choses restent à faire.')).toBeInTheDocument();
+    expect(screen.queryByText('Tout fonctionne.')).toBeNull();
     expect(screen.getByText('Il reste 7 étapes de mise en route')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Reprendre la mise en route' })).toHaveAttribute('href', '/mise-en-route');
     expect(screen.queryByRole('region', { name: 'À traiter' })).toBeNull();

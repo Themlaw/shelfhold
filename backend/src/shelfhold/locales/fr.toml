@@ -22,7 +22,7 @@ target_add_kavita_help = "Ajoute un Kavita : échange le compte contre une clé 
 target_url_help = "Adresse du serveur Kavita (http(s)://hôte[:port])."
 target_user_help = "Compte Kavita dédié (administrateur)."
 target_password_file_help = "Fichier contenant le mot de passe ; « - » pour l'entrée standard (jamais en argument)."
-target_api_key_file_help = "Fichier contenant une clé d'authentification créée dans Kavita (Réglages, Clés d'authentification), pour un Kavita qui n'accepte pas les mots de passe ; « - » pour l'entrée standard. Shelfhold s'en sert une fois pour créer sa propre clé et ne la garde pas."
+target_api_key_file_help = "Fichier contenant une clé d'authentification créée dans Kavita (Réglages, rubrique « Clients »), pour un Kavita qui n'accepte pas les mots de passe ; « - » pour l'entrée standard. Shelfhold s'en sert une fois pour créer sa propre clé et ne la garde pas."
 target_name_help = "Nom de la destination (défaut : kavita)."
 target_path_map_help = "Table de chemins en JSON : [{{\"local\": \"/library/manga\", \"remote\": \"/manga\"}}]."
 target_add_komga_help = "Ajoute un Komga : la clé d'API d'un compte administrateur dédié, scellée, jamais relue."
@@ -359,7 +359,7 @@ problem_403 = "Action refusée à cette session ou à cette clé (CSRF, clé en 
 
 [login]
 title = "Connexion"
-username = "Identifiant"
+username = "Nom d'utilisateur"
 password = "Mot de passe"
 remember = "Se souvenir de moi"
 submit = "Se connecter"
@@ -372,10 +372,12 @@ hide_password = "Masquer le mot de passe"
 oidc_error = "La connexion par le fournisseur d'identité n'a pas abouti."
 error = "Connexion impossible."
 source = "Code source"
-lede = "Entrez avec votre identifiant et votre mot de passe."
+lede = "Entrez avec votre nom d'utilisateur et votre mot de passe."
 remember_hint = "Garde la session ouverte sur cet appareil. À éviter sur un ordinateur partagé."
 or = "ou"
-help = "Pas encore de profil, ou mot de passe perdu ? La personne qui administre la bibliothèque crée les profils et réinitialise les mots de passe."
+help = "Mot de passe perdu, ou pas encore de profil ? Demandez à la personne qui administre la bibliothèque : elle crée les profils et réinitialise les mots de passe."
+help_admin = "Vous êtes l'administrateur ? La réinitialisation se fait dans un terminal, sur la machine qui héberge ce serveur : la commande « admin reset-password » est décrite dans la documentation d'installation. Elle demande le nouveau mot de passe sans l'afficher et ferme toutes vos sessions."
+skip = "Aller au contenu"
 lite = "Version liseuse"
 
 [oidc_confirm]
@@ -2698,25 +2700,29 @@ action = "Confirmez avec --accept-admin-risk (ou accept_admin_risk = true) aprè
 cause = "Kavita ne donne de clé qu'avec un compte administrateur : Shelfhold ne l'enregistre pas sans que vous ayez reconnu ce risque."
 
 [errors."target.exchange_failed"]
-title = "L'échange du compte Kavita contre une clé nommée a échoué."
-action = "Vérifiez l'adresse, le compte (administrateur) et le mot de passe ; rien n'a été enregistré."
-cause = "Kavita a refusé l'échange : adresse incorrecte, compte qui n'est pas administrateur ou mot de passe erroné."
+title = "Shelfhold n'a pas pu se connecter à Kavita."
+action = "Vérifiez l'adresse, la clé ou le compte (administrateur) ; rien n'a été enregistré."
+cause = "Kavita a refusé la connexion : adresse incorrecte, compte qui n'est pas administrateur, clé ou mot de passe erroné."
 
 [errors."target.exchange_failed".reasons.unreachable]
 action = "Vérifiez l'adresse (celle que Shelfhold doit joindre depuis son propre réseau, par exemple le nom du conteneur Kavita) et que Kavita tourne."
 cause = "Shelfhold n'a pas pu joindre Kavita à cette adresse."
 
 [errors."target.exchange_failed".reasons.password_refused]
-action = "Vérifiez le nom du compte et le mot de passe, ou connectez-vous avec une clé créée dans Kavita (Réglages, Clés d'authentification)."
+action = "Vérifiez le nom du compte et le mot de passe, ou connectez-vous avec une clé créée dans Kavita (Réglages, rubrique « Clients »)."
 cause = "Kavita a refusé le nom de compte ou le mot de passe."
 
 [errors."target.exchange_failed".reasons.password_disabled]
-action = "Utilisez une clé : créez-en une dans Kavita (Réglages, Clés d'authentification) et collez-la ici."
+action = "Utilisez une clé : créez-en une dans Kavita (Réglages, rubrique « Clients ») et collez-la ici."
 cause = "Votre Kavita n'accepte pas les mots de passe (connexion par OIDC) : seule une clé peut ouvrir la connexion."
 
 [errors."target.exchange_failed".reasons.key_refused]
-action = "Créez une nouvelle clé dans Kavita (Réglages, Clés d'authentification), copiez-la en entier et collez-la ici."
+action = "Créez une nouvelle clé dans Kavita (Réglages, rubrique « Clients »), copiez-la en entier et collez-la ici."
 cause = "Kavita n'a pas reconnu cette clé : elle est erronée, expirée ou supprimée."
+
+[errors."target.exchange_failed".reasons.key_login_unavailable]
+action = "Vérifiez l'adresse et la version de Kavita (0.9.1 ou plus récente), puis recommencez. Si Kavita est derrière un proxy, vérifiez qu'il laisse passer les connexions. À défaut, connectez-vous avec le compte et le mot de passe. Votre clé n'est pas en cause."
+cause = "Kavita n'a pas répondu comme attendu à la connexion par clé : ce n'est pas un refus de votre clé, mais une réponse inattendue (version trop ancienne, proxy ou erreur de Kavita)."
 
 [errors."target.exchange_failed".reasons.not_admin]
 action = "Créez la clé depuis un compte administrateur de Kavita."

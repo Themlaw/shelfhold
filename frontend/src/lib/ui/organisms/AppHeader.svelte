@@ -156,6 +156,13 @@
       0 var(--space-1) 0 calc(-1 * var(--rule-hair)) var(--color-surface-chrome),
       0 calc(var(--space-1) + var(--rule-hair)) 0 calc(-1 * var(--rule-hair)) var(--color-ink);
   }
+  /* a short window (200 % zoom, a phone on its side): the bar scrolls away with the page instead of
+     taking a third of what is left of the screen */
+  @media (max-height: 30rem) {
+    .masthead {
+      position: static;
+    }
+  }
   .brand {
     display: flex;
     align-items: center;

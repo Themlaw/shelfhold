@@ -51,6 +51,14 @@ describe('health summary', () => {
   });
 
   // req: ENF-OBS-005
+  it('is no "everything works" while getting-started steps are missing', () => {
+    const todo = healthSummary(view({ stepsRemaining: 3 }));
+    expect(todo).toEqual({ level: 'todo', count: 3 });
+    expect(healthSummaryMessage(todo)).toBe('Rien n’est cassé, mais 3 choses restent à faire.');
+    expect(healthSummary(view({ stepsRemaining: 3, withdrawalPending: { count: 1, action: null } })).level).toBe('attention');
+  });
+
+  // req: ENF-OBS-005
   it('counts the points the page lists, and says the classification in one sentence', () => {
     const v = view({
       sources: [],
@@ -58,7 +66,7 @@ describe('health summary', () => {
       caches: [{ kind: 'thumbnails', entries: 1, usedBytes: 2, quotaBytes: 1, quotaEntries: null, over: true }]
     });
     expect(attentionCount(v)).toBe(2); // one withdrawal, one cache over quota: no source is no alarm
-    expect(healthSummaryMessage(healthSummary(v))).toBe('Tout fonctionne, 2 points à voir.');
+    expect(healthSummaryMessage(healthSummary(v))).toBe('Rien n’est cassé, 2 points à voir.');
     expect(healthSummaryMessage({ level: 'ok', count: 0 })).toBe('Tout fonctionne.');
     expect(healthSummaryMessage({ level: 'urgent', count: 1 })).toBe('Problème urgent\u202f: 1 point à traiter.');
   });
@@ -77,7 +85,8 @@ describe('a new instance is not an alarm', () => {
   // req: ENF-OBS-005, EF-UX-001
   it('counts nothing for what is simply not set up yet while nothing is held', () => {
     expect(holdsLibrary(fresh())).toBe(false);
-    expect(healthSummary(fresh())).toEqual({ level: 'ok', count: 0 });
+    expect(attentionCount(fresh())).toBe(0); // no alarm...
+    expect(healthSummary(fresh())).toEqual({ level: 'todo', count: 7 }); // ...but not "everything works" either
   });
 
   // req: ENF-OBS-005

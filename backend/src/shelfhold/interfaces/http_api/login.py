@@ -145,6 +145,8 @@ def login_page_html(
         "remember": t_lang("login.remember", language=language),
         "remember_hint": t_lang("login.remember_hint", language=language),
         "help": t_lang("login.help", language=language),
+        "help_admin": t_lang("login.help_admin", language=language),
+        "skip": t_lang("login.skip", language=language),
         "forgot": t_lang("login.forgot", language=language),
         "show_password": t_lang("login.show_password", language=language),
         "hide_password": t_lang("login.hide_password", language=language),

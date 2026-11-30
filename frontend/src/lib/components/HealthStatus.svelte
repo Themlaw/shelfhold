@@ -11,7 +11,7 @@
 
   let message = $state(t('health.loading'));
   let failed = $state(false);
-  let level = $state<'ok' | 'attention' | 'urgent'>('ok');
+  let level = $state<'ok' | 'todo' | 'attention' | 'urgent'>('ok');
   let setupLeft = $state(0); // the getting-started steps still to do, said beside the summary
 
   onMount(async () => {
@@ -50,7 +50,7 @@
   {#if failed}
     <p role="alert" class="status err">{message}</p>
   {:else}
-    <p role="status" class="status" class:attention={level === 'attention'} class:urgent={level === 'urgent'}>{message}</p>
+    <p role="status" class="status" class:attention={level === 'attention' || level === 'todo'} class:urgent={level === 'urgent'}>{message}</p>
     {#if setupLeft > 0}
       <p class="status">
         {t('health.setup_left', { count: setupLeft })}

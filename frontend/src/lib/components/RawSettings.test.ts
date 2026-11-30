@@ -37,7 +37,7 @@ afterAll(() => server.close());
 
 describe('Réglages un par un', () => {
   // req: EF-UX-009
-  it('gives each key a plain label, groups them, and keeps the raw key only as a reference', async () => {
+  it('gives each key a plain label, groups them, and never shows the raw key of a setting that has words', async () => {
     serve([
       row('public_url', { value: 'https://lib.example' }),
       row('instance.jurisdiction', { value: 'FR' }),
@@ -57,7 +57,7 @@ describe('Réglages un par un', () => {
     const other = screen.getByRole('heading', { name: 'Autres réglages' }).closest('section')!;
     expect(within(other).getByLabelText(/zz\.brand-new-key/)).toBeTruthy();
     for (const raw of ['public_url', 'instance.jurisdiction', 'source.check_mode']) {
-      expect(screen.getByText(raw).tagName).toBe('CODE');
+      expect(screen.queryByText(raw)).toBeNull(); // the label says it: no internal key on the screen
     }
   });
 

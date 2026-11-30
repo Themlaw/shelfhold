@@ -158,7 +158,12 @@
                 </p>
               </div>
               {#if !session.current}
-                <Button size="sm" variant="danger-ghost" onclick={() => closeOne(session)}>{t('account.close')}</Button>
+                <Button
+                  size="sm"
+                  variant="danger-ghost"
+                  aria-label={t('account.close_named', { device: session.device ?? t('account.device_unknown') })}
+                  onclick={() => closeOne(session)}>{t('account.close')}</Button
+                >
               {/if}
             </li>
           {/each}

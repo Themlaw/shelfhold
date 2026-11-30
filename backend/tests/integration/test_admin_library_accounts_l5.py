@@ -316,12 +316,15 @@ def test_import_folder_lists_entries_with_a_readable_reason_and_scans_now(
 ) -> None:
     _seen(api, "A%20book.cbz", "refused", "import.not_configured")
     _seen(api, "ok.cbz", "stored")
+    _seen(api, "Petit%20trait\\xe9.epub", "removed")  # an accent, stored as its escape
     _seen(api, "\\suwayomi-tree\\x/y", "stored")  # another namespace: left out
     got = api.client.get("/api/v1/imports/folder", headers={"Accept-Language": "fr"})
     assert got.status_code == 200
     body = got.json()
     assert body["configured"] is True and body["truncated"] is False
-    assert body["counts"] == {"refused": 1, "seen": 0, "stored": 1, "removed": 0}
+    assert body["counts"] == {"refused": 1, "seen": 0, "stored": 1, "removed": 1}
+    assert body["folder"]  # the screen says where the folder is
+    assert "Petit traité.epub" in [e["path"] for e in body["entries"]]  # the name as written
     first = body["entries"][0]
     assert first["path"] == "A book.cbz" and first["state"] == "refused"
     assert first["reason"] == "import.not_configured" and first["message"]
@@ -337,7 +340,8 @@ def test_import_scan_and_listing_say_when_no_folder_is_set(
     calls: list[tuple[Any, ...]] = []
     with auth_env(monkeypatch, settings, ops_services=_Ops(calls, folder=None)) as env:
         assert env.login(ADMIN).status_code == 200
-        assert env.client.get("/api/v1/imports/folder").json()["configured"] is False
+        gone = env.client.get("/api/v1/imports/folder").json()
+        assert gone["configured"] is False and gone["folder"] is None
         refused = env.post("/api/v1/imports/scan")
         assert refused.status_code >= 400 and refused.json()["code"] == "import.not_configured"
         assert calls == []

@@ -125,7 +125,8 @@
       title: t('settings.group.devices'),
       entries: [
         { href: '/appareils', label: t('settings.link.devices'), icon: 'device' },
-        { href: '/appareils/jetons', label: t('settings.link.device_tokens'), icon: 'key' }
+        { href: '/appareils/jetons', label: t('settings.link.device_tokens'), icon: 'key' },
+        { href: '/reglages/avance/cles-api', label: t('settings.link.api_keys'), icon: 'key' }
       ]
     }
   ]);

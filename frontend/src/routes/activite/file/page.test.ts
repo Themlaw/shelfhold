@@ -108,11 +108,11 @@ describe("Activité : file et maintenance", () => {
             id: "J2",
             status: "paused",
             error_code: "window.preempted",
-            kind: "window.scan",
+            kind: "library.safeguard",
           }),
-          job({ id: "J3", status: "dead_letter", kind: "import.check" }),
-          job({ id: "J4", status: "succeeded", kind: "done.job" }),
-          job({ id: "J5", status: "running", kind: "run.job" }),
+          job({ id: "J3", status: "dead_letter", kind: "import.scan" }),
+          job({ id: "J4", status: "succeeded", kind: "follow.cycle" }),
+          job({ id: "J5", status: "running", kind: "backup.run" }),
         ]),
       ),
       http.post(`${BASE}/api/v1/queue/pause`, async ({ request }) => {
@@ -138,7 +138,7 @@ describe("Activité : file et maintenance", () => {
     );
     render(Page);
     const user = userEvent.setup();
-    expect(await screen.findByText("fetch.chapter")).toBeInTheDocument();
+    expect(await screen.findByText("Récupération d’un chapitre")).toBeInTheDocument();
     // « pour qui » comes from request_id; a preempted job is shown as such
     expect(
       screen.getByText(`Pour la demande ${REQUEST.slice(-8)}`),
@@ -151,16 +151,16 @@ describe("Activité : file et maintenance", () => {
       screen.getByRole("button", { name: "Annuler la tâche Récupération d’un chapitre" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Annuler la tâche run.job" }),
+      screen.getByRole("button", { name: "Annuler la tâche Sauvegarde" }),
     ).toBeEnabled();
     expect(
-      screen.queryByRole("button", { name: "Annuler la tâche done.job" }),
+      screen.queryByRole("button", { name: "Annuler la tâche Suivi des nouveaux chapitres" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Rejouer la tâche done.job" }),
+      screen.queryByRole("button", { name: "Rejouer la tâche Suivi des nouveaux chapitres" }),
     ).toBeNull();
     expect(
-      screen.queryByRole("combobox", { name: /Priorité de run.job/ }),
+      screen.queryByRole("combobox", { name: /Priorité de Sauvegarde/ }),
     ).toBeNull();
     // global pause, source resume, cancel, priority, replay of an « À vérifier » job
     await user.click(
@@ -175,7 +175,7 @@ describe("Activité : file et maintenance", () => {
       "backfill",
     );
     await user.click(
-      screen.getByRole("button", { name: "Rejouer la tâche import.check" }),
+      screen.getByRole("button", { name: "Rejouer la tâche Recherche de nouveaux fichiers" }),
     );
     await waitFor(() =>
       expect(posts.map((p) => p.url)).toEqual([

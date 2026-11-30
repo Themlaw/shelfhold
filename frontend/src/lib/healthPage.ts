@@ -261,20 +261,24 @@ export function sourceLabel(pluginId: string): string {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : pluginId;
 }
 
-export type HealthSummary = { level: 'ok' | 'attention' | 'urgent'; count: number };
+export type HealthSummary = { level: 'ok' | 'todo' | 'attention' | 'urgent'; count: number };
 
 /** The one classification of the health page, shared by every screen that shows it (the page
  * itself and the home panel): `urgent` when something is already broken or lost (an original
- * file lost, a source down), `attention` when points wait, `ok` when nothing does. */
+ * file lost, a source down), `attention` when points wait, `todo` when nothing is wrong but
+ * getting-started steps are not done (it is never "everything works" then), `ok` otherwise. */
 export function healthSummary(view: HealthView): HealthSummary {
   const count = attentionCount(view);
   const urgent = view.lostOriginals.length > 0 || view.sources.some((s) => s.state === 'degraded');
+  const left = view.stepsRemaining ?? 0;
+  if (count === 0 && left > 0) return { level: 'todo', count: left };
   return { level: count === 0 ? 'ok' : urgent ? 'urgent' : 'attention', count };
 }
 
 /** The one sentence that says the classification, in the language of the interface. */
 export function healthSummaryMessage(summary: HealthSummary): string {
   if (summary.level === 'ok') return t('health_page.summary_ok');
+  if (summary.level === 'todo') return t('health_page.summary_todo', { count: summary.count });
   if (summary.level === 'urgent') return t('health_page.summary_urgent', { count: summary.count });
   return t('health_page.summary_attention', { count: summary.count });
 }

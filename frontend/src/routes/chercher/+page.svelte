@@ -245,7 +245,7 @@
 
   <div class="query">
     <div class="query__bar">
-      <SearchBar bind:value={query} label={t('search.query_label')} size="lg" onsearch={() => void doSearch(false)} />
+      <SearchBar bind:value={query} label={t('search.query_label')} size="lg" focusOnOpen onsearch={() => void doSearch(false)} />
     </div>
     <Button variant="primary" size="lg" icon="search" onclick={() => void doSearch(false)}>{t('search.submit')}</Button>
   </div>
@@ -365,7 +365,8 @@
 
     {#if status === 'no_sources'}
       <EmptyState title={t('search.no_sources')}>
-        {#snippet actions()}<Button href="/reglages" variant="primary">{t('search.open_settings')}</Button>{/snippet}
+        <p>{t('search.no_sources_body')}</p>
+        {#snippet actions()}<Button href="/sources/ajouter" variant="primary">{t('search.open_settings')}</Button>{/snippet}
       </EmptyState>
     {/if}
 
