@@ -286,3 +286,26 @@ def test_x_work_rating_then_lowered_does_not_let_the_x_edition_in(h: Harness) ->
         is Admission.SUGGESTION_ABOVE
     )
     assert states(h) == ["open"]
+
+
+@pytest.mark.req("EF-BIB-055", "EF-USR-015")
+def test_a_child_profile_makes_every_unrated_work_wait_even_with_no_family_shelf(
+    h: Harness,
+) -> None:
+    """A child sees only what an admin rated, whatever the shelf: with a child profile and no
+    shelf below 18+, the Works nobody rated are listed (they used to be unreachable), and rating
+    one takes it out of the list."""
+    from shelfhold.export.application.to_rate import RATING_PENDING, rateable, to_rate
+
+    edition = h.edition()
+    assert to_rate(h.connection) == []  # nobody to hide it from
+    h.connection.execute(
+        sa.insert(identity.user).values(
+            id=new_ulid(), username="lou", role="child", max_age_rating=0
+        )
+    )
+    listed = to_rate(h.connection)
+    assert [(i.work_id, i.state) for i in listed] == [(edition.work_id, RATING_PENDING)]
+    assert rateable(listed) == listed
+    SERVICE.rate(h.connection, edition.work_id, AgeRating(0), principal=admin(), now=NOW)
+    assert to_rate(h.connection) == []

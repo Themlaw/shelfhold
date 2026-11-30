@@ -530,7 +530,7 @@ describe('Search screen, child', () => {
     render(Page);
     await search('introuvable');
     expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
-    expect(screen.getByText('Demande à un parent de l’ajouter, ou essaie un autre mot.')).toBeInTheDocument();
+    expect(screen.getByText('Dis-le à un parent pour qu’il l’ajoute, ou essaie un autre mot.')).toBeInTheDocument();
     expect(screen.queryByTestId('searched-source')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Recherché dans' })).toBeNull();
     // the server refuses a free text from a child: no button that cannot work

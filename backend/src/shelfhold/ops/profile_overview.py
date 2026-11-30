@@ -20,6 +20,7 @@ from typing import Any, Final
 import sqlalchemy as sa
 
 from shelfhold.catalog.public import count_visible_works
+from shelfhold.export.application.to_rate import rateable, to_rate
 from shelfhold.identity.public import effective_visibility, scope_of
 from shelfhold.infrastructure.schema import catalog, export, identity, reading, storage
 
@@ -73,6 +74,7 @@ class ProfileOverview:
 class ProfilesOverview:
     total_works: int
     steps: list[tuple[int, int]]  # (ceiling, works)
+    unrated_works: int  # the Works no admin rated: hidden from every child until they are
     profiles: list[ProfileOverview]
 
 
@@ -114,6 +116,7 @@ def profiles_overview(
     return ProfilesOverview(
         total_works=count_visible_works(connection, scope_of("admin", None)),
         steps=steps,
+        unrated_works=len(rateable(to_rate(connection))),
         profiles=profiles,
     )
 

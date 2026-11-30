@@ -73,6 +73,9 @@ const sheet = (over: Record<string, unknown> = {}) => ({
   published_on: null,
   summary: null,
   unit_count: 0,
+  rated: true,
+  age: 13,
+  age_x: false,
   shelf_name: null,
   added_at: '2026-11-10T09:30:00Z',
   added_source: null,
@@ -103,6 +106,36 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Series sheet', () => {
+  // req: EF-USR-015, EF-BIB-055
+  it('test_series_sheet_says_not_rated_and_lets_the_admin_rate_the_work', async () => {
+    const user = userEvent.setup();
+    current = sheet({ rated: false, age: null, lang: 'x-unknown' });
+    server.use(
+      serve(),
+      http.post(`${BASE}/api/v1/works/WK1/rating`, async ({ request }) => {
+        await record(request);
+        expect(request.headers.get('X-CSRF-Token')).toBe('tok123');
+        current = sheet({ rated: true, age: 10 });
+        return HttpResponse.json({ target: 'work:WK1', label: 'age.min.10', effective: 10, effective_x: false, withdrawals: [], open_suggestions: [] });
+      })
+    );
+    render(Page);
+    // the age is told as « Non classé », and the language code of the catalogue is never shown
+    expect(await screen.findAllByText('Non classé')).not.toHaveLength(0);
+    expect(document.body.textContent).not.toContain('x-unknown');
+    expect(screen.getByText('Langue non indiquée')).toBeInTheDocument();
+    expect(screen.getByText(/reste caché aux profils d’enfants/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Classer plusieurs livres à la fois' })).toHaveAttribute('href', '/a-classer');
+
+    const rate = screen.getByRole('button', { name: 'Classer ce livre' });
+    expect(rate).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('radio', { name: '10+' }));
+    await user.click(rate);
+    await waitFor(() => expect(bodies).toEqual([{ age: '10+' }]));
+    expect(await screen.findByText('Livre classé : 10+.')).toBeInTheDocument();
+    expect(await screen.findByText(/Classé : 10\+/)).toBeInTheDocument();
+  });
+
   // req: EF-SRC-037
   it('test_series_sheet_reorders_sources_and_shows_inactive_reason', async () => {
     const user = userEvent.setup();

@@ -256,9 +256,17 @@
           {#snippet actions()}<Button size="sm" icon="refresh" onclick={() => void load()}>{t('error.retry')}</Button>{/snippet}
         </Alert>
       {:else if works.length === 0}
-        <EmptyState title={t('home.empty_library')} headingLevel={3} art={false}>
-          {#snippet actions()}<Button href="/chercher" variant="primary">{t('home.add_first_book')}</Button>{/snippet}
-        </EmptyState>
+        {#if child}
+          <!-- a child cannot add a book: she is told who chooses them, and where to ask -->
+          <EmptyState title={t('home.empty_child_title')} headingLevel={3} art={false}>
+            <p>{t('home.empty_child_body')}</p>
+            {#snippet actions()}<Button href="/chercher">{t('home.empty_child_action')}</Button>{/snippet}
+          </EmptyState>
+        {:else}
+          <EmptyState title={t('home.empty_library')} headingLevel={3} art={false}>
+            {#snippet actions()}<Button href="/chercher" variant="primary">{t('home.add_first_book')}</Button>{/snippet}
+          </EmptyState>
+        {/if}
       {:else}
         <Shelf label={t('home.recently_arrived')} child={child}>
           {#each works as work (work.work_id)}

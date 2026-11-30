@@ -231,6 +231,14 @@ describe('home page', () => {
     expect(container.textContent ?? '').not.toMatch(/mask|masqu|hidden|filter|filtr/i);
   });
 
+  // req: EF-UX-005, EF-USR-015
+  it('test_home_empty_state_for_a_child_says_a_parent_chooses_the_books_and_offers_no_adding', async () => {
+    const { container } = render(Page, { data: { user: { name: 'Lou', role: 'child' } } });
+    expect(await screen.findByText('Un parent doit encore choisir tes livres.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ajouter un premier livre' })).toBeNull();
+    expect(container.textContent ?? '').not.toMatch(/Ajouter|masqu|hidden|filtr/);
+  });
+
   // req: EF-UX-005
   it('test_home_recently_arrived_reads_the_filtered_list_newest_first', async () => {
     works = [

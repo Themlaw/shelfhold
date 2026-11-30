@@ -180,6 +180,13 @@ describe("Colophon", () => {
       within(footer).getByRole("link", { name: "Version liseuse" }),
     ).toHaveAttribute("data-sveltekit-reload");
   });
+
+  // req: EF-UX-005
+  it("offers no reader-light link when told not to (a child's screens)", () => {
+    render(Colophon, { sourceUrl: "https://example.org/src", liteHref: null });
+    expect(screen.queryByRole("link", { name: "Version liseuse" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Code source" })).toBeInTheDocument();
+  });
 });
 
 describe("Shelf and DataTable", () => {
@@ -287,6 +294,32 @@ describe("ErrorScreen", () => {
       screen.getByRole("link", { name: "Revenir à l’accueil" }),
     ).toHaveAttribute("href", "/");
     expect(document.body.textContent).not.toMatch(/[{}]|Not Found/);
+  });
+
+  // req: EF-UX-003
+  it("404 on an address that names no book does not talk of a book, nor print the path to a child", () => {
+    const { unmount } = render(ErrorScreen, { status: 404, path: "/admin", signedIn: true });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Cette page n’existe pas" }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/volume|étagère/);
+    expect(screen.getByText("/admin")).toBeInTheDocument();
+    unmount();
+    render(ErrorScreen, { status: 404, path: "/admin", signedIn: true, child: true });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Cette page n’existe pas" }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("/admin");
+    expect(document.body.textContent).not.toContain("Erreur 404 ·");
+    expect(document.body.textContent).toContain("Tu as peut-être fait une faute");
+  });
+
+  // req: EF-UX-003
+  it("404 on a book address keeps the missing volume wording, for a child too", () => {
+    render(ErrorScreen, { status: 404, path: "/oeuvre/abc", signedIn: true, child: true });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ce livre n’est pas sur l’étagère" }),
+    ).toBeInTheDocument();
   });
 
   // req: EF-UX-003, EF-UX-005

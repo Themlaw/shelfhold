@@ -83,7 +83,7 @@
       { href: '/reglages/notifications', label: t('settings.link.notifications'), icon: 'send' },
       { href: '/reglages/apparence', label: t('settings.link.appearance'), icon: 'sun' }
     ];
-    if (canChangePassword) {
+    if (canChangePassword && role !== 'child') {
       entries.push({ href: '/compte/mot-de-passe', label: t('password.title'), icon: 'lock' });
     }
     if (role !== 'child') {

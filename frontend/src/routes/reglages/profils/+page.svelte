@@ -515,6 +515,13 @@
           </div>
         </header>
 
+        {#if profile.role === 'child' && (overview?.unrated_works ?? 0) > 0}
+          <Alert tone="warning" title={t('profiles.hidden_unrated', { count: overview?.unrated_works ?? 0, name: profile.username })}>
+            <p>{t('profiles.hidden_unrated_help')}</p>
+            {#snippet actions()}<Button href="/a-classer" variant="primary">{t('profiles.hidden_unrated_action')}</Button>{/snippet}
+          </Alert>
+        {/if}
+
         <div class="settings">
           {#if profile.role === 'child'}
             <SettingRow label={t('profiles.age')} help={t('profiles.age_help')}>

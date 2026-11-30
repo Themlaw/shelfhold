@@ -24,6 +24,7 @@
   let busy = $state(false);
   let loaded = $state(false);
   let notAllowed = $state(false); // a child, or no session: the refusal used for the passkeys
+  let isChild = $state(false); // the refusal of a child is told in her words
   let noLocal = $state(false); // signs in through a provider: nothing to change here
   let done = $state(false);
   let failure = $state<MessageKey | null>(null);
@@ -34,7 +35,7 @@
   onMount(async () => {
     try {
       const { data: who } = await me({ throwOnError: true });
-      if (who.role === 'child') notAllowed = true;
+      if (who.role === 'child') notAllowed = isChild = true;
       else if (!who.can_change_password) noLocal = true;
     } catch {
       failure = 'password.error.generic';
@@ -54,7 +55,7 @@
             : 'password.error.password_too_short';
     } else if (problem.code === 'too_many_attempts') failure = 'password.error.too_many_attempts';
     else if (problem.code === 'no_local_password') noLocal = true;
-    else if (problem.code === 'password_change_child') notAllowed = true;
+    else if (problem.code === 'password_change_child') notAllowed = isChild = true;
     else if (problem.code === 'password_login_suspended') failure = 'password.error.suspended';
     else if (problem.status === 401) failure = 'password.error.session';
     else failure = 'password.error.generic';
@@ -109,9 +110,13 @@
       <Skeleton /><Skeleton short />
     </div>
   {:else if notAllowed}
-    <ErrorState kind="forbidden" title={t('error.forbidden.title')} headingLevel={2}>
-      <p>{t('error.forbidden.body')}</p>
-      {#snippet actions()}<Button href="/" icon="home">{t('error.back_home')}</Button>{/snippet}
+    <ErrorState
+      kind="forbidden"
+      title={t(isChild ? 'password.child_title' : 'error.forbidden.title')}
+      headingLevel={2}
+    >
+      <p>{t(isChild ? 'password.child_body' : 'error.forbidden.body')}</p>
+      {#snippet actions()}<Button href="/" icon="home">{t(isChild ? 'error.back_home_child' : 'error.back_home')}</Button>{/snippet}
     </ErrorState>
   {:else if noLocal}
     <Alert tone="info" title={t('password.error.no_local_password')} />

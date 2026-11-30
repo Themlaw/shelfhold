@@ -348,6 +348,7 @@ CLOSED = (
     # what was exported of an Edition and the profiles register: the admin's
     "GET /api/v1/editions/{edition_id}/exports",
     "GET /api/v1/profiles/overview",
+    "GET /api/v1/household",  # the adults' read of who rates and what a child sees
     "POST /api/v1/editions/{edition_id}/bundle-slice",
     "POST /api/v1/editions/{edition_id}/bindings/order",
     "POST /api/v1/editions/{edition_id}/upstream-status",
