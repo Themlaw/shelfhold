@@ -11,6 +11,7 @@ from shelfhold.headless.admin import (
     PlanChange,
     ShelfCreated,
     SourceAdded,
+    SourceTested,
     SyncProgressSet,
     TargetAdded,
 )
@@ -64,6 +65,7 @@ __all__ = [
     "ShelfCreated",
     "SourceAdded",
     "SourceAuthModeUnsupported",
+    "SourceTested",
     "SourceUpdateFiltersBlocking",
     "SuwayomiProbe",
     "SyncProgressSet",

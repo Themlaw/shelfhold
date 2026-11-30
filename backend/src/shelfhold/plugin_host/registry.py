@@ -478,6 +478,10 @@ class PluginRegistry:
         loaded = [r for r in matching if r.status in _LOADED]
         return (loaded or matching)[0] if matching else None
 
+    def is_active(self, key: str) -> bool:
+        """The admin switched this key on (`active_sources`); no list at all means everything is."""
+        return self._active_keys is None or key in self._active_keys
+
     def active(self) -> list[PluginRecord]:
         """Loaded plugins that are switched on; a fresh install switches none on (ENF-LEG-001)."""
         return [

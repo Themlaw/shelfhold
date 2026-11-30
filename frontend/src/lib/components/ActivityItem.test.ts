@@ -25,7 +25,7 @@ describe('ActivityItem', () => {
   // req: EF-UX-010
   it('test_activity_family_single_state_with_open_in_kavita', () => {
     render(ActivityItem, { item: item() });
-    expect(screen.getByText('Disponible dans Kavita')).toBeInTheDocument();
+    expect(screen.getByText('Disponible')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ouvrir dans Kavita' })).toHaveAttribute('href', KAVITA);
     expect(screen.queryByText(/Étape/)).toBeNull();
     expect(screen.queryByText(/KOReader/)).toBeNull();

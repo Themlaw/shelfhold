@@ -36,6 +36,21 @@ Conditions communes :
 - Gutenberg et Standard Ebooks sont libres de droits aux États-Unis ; pour votre pays, voir
   [domaine-public.md](domaine-public.md).
 
+## Depuis l'écran
+
+**Sources** (`/sources`) liste toutes les sources avec leur état (répond, dégradée, en pause, désactivée,
+non chargée), pas seulement celles qui vont mal, et chacune ouvre sa fiche (`/sources/<clé>`) :
+réglages, secrets, cookies, et, pour Suwayomi, « Revérifier », « Reconnecter » et la confirmation des
+droits du compte de service (`POST /api/v1/sources/suwayomi/confirm-roles`, équivalent de
+`shelfhold source confirm-roles`, action réservée). **Ajouter une source** (`/sources/ajouter`) propose
+l'adresse interne de Docker pour Suwayomi (`http://suwayomi:4567` : elle évite le proxy et
+l'authentification placés devant), le mode de connexion (aucun, Basic, connexion par l'interface) et
+« Tester la connexion » (`POST /api/v1/sources/suwayomi/test` : le même regard que l'ajout, sans rien
+ajouter ni modifier dans Suwayomi). Les bibliothèques libres s'y présentent comme des interrupteurs
+expliqués avec la recherche par la famille ; leur activation reste la variable d'environnement
+`SHELFHOLD_ACTIVE_SOURCES`. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
+d'une source viennent de `GET /api/v1/sources/<clé>/settings`.
+
 ## Valeurs, secrets et cookies
 
 - Une **valeur ordinaire** (langue, taille de page…) se lit et se change librement :

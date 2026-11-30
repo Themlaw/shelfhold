@@ -129,6 +129,7 @@ from shelfhold.jobs.mode import MaintenanceMode
 from shelfhold.library.public import ReadableCopies, RenditionService, ThumbnailService
 from shelfhold.ops import OpsServices
 from shelfhold.ops.activity_feed import kavita_open_url_of
+from shelfhold.ops.errors import ExitUnavailableError
 from shelfhold.ops.health import OpsHealth
 from shelfhold.ops.notifications import subscribe_notifications
 from shelfhold.ops.requests import build_service, resolve_request_ref, subscribe_arrivals
@@ -504,6 +505,12 @@ def create_app(
     def headless_admin() -> HeadlessAdmin:
         return wiring.open_headless(resolved)  # opened at first use, after the keyring check
 
+    def targets_overview() -> dict[str, dict[str, Any]]:
+        try:
+            return ops_services().target_overview.overview()
+        except ExitUnavailableError:  # the extra detail is optional: the list stays what it was
+            return {}
+
     @cache
     def ops_services() -> OpsServices:
         def revoke(task_id: str) -> None:  # a queued job cancelled or re-ranked: its Huey task
@@ -556,7 +563,10 @@ def create_app(
             ),
             ops_services,
         ),
-        build_targets_router(lambda: ShelfService(engine, clock=clock)),  # M4 L33a: the servers
+        build_targets_router(
+            lambda: ShelfService(engine, clock=clock),
+            targets_overview,
+        ),  # M4 L33a: the servers
         build_destinations_router(ops_services),
         build_destination_accounts_router(ops_services),  # M4 L12: a member's own Kavita key
         build_notify_destination_router(  # M4 L39: where an adult's titles go, sealed

@@ -70,9 +70,9 @@ def test_wizard_max_5_screens() -> None:
 @pytest.mark.req("EF-UX-001")
 def test_kavita_screen_warns_that_an_administrator_account_is_required() -> None:
     """The warning is a text of the catalog, shown before the credentials are typed."""
-    page = (SCREENS / "kavita" / "+page.svelte").read_text("utf-8")
+    form = (SCREENS.parents[1] / "lib" / "components" / "KavitaConnect.svelte").read_text("utf-8")
     catalog = json.loads((SCREENS.parents[1] / "lib" / "i18n" / "fr.json").read_text("utf-8"))
-    assert "admin.wizard.kavita.admin_warning" in page
+    assert "admin.wizard.kavita.admin_warning" in form
     assert "administrateur" in catalog["admin.wizard.kavita.admin_warning"].lower()
 
 

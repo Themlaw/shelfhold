@@ -238,7 +238,7 @@ describe("Étagères", () => {
     const first = (
       await within(li).findByText("Manga/Manga - Chapter 1.cbz")
     ).closest("li")!;
-    expect(first).toHaveTextContent("Confirmé par Kavita");
+    expect(first).toHaveTextContent("Confirmé par le lecteur");
     const second = within(li)
       .getByText("Manga/Manga - Chapter 2.cbz")
       .closest("li")!;
@@ -272,7 +272,7 @@ describe("Étagères", () => {
     const user = userEvent.setup();
     const li = await row();
     await user.type(within(li).getByLabelText("Segment"), "!");
-    expect(await within(li).findByText("Non vérifié par Kavita")).toBeTruthy();
+    expect(await within(li).findByText("Non vérifié par le lecteur")).toBeTruthy();
   });
 
   // req: EF-EXP-005

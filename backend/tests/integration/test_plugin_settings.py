@@ -11,6 +11,7 @@ Test values are generated at run time (`secrets.token_hex`): nothing for a secre
 """
 
 import hashlib
+import json
 import secrets
 from collections.abc import Iterator
 from datetime import timedelta
@@ -499,3 +500,109 @@ def test_http_errors_and_csrf(monkeypatch: pytest.MonkeyPatch, settings: Setting
         assert partition.status_code == 422
         withdrawn = api.client.delete("/api/v1/plugins/nobody/attestations/egress", headers=headers)
         assert withdrawn.status_code == 200 and withdrawn.json() == {"items": []}
+
+
+def test_the_screen_gets_the_fields_of_a_source_and_the_list_of_the_sources(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    """The settings of a source say what to draw (never a value of a secret); the list of the
+    sources is the admin's, with each state, and a member is refused it."""
+    from tests.auth_env import PASSWORD
+    from tests.health_env import add_profile
+
+    _registry_with_schema(monkeypatch)
+    with auth_env(monkeypatch, settings) as api:
+        assert api.login().status_code == 200
+        fields = {
+            f["name"]: f for f in api.client.get(f"/api/v1/sources/{KEY}/settings").json()["fields"]
+        }
+        assert fields["lang"]["enum"] == ["fr", "en"] and fields["lang"]["default"] == "fr"
+        assert fields["page_size"]["minimum"] == 1 and fields["page_size"]["maximum"] == 100
+        assert fields["api_key"]["secret"] is True and fields["api_key"]["default"] is None
+        listed = api.client.get("/api/v1/sources")
+        assert listed.status_code == 200, listed.text
+        [mine] = [s for s in listed.json()["items"] if s["key"] == KEY]
+        assert mine["state"] == "ok" and mine["loaded"] and mine["active"]
+        assert mine["kind"] == "builtin" and mine["has_settings"] and not mine["family"]
+        add_profile(api, "alice", "member")
+        other = api.other_client("10.1.2.3")
+        assert api.login("alice", PASSWORD, client=other).status_code == 200
+        assert other.get("/api/v1/sources").status_code == 403
+
+
+def test_the_list_of_sources_tells_off_paused_and_unloaded_ones(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    from shelfhold.plugin_host.registry import PluginRecord, PluginStatus
+
+    raw = FakeRangedConnectedService().manifest.model_dump(mode="json")
+    raw = {**raw, "api": API_VERSION}
+
+    def start(*_a: object, **_k: object) -> tuple[PluginRegistry, list[Any]]:
+        registry = PluginRegistry(active_keys=["gutenberg"])  # only this one is switched on
+        records = registry.load_all(
+            [
+                PluginCandidate(
+                    k,
+                    PluginOrigin.FIRST_PARTY,
+                    lambda k=k: SimpleNamespace(manifest={**raw, "key": k}),
+                )
+                for k in ("gutenberg", "wikisource")
+            ]
+        )
+        registry._records.append(  # a module the guard refused
+            PluginRecord(
+                "acme-module", PluginOrigin.THIRD_PARTY, PluginStatus.DISABLED, "not enabled"
+            )
+        )
+        return registry, records
+
+    monkeypatch.setattr("shelfhold.main.start_plugins", start)
+    with auth_env(monkeypatch, settings) as api:
+        assert api.login().status_code == 200
+        engine = create_db_engine(settings.database_path)
+        try:
+            with engine.begin() as connection:
+                for plugin, health, family in (
+                    (
+                        "gutenberg",
+                        {"pause": {"event_type": "source.auth_expired", "since": "2026-11-01"}},
+                        1,
+                    ),
+                    ("suwayomi", {"outage": 3, "unavailable": True}, 0),
+                    ("core.notifications", {}, 0),
+                    ("gone-module", {}, 0),
+                ):
+                    connection.execute(
+                        sa.text(
+                            "INSERT INTO source_config "
+                            "(plugin_id, health, settings, family_safe, updated_at) "
+                            "VALUES (:p, :h, :s, :f, '2026-11-01T00:00:00+00:00')"
+                        ),
+                        {
+                            "p": plugin,
+                            "h": json.dumps(health),
+                            "s": json.dumps(
+                                {"base_url": "http://s:4567", "auth_mode": "none"}
+                                if plugin == "suwayomi"
+                                else {}
+                            ),
+                            "f": family,
+                        },
+                    )
+        finally:
+            engine.dispose()
+        items = {s["key"]: s for s in api.client.get("/api/v1/sources").json()["items"]}
+    assert "core.notifications" not in items  # the notification channels are not a source
+    assert items["gutenberg"]["state"] == "paused" and items["gutenberg"]["family"] is True
+    assert items["gutenberg"]["kind"] == "library" and items["gutenberg"]["family_proposed"]
+    assert items["wikisource"]["state"] == "off" and not items["wikisource"]["active"]
+    assert items["suwayomi"]["state"] == "degraded" and items["suwayomi"]["kind"] == "service"
+    assert (
+        items["suwayomi"]["base_url"] == "http://s:4567" and not items["suwayomi"]["has_settings"]
+    )
+    assert (
+        items["acme-module"]["state"] == "not_loaded" and items["acme-module"]["kind"] == "module"
+    )
+    assert items["acme-module"]["reason"] == "not enabled"
+    assert items["gone-module"]["state"] == "not_loaded" and items["gone-module"]["loaded"] is False

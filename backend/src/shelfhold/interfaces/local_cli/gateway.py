@@ -376,8 +376,8 @@ class HeadlessCommands(Protocol):
         secrets: Mapping[str, str] | None = None,
     ) -> Plan: ...  # fmt: skip
     def target_add_kavita(
-        self, *, name: str, url: str, username: str, password: str, accept_admin_risk: bool,
-        path_map: PathMapSpec | None = None,
+        self, *, name: str, url: str, accept_admin_risk: bool, username: str = "",
+        password: str = "", path_map: PathMapSpec | None = None, api_key: str | None = None,
     ) -> TargetAdded: ...  # fmt: skip
     def target_add_komga(
         self, *, name: str, url: str, api_key: str, path_map: PathMapSpec | None = None
@@ -446,12 +446,12 @@ class SocketHeadless:
         )
 
     def target_add_kavita(
-        self, *, name: str, url: str, username: str, password: str, accept_admin_risk: bool,
-        path_map: PathMapSpec | None = None,
+        self, *, name: str, url: str, accept_admin_risk: bool, username: str = "",
+        password: str = "", path_map: PathMapSpec | None = None, api_key: str | None = None,
     ) -> TargetAdded:  # fmt: skip
-        raw = self._call("target.add", kind="kavita", name=name, url=url, username=username,
-                         password=password, accept_admin_risk=accept_admin_risk,
-                         path_map=path_map)  # fmt: skip
+        raw = self._call("target.add", kind="kavita", name=name, url=url, username=username or None,
+                         password=password or None, accept_admin_risk=accept_admin_risk,
+                         path_map=path_map, api_key=api_key)  # fmt: skip
         if not isinstance(raw, dict):
             raise ValueError("malformed_reply")
         return TargetAdded(raw["id"], raw["name"], raw["created"], _when(raw["key_expires_at"]))

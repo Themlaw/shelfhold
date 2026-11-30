@@ -39,6 +39,7 @@ afterAll(() => server.close());
 
 async function fill(accept = true) {
   const user = userEvent.setup();
+  await user.click(screen.getByRole('radio', { name: /Avec un compte et son mot de passe/ }));
   await user.type(screen.getByLabelText(t('admin.wizard.kavita.url')), 'http://kavita:5000');
   await user.type(screen.getByLabelText("Nom d'utilisateur Kavita"), 'admin');
   await user.type(screen.getByLabelText('Mot de passe Kavita'), PASSWORD);
@@ -51,8 +52,62 @@ describe('Assistant : connexion à Kavita', () => {
   it('test_kavita_screen_warns_admin_account_required_before_anything_is_typed', () => {
     render(Page);
     expect(screen.getByRole('note')).toHaveTextContent('Compte administrateur requis');
-    expect(screen.getByLabelText('Mot de passe Kavita')).toHaveAttribute('type', 'password');
+    // the key is the first, recommended way; the password is the second
+    expect(screen.getByRole('radio', { name: /J'ai une clé Kavita/ })).toBeChecked();
+    expect(screen.getByLabelText('Clé Kavita')).toHaveAttribute('type', 'password');
     expect(screen.getByRole('button', { name: 'Connecter Kavita' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // req: EF-UX-001
+  it('test_kavita_pasted_key_is_sent_once_never_kept_and_the_open_button_points_to_the_clients', async () => {
+    const KEY = ['synthetic', 'kavita', 'key', '0039'].join('-');
+    let sent: Record<string, unknown> | null = null;
+    server.use(
+      http.post(`${BASE}/api/v1/targets`, async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 'T1' }, { status: 201 });
+      }),
+      http.get(`${BASE}/api/v1/setup/state`, state)
+    );
+    const { container } = render(Page);
+    const user = userEvent.setup();
+    expect(screen.getByText('Saisissez l\'adresse de Kavita pour ouvrir ses réglages.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(t('admin.wizard.kavita.url')), 'http://kavita:5000');
+    expect(screen.getByRole('link', { name: 'Ouvrir Kavita' })).toHaveAttribute('href', 'http://kavita:5000/settings#clients');
+    expect(screen.getByRole('link', { name: 'Ouvrir Kavita' })).toHaveAttribute('target', '_blank');
+    await user.type(screen.getByLabelText('Clé Kavita'), KEY);
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
+    expect(await screen.findByText(/Kavita est connecté/)).toBeInTheDocument();
+    expect(sent).toMatchObject({ kind: 'kavita', url: 'http://kavita:5000', api_key: KEY, accept_admin_risk: true });
+    expect(sent).not.toHaveProperty('password');
+    expect(sent).not.toHaveProperty('username');
+    expect(container.innerHTML).not.toContain(KEY);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(KEY);
+  });
+
+  // req: EF-UX-001
+  it('test_kavita_oidc_refusal_is_said_precisely_and_the_key_is_wiped', async () => {
+    const KEY = ['synthetic', 'kavita', 'key', '0040'].join('-');
+    server.use(
+      http.post(`${BASE}/api/v1/targets`, () =>
+        problem(502, {
+          code: 'target.exchange_failed',
+          title: 'Échange refusé.',
+          reason: 'password_disabled',
+          cause: "Votre Kavita n'accepte pas les mots de passe (connexion par OIDC) : seule une clé peut ouvrir la connexion."
+        })
+      )
+    );
+    const { container } = render(Page);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(t('admin.wizard.kavita.url')), 'http://kavita:5000');
+    await user.type(screen.getByLabelText('Clé Kavita'), KEY);
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Échange refusé.');
+    expect(screen.getByLabelText('Clé Kavita')).toHaveValue('');
+    expect(container.innerHTML).not.toContain(KEY);
   });
 
   // req: EF-UX-001

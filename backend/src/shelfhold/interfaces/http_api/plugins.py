@@ -87,7 +87,21 @@ class SecretStateOut(BaseModel):
     fingerprint: str | None = None
 
 
+class SettingFieldOut(BaseModel):
+    """What the screen needs to draw one field of a source: never a value, never a secret."""
+
+    name: str
+    type: str  # string, integer, number or boolean
+    secret: bool
+    title: str | None = None
+    enum: list[Any] = Field(default_factory=list)
+    default: Any = None
+    minimum: float | None = None
+    maximum: float | None = None
+
+
 class SettingsOut(BaseModel):
+    fields: list[SettingFieldOut] = Field(default_factory=list)
     values: dict[str, Any]
     secrets: dict[str, SecretStateOut]
     cookies: SecretStateOut
@@ -189,8 +203,22 @@ def _state(state: SecretState) -> SecretStateOut:
     return SecretStateOut(set=state.set, fingerprint=state.fingerprint)
 
 
-def _settings(view: SettingsView) -> SettingsOut:
+def _settings(view: SettingsView, schema: SettingsSchema | None = None) -> SettingsOut:
+    fields = [
+        SettingFieldOut(
+            name=f.name,
+            type=f.type,
+            secret=f.secret,
+            title=f.title,
+            enum=list(f.enum),
+            default=None if f.secret else f.default,
+            minimum=f.minimum,
+            maximum=f.maximum,
+        )
+        for f in (schema.fields if schema is not None else ())
+    ]
     return SettingsOut(
+        fields=fields,
         values=view.values,
         secrets={name: _state(s) for name, s in view.secrets.items()},
         cookies=_state(view.cookies),
@@ -231,7 +259,8 @@ def build_plugins_router(
 
     @router.get("/sources/{key}/settings")
     def read_settings(key: str, _principal: Principal = Depends(admin_only)) -> SettingsOut:  # noqa: B008
-        return _settings(settings().view(key, schema(key)))
+        found = schema(key)
+        return _settings(settings().view(key, found), found)
 
     @router.patch("/sources/{key}/settings")
     def patch_settings(
@@ -240,10 +269,11 @@ def build_plugins_router(
         principal: Principal = Depends(admin_only),  # noqa: B008
     ) -> SettingsOut:
         try:
-            view = settings().set_values(key, schema(key), body.values, actor=_actor(principal))
+            found = schema(key)
+            view = settings().set_values(key, found, body.values, actor=_actor(principal))
         except SettingValueError as error:
             raise _invalid(error) from None
-        return _settings(view)
+        return _settings(view, found)
 
     @router.put("/sources/{key}/secrets/{name}")
     def put_secret(

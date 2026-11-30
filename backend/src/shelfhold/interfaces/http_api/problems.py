@@ -69,6 +69,8 @@ class ReauthRequiredProblem(Problem):
 # Extension members of a problem type, documented next to its `type` URI in `x-problem-types`.
 PROBLEM_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "reauth_required": ("auth_age_s", "max_age_s"),
+    # a closed word: why the exchange of an account (or of a key) for Shelfhold's own key failed
+    "target.exchange_failed": ("reason",),
     # M3 L42: the estimate taken now, when the figures a follow confirmed are no longer its own
     "backfill.confirmation_required": (
         "mode", "units", "size_bytes", "free_bytes", "needs_confirmation",

@@ -468,10 +468,13 @@ CLOSED = (
     "POST /api/v1/shelves/{shelf_id}/destinations",
     "POST /api/v1/shelves/{shelf_id}/max-age",
     "POST /api/v1/shelves/{shelf_id}/skip-read-upgrades",
+    "GET /api/v1/sources",  # the admin's list of sources and their connection
     "POST /api/v1/sources",
+    "POST /api/v1/sources/suwayomi/confirm-roles",
     "POST /api/v1/sources/suwayomi/recheck",
     "POST /api/v1/sources/suwayomi/reconnect",
     "POST /api/v1/sources/suwayomi/secret",
+    "POST /api/v1/sources/suwayomi/test",
     "PUT /api/v1/sources/{key}/cookies",
     "DELETE /api/v1/sources/{key}/secrets/{name}",
     "PUT /api/v1/sources/{key}/secrets/{name}",

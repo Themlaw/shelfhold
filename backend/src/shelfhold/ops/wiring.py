@@ -73,7 +73,9 @@ from shelfhold.ops.roots import RootOps
 from shelfhold.ops.series_migration import SeriesMigrationOps
 from shelfhold.ops.services import OpsServices
 from shelfhold.ops.sheet import SheetOps
+from shelfhold.ops.source_list import SourceListOps
 from shelfhold.ops.source_migration import SourceMigrationOps
+from shelfhold.ops.target_list import TargetListOps
 from shelfhold.ops.tombstone_screens import CatalogScreens
 from shelfhold.ops.wizard import WizardOps
 from shelfhold.ops.work_merge import WorkMergeOps
@@ -168,6 +170,7 @@ def open_ops(
         assembly=VolumeAssemblyOps(composition),
         normalize=NormalizeOps(composition),
         source_migration=SourceMigrationOps(composition), meta=MetaOps(composition),
+        source_list=SourceListOps(composition), target_list=TargetListOps(composition),
         plugin_migration=PluginMigrationOps(composition),
         series_migration=SeriesMigrationOps(composition),
         content=ContentOps(composition),

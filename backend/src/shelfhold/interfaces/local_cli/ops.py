@@ -156,7 +156,11 @@ def _target_reconnect(ops: OpsServices, _by: Principal, p: Params) -> object:
 
 
 def _target_rotate_key(ops: OpsServices, _by: Principal, p: Params) -> object:
-    ops.target_rotate_key(_text(p, "target_id"), password=_text(p, "password"))
+    key = p.get("api_key")
+    if isinstance(key, str) and key:
+        ops.target_rotate_key(_text(p, "target_id"), api_key=key)
+    else:
+        ops.target_rotate_key(_text(p, "target_id"), password=_text(p, "password"))
     return {"ok": True}
 
 

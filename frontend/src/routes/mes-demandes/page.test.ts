@@ -68,7 +68,7 @@ describe('My requests screen', () => {
   it('test_member_sees_available_in_kavita_with_link', async () => {
     server.use(listing(row('A', { state: 'arrived', family_state: 'available', open_url: KAVITA })));
     render(Page);
-    expect(await screen.findByText('Disponible dans Kavita')).toBeInTheDocument();
+    expect(await screen.findByText('Disponible')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ouvrir dans Kavita' })).toHaveAttribute('href', KAVITA);
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
   });

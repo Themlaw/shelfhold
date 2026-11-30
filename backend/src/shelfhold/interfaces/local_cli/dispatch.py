@@ -397,14 +397,16 @@ def _target_add(admin: HeadlessAdmin, params: Params) -> object:
     if params.get("kind", "kavita") != "kavita":
         raise _invalid("kind", "kavita")
     path_map = params.get("path_map")
+    key = params.get("api_key")
     added = admin.target_add_kavita(
         name=str(_text(params, "name")),
         url=str(_text(params, "url")),
-        username=str(_text(params, "username")),
-        password=str(_text(params, "password")),
+        username=str(params.get("username") or ""),
+        password=str(params.get("password") or ""),
         accept_admin_risk=_flag(params, "accept_admin_risk"),
         path_map=path_map if isinstance(path_map, list) else None,
         actor=_actor(params),
+        api_key=key if isinstance(key, str) and key else None,
     )
     return {"id": added.id, "name": added.name, "created": added.created,
             "key_expires_at": _plain(added.key_expires_at)}  # fmt: skip
@@ -464,7 +466,7 @@ def _source_add(admin: HeadlessAdmin, params: Params) -> object:
 
 
 def _source_confirm_roles(admin: HeadlessAdmin, params: Params) -> object:
-    return admin.source_confirm_roles()
+    return admin.source_confirm_roles(actor=_actor(params))
 
 
 def _subpath(params: Params) -> str:

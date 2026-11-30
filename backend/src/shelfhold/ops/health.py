@@ -41,7 +41,14 @@ from shelfhold.ops.services import OpsServices
 from shelfhold.ops.status import collect, command_for, jurisdiction_report
 from shelfhold.plugin_host.health import TypedState, typed_for_code
 
-__all__ = ["HEALTH_CACHE_TTL", "Action", "OpsHealth", "action_of", "build_health_page"]
+__all__ = [
+    "HEALTH_CACHE_TTL",
+    "Action",
+    "OpsHealth",
+    "action_of",
+    "build_health_page",
+    "source_state",
+]
 
 STORE_BACKUP_KEY = "store.backup_declared_at"  # what the host's own backup tool declared
 UNREADABLE_WEBHOOK = "webhook.secret_unreadable"  # M4 L24
@@ -298,7 +305,7 @@ def action_of(typed: TypedState) -> Action:
     return Action(command, reserved, text() if text else "")
 
 
-def _source_state(health: Mapping[str, Any]) -> tuple[str, str | None, str | None]:
+def source_state(health: Mapping[str, Any]) -> tuple[str, str | None, str | None]:
     """`(state, code, since)` from a health document: a pause first (its own code), then an
     outage of `OUTAGE_CYCLES` cycles in a row (`source.broken`, announced by the follow cycle),
     then a source that is not loaded."""
@@ -320,7 +327,7 @@ def _sources(connection: Connection) -> list[dict[str, object]]:
     found: list[dict[str, object]] = []
     for row in rows:
         health = row.health if isinstance(row.health, dict) else {}
-        state, code, since = _source_state(health)
+        state, code, since = source_state(health)
         entry: dict[str, object] = {"plugin_id": row.plugin_id, "state": state, "code": code}
         entry["since"] = since
         entry["action"] = asdict(action_of(typed_for_code(code))) if code else None

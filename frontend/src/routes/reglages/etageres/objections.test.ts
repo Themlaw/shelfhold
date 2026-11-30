@@ -16,6 +16,7 @@ const destination = (id: string, shelf: string, over: Record<string, unknown> = 
   shelf_id: `shelf-${id}`,
   shelf_name: shelf,
   target_id: 'T1',
+  target_kind: 'kavita',
   root_subpath: `${shelf.toLowerCase()}/`,
   transport: 'tree',
   adopted: false,

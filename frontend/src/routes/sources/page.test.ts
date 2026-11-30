@@ -8,27 +8,25 @@ import Page from './+page.svelte';
 const BASE = 'http://shelfhold.test';
 const server = setupServer();
 
-const source = (plugin_id: string, state: string, code: string | null, command?: string) => ({
-  plugin_id,
+const source = (key: string, state: string, over: Record<string, unknown> = {}) => ({
+  key,
+  kind: 'service',
   state,
-  code,
+  code: null,
   since: null,
-  action: command ? { command, reserved: false, text: 'Que faire' } : null
+  loaded: true,
+  active: true,
+  family: false,
+  family_proposed: false,
+  reason: null,
+  auth_mode: null,
+  base_url: null,
+  roles_unverified: false,
+  has_settings: false,
+  ...over
 });
-const empty = {
-  generated_at: '2026-11-13T09:00:00Z',
-  irreplaceable: { count: 0, without_kept_copy: 0, single_copy: 0, store_backup: {} },
-  lost_originals: [],
-  withdrawal_pending: { count: 0, action: null },
-  kavita_audit: [],
-  library_type_changes: [],
-  unreadable_webhooks: [],
-  jurisdiction: null,
-  backup: { last_ok_at: null, age_hours: null, warnings: [] },
-  stats: { human_interventions: {}, units_exported: 0, arrivals_pending: 0 }
-};
-const serve = (sources: unknown[]) =>
-  http.get(`${BASE}/api/v1/health/page`, () => HttpResponse.json({ ...empty, sources } as never));
+const serve = (items: unknown[]) =>
+  http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items } as never));
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
@@ -39,34 +37,47 @@ afterAll(() => server.close());
 
 describe('Sources page', () => {
   // req: EF-SRC-014
-  it('lists the degraded and paused sources with the command that leaves it, and hides the others', async () => {
+  it('lists every source with its state, not only the unwell ones, each with a way to its sheet', async () => {
     server.use(
       serve([
-        source('good', 'ok', null),
-        source('down', 'degraded', 'source.broken', 'shelfhold source recheck'),
-        source('expired', 'paused', 'source.auth_expired', 'shelfhold source set-secret expired')
+        source('suwayomi', 'ok', { base_url: 'http://suwayomi:4567' }),
+        source('gutenberg', 'degraded', { kind: 'library', code: 'source.broken' }),
+        source('wikisource', 'off', { kind: 'library', active: false })
       ])
     );
     render(Page);
-    expect(await screen.findByText('source.broken')).toBeInTheDocument();
-    expect(screen.getByText('shelfhold source recheck')).toBeInTheDocument();
-    expect(screen.getByText('source.auth_expired')).toBeInTheDocument();
-    expect(screen.getByText(/^down —/)).toBeInTheDocument();
-    expect(screen.queryByText(/^good/)).toBeNull();
+    expect(await screen.findByText('Project Gutenberg (libre de droits aux États-Unis)')).toBeInTheDocument();
+    expect(screen.getByText('Suwayomi')).toBeInTheDocument();
+    expect(screen.getByText('Wikisource')).toBeInTheDocument();
+    expect(screen.getByText('http://suwayomi:4567')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Suwayomi' })).toHaveAttribute('href', '/sources/suwayomi');
+    expect(screen.getByText('Une source ne répond pas comme il faut')).toBeInTheDocument();
+    expect(screen.queryByText('Toutes les sources répondent')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources/ajouter');
   });
 
   // req: EF-UX-008
-  it('says so, and points to Santé, when every source is well', async () => {
-    server.use(serve([source('good', 'ok', null)]));
+  it('says every source answers only when there is at least one and none is unwell', async () => {
+    server.use(serve([source('suwayomi', 'ok')]));
     render(Page);
     expect(await screen.findByText('Toutes les sources répondent')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ouvrir la page Santé' })).toHaveAttribute('href', '/sante');
+  });
+
+  // req: EF-UX-001
+  it('with no source, says what that means and offers to add one (no loop to Santé)', async () => {
+    server.use(serve([]));
+    render(Page);
+    expect(await screen.findByText("Aucune source n'est encore ajoutée")).toBeInTheDocument();
+    expect(screen.queryByText('Toutes les sources répondent')).toBeNull();
+    const add = screen.getAllByRole('link', { name: 'Ajouter une source' });
+    expect(add[0]).toHaveAttribute('href', '/sources/ajouter');
+    expect(screen.queryByRole('link', { name: 'Ouvrir la page Santé' })).toBeNull();
   });
 
   // req: EF-SRC-014
   it('shows the refusal to a role the server refuses, never an empty list', async () => {
     server.use(
-      http.get(`${BASE}/api/v1/health/page`, () =>
+      http.get(`${BASE}/api/v1/sources`, () =>
         HttpResponse.json(
           { type: '/api/v1/problems/forbidden', title: 'Accès refusé', status: 403, code: 'forbidden' },
           { status: 403 }
@@ -74,7 +85,8 @@ describe('Sources page', () => {
       )
     );
     render(Page);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Accès refusé');
+    expect(await screen.findByRole('heading', { name: /hors de votre portée/ })).toBeInTheDocument();
     expect(screen.queryByText('Toutes les sources répondent')).toBeNull();
+    expect(screen.queryByText("Aucune source n'est encore ajoutée")).toBeNull();
   });
 });

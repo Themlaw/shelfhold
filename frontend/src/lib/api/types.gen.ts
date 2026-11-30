@@ -6000,6 +6000,16 @@ export type Revoked = {
 };
 
 /**
+ * RolesConfirmed
+ */
+export type RolesConfirmed = {
+    /**
+     * Confirmed
+     */
+    confirmed: boolean;
+};
+
+/**
  * RootIn
  *
  * `path`: a folder the database does not know yet (`foreign_root` found by the start-up),
@@ -6068,12 +6078,19 @@ export type RootOut = {
 
 /**
  * RotateIn
+ *
+ * The account's password, or an Auth Key created in Kavita (a Kavita that takes no password);
+ * neither is kept.
  */
 export type RotateIn = {
     /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
      * Password
      */
-    password: string;
+    password?: string | null;
 };
 
 /**
@@ -6619,6 +6636,46 @@ export type SetAsideOut = {
 };
 
 /**
+ * SettingFieldOut
+ *
+ * What the screen needs to draw one field of a source: never a value, never a secret.
+ */
+export type SettingFieldOut = {
+    /**
+     * Default
+     */
+    default?: unknown;
+    /**
+     * Enum
+     */
+    enum?: Array<unknown>;
+    /**
+     * Maximum
+     */
+    maximum?: number | null;
+    /**
+     * Minimum
+     */
+    minimum?: number | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Secret
+     */
+    secret: boolean;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
  * SettingIn
  *
  * One choice, with the portée the reader was asked for: `device` names the device the choice
@@ -6653,6 +6710,10 @@ export type SettingIn = {
  */
 export type SettingsOut = {
     cookies: SecretStateOut;
+    /**
+     * Fields
+     */
+    fields?: Array<SettingFieldOut>;
     /**
      * Secrets
      */
@@ -7170,6 +7231,90 @@ export type SourceIn = {
 };
 
 /**
+ * SourceStateOut
+ *
+ * One source of the instance: what it is, whether it is on, whether it answers.
+ */
+export type SourceStateOut = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Auth Mode
+     */
+    auth_mode?: string | null;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Code
+     */
+    code?: string | null;
+    /**
+     * Family
+     */
+    family: boolean;
+    /**
+     * Family Proposed
+     */
+    family_proposed: boolean;
+    /**
+     * Has Settings
+     */
+    has_settings: boolean;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Kind
+     */
+    kind: 'service' | 'library' | 'catalog' | 'builtin' | 'module';
+    /**
+     * Loaded
+     */
+    loaded: boolean;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Roles Unverified
+     */
+    roles_unverified?: boolean;
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * State
+     */
+    state: 'ok' | 'degraded' | 'paused' | 'off' | 'not_loaded';
+};
+
+/**
+ * SourceTestedOut
+ *
+ * What a look at Suwayomi found; nothing was stored.
+ */
+export type SourceTestedOut = {
+    /**
+     * Auth Mode
+     */
+    auth_mode: string;
+    /**
+     * Blocking Filters
+     */
+    blocking_filters: Array<string>;
+    /**
+     * Roles Unverified
+     */
+    roles_unverified: boolean;
+};
+
+/**
  * SourceTrafficOut
  */
 export type SourceTrafficOut = {
@@ -7189,6 +7334,16 @@ export type SourceTrafficOut = {
      * Source Key
      */
     source_key: string;
+};
+
+/**
+ * SourcesOut
+ */
+export type SourcesOut = {
+    /**
+     * Items
+     */
+    items: Array<SourceStateOut>;
 };
 
 /**
@@ -7500,12 +7655,19 @@ export type TargetAuditOut = {
 
 /**
  * TargetIn
+ *
+ * An account and its password, or (`api_key`) an Auth Key created in Kavita, for a Kavita that
+ * takes no password. The key signs in once and is never kept: Shelfhold creates its own.
  */
 export type TargetIn = {
     /**
      * Accept Admin Risk
      */
     accept_admin_risk?: boolean;
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
     /**
      * Kind
      */
@@ -7517,7 +7679,7 @@ export type TargetIn = {
     /**
      * Password
      */
-    password: string;
+    password?: string | null;
     /**
      * Path Map
      */
@@ -7531,7 +7693,7 @@ export type TargetIn = {
     /**
      * Username
      */
-    username: string;
+    username?: string | null;
 };
 
 /**
@@ -7539,9 +7701,17 @@ export type TargetIn = {
  */
 export type TargetOut = {
     /**
+     * Account
+     */
+    account?: string | null;
+    /**
      * Id
      */
     id: string;
+    /**
+     * Key Expires At
+     */
+    key_expires_at?: string | null;
     /**
      * Kind
      */
@@ -7554,6 +7724,40 @@ export type TargetOut = {
      * Partitioning
      */
     partitioning: 'none' | 'library' | 'user';
+    /**
+     * Roots
+     */
+    roots?: Array<TargetRootOut>;
+    /**
+     * Shelves
+     */
+    shelves?: Array<string>;
+    /**
+     * Url
+     */
+    url?: string | null;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * Waiting State
+     */
+    waiting_state?: string | null;
+};
+
+/**
+ * TargetRootOut
+ */
+export type TargetRootOut = {
+    /**
+     * Local
+     */
+    local: string;
+    /**
+     * Remote
+     */
+    remote: string;
 };
 
 /**
@@ -19220,6 +19424,39 @@ export type SourceResponses = {
 
 export type SourceResponse = SourceResponses[keyof SourceResponses];
 
+export type ListSourcesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sources';
+};
+
+export type ListSourcesErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ListSourcesError = ListSourcesErrors[keyof ListSourcesErrors];
+
+export type ListSourcesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourcesOut;
+};
+
+export type ListSourcesResponse = ListSourcesResponses[keyof ListSourcesResponses];
+
 export type AddSourceData = {
     body: SourceIn;
     path?: never;
@@ -19252,6 +19489,39 @@ export type AddSourceResponses = {
 };
 
 export type AddSourceResponse = AddSourceResponses[keyof AddSourceResponses];
+
+export type ConfirmRolesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sources/suwayomi/confirm-roles';
+};
+
+export type ConfirmRolesErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ConfirmRolesError = ConfirmRolesErrors[keyof ConfirmRolesErrors];
+
+export type ConfirmRolesResponses = {
+    /**
+     * Successful Response
+     */
+    200: RolesConfirmed;
+};
+
+export type ConfirmRolesResponse = ConfirmRolesResponses[keyof ConfirmRolesResponses];
 
 export type SourceRecheckData = {
     body?: never;
@@ -19351,6 +19621,39 @@ export type SourceSetSecretResponses = {
 };
 
 export type SourceSetSecretResponse = SourceSetSecretResponses[keyof SourceSetSecretResponses];
+
+export type TestSourceData = {
+    body: SourceIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sources/suwayomi/test';
+};
+
+export type TestSourceErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type TestSourceError = TestSourceErrors[keyof TestSourceErrors];
+
+export type TestSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceTestedOut;
+};
+
+export type TestSourceResponse = TestSourceResponses[keyof TestSourceResponses];
 
 export type PutCookiesData = {
     body: CookiesIn;

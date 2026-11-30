@@ -23,6 +23,7 @@ class ExchangedKey:
     expires_at: datetime | None
     version: str | None
     key_id: int | None = None  # Kavita's own id of the key, to name it if it must be revoked
+    username: str | None = None  # the account the key belongs to, as Kavita named it
 
     def __repr__(self) -> str:
         return f"ExchangedKey(<redacted>, expires_at={self.expires_at!r})"
@@ -33,8 +34,20 @@ class KavitaKeyExchange(Protocol):
         self, *, url: str, username: str, password: str, key_name: str, expires_days: int
     ) -> ExchangedKey: ...
 
+    def exchange_with_key(
+        self, *, url: str, api_key: str, key_name: str, expires_days: int
+    ) -> ExchangedKey:
+        """The same exchange for an account that cannot sign in with a password (a Kavita that only
+        takes OIDC): the Auth Key the admin pasted logs in (`{"apiKey": ...}`), the account must be
+        an administrator, and a key of Shelfhold's own is created. The pasted key is not kept.
+        `TargetExchangeFailed`, with a closed `reason`, when any of it is refused."""
+        ...
+
     def revoke(self, *, url: str, username: str, password: str, key: str, key_name: str) -> bool:
         """Delete the old key at Kavita (found by value, else by name); False when not found."""
+
+    def revoke_with_key(self, *, url: str, api_key: str, key: str, key_name: str) -> bool:
+        """`revoke`, signed in with an Auth Key instead of a password."""
 
     def find_key_id(self, *, url: str, username: str, password: str, key: str) -> str | None:
         """The identifier of the key whose **value** is `key` (never found by name); None when

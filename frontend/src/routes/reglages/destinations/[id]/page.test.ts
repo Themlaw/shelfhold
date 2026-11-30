@@ -1,0 +1,133 @@
+import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { client } from '#lib/api/client.gen.ts';
+import Page from './+page.svelte';
+
+const which = vi.hoisted(() => ({ id: 'T1' }));
+vi.mock('$app/state', () => ({ page: { get params() { return { id: which.id }; } } }));
+
+const BASE = 'http://shelfhold.test';
+const KEY = ['synthetic', 'kavita', 'key', '0046'].join('-');
+const server = setupServer();
+const target = (over: Record<string, unknown> = {}) => ({
+  id: 'T1', name: 'kavita', kind: 'kavita', partitioning: 'none', url: 'http://kavita:5000', account: 'reader-admin',
+  key_expires_at: '2027-02-11T09:00:00Z', waiting_state: null, version: '0.9.1', roots: [], shelves: ['Manga'], ...over
+});
+const serve = (targets: unknown[], bindings: unknown[] = []) =>
+  server.use(
+    http.get(`${BASE}/api/v1/targets`, () => HttpResponse.json({ items: targets })),
+    http.get(`${BASE}/api/v1/destinations`, () => HttpResponse.json({ items: bindings }))
+  );
+const problem = (status: number, extra: Record<string, unknown> = {}) =>
+  HttpResponse.json({ type: '/api/v1/problems/x', title: 'Refusé.', status, code: 'x', ...extra }, { status });
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' } as never);
+  client.setConfig({ baseUrl: BASE });
+});
+beforeEach(() => {
+  document.cookie = 'csrf=tok123';
+  which.id = 'T1';
+});
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+describe('Reader sheet', () => {
+  // req: EF-UX-001
+  it('shows where the reader is, its account, when its key ends and which shelves go there', async () => {
+    serve([target()]);
+    render(Page);
+    expect(await screen.findByText('http://kavita:5000')).toBeInTheDocument();
+    expect(screen.getByText('reader-admin')).toBeInTheDocument();
+    expect(screen.getByText(/Étagères envoyées ici : Manga/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir Kavita' })).toHaveAttribute('href', 'http://kavita:5000/settings#clients');
+  });
+
+  // req: EF-UX-001
+  it('rechecks and reconnects', async () => {
+    const calls: string[] = [];
+    serve([target()]);
+    server.use(
+      http.post(`${BASE}/api/v1/targets/T1/recheck`, () => (calls.push('recheck'), HttpResponse.json({ cleared: [], denied: [] }))),
+      http.post(`${BASE}/api/v1/targets/T1/reconnect`, () => (calls.push('reconnect'), HttpResponse.json({ ok: true })))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Revérifier' }));
+    expect(await screen.findByText('Lecteur revérifié.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reconnecter' }));
+    expect(await screen.findByText('Lecteur reconnecté.')).toBeInTheDocument();
+    expect(calls).toEqual(['recheck', 'reconnect']);
+  });
+
+  // req: EF-UX-001, EF-USR-022
+  it('renews the key from a pasted key after the password is asked in place, and wipes it', async () => {
+    let attempts = 0;
+    const bodies: unknown[] = [];
+    serve([target()]);
+    server.use(
+      http.post(`${BASE}/api/v1/targets/T1/rotate-key`, async ({ request }) => {
+        bodies.push(await request.json());
+        return ++attempts === 1
+          ? problem(401, { code: 'reauth_required', reauth_methods: ['password'] })
+          : HttpResponse.json({ ok: true });
+      }),
+      http.post(`${BASE}/api/v1/auth/reauth`, () => HttpResponse.json({ auth_time: 'now', csrf_token: 'tok456' }))
+    );
+    const { container } = render(Page);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Clé Kavita'), KEY);
+    await user.click(screen.getByRole('button', { name: 'Renouveler' }));
+    await user.type(await screen.findByLabelText('Mot de passe'), 'portail');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('La clé a été renouvelée.')).toBeInTheDocument();
+    expect(bodies).toEqual([{ api_key: KEY }, { api_key: KEY }]); // sent again once the session is fresh
+    expect(attempts).toBe(2);
+    expect(container.innerHTML).not.toContain(KEY);
+  });
+
+  // req: EF-UX-001
+  it('renews the key with the account password in the second mode', async () => {
+    let body: unknown = null;
+    serve([target()]);
+    server.use(http.post(`${BASE}/api/v1/targets/T1/rotate-key`, async ({ request }) => ((body = await request.json()), HttpResponse.json({ ok: true }))));
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: /Avec un compte et son mot de passe/ }));
+    await user.type(screen.getByLabelText('Mot de passe Kavita'), 'hunter2');
+    await user.click(screen.getByRole('button', { name: 'Renouveler' }));
+    expect(await screen.findByText('La clé a été renouvelée.')).toBeInTheDocument();
+    expect(body).toEqual({ password: 'hunter2' });
+  });
+
+  // req: EF-UX-001
+  it('offers no key rotation for a folder, and says which folder it is', async () => {
+    serve([target({ kind: 'cwa', url: null, account: null, key_expires_at: null, roots: [{ local: '/library/depot', remote: '/ingest' }] })]);
+    render(Page);
+    expect(await screen.findByText('/library/depot')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Renouveler' })).toBeNull();
+  });
+
+  // req: EF-UX-001
+  it('turns the progress sync of a binding on or off', async () => {
+    let sent: unknown = null;
+    serve([target()], [{ id: 'D1', shelf_name: 'Manga', target_id: 'T1', sync_progress: false, can_sync_progress: true }]);
+    server.use(http.post(`${BASE}/api/v1/destinations/D1/sync-progress`, async ({ request }) => ((sent = await request.json()), HttpResponse.json({ destination_id: 'D1', sync_progress: true }))));
+    render(Page);
+    await userEvent.setup().click(await screen.findByRole('switch'));
+    expect(await screen.findByText('Synchronisation enregistrée.')).toBeInTheDocument();
+    expect(sent).toEqual({ enabled: true });
+  });
+
+  // req: EF-UX-001
+  it('says the reader does not exist, with the way back', async () => {
+    which.id = 'nope';
+    serve([target()]);
+    render(Page);
+    expect(await screen.findByText("Ce lecteur n'existe pas")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Retour aux lecteurs' })).toHaveAttribute('href', '/reglages/destinations');
+  });
+});

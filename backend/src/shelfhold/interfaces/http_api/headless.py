@@ -11,7 +11,7 @@ from contextlib import suppress
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from shelfhold.export.domain.bindings import BindingError
 from shelfhold.headless import (
@@ -61,13 +61,24 @@ class ConfigPatch(BaseModel):
 
 
 class TargetIn(BaseModel):
+    """An account and its password, or (`api_key`) an Auth Key created in Kavita, for a Kavita that
+    takes no password. The key signs in once and is never kept: Shelfhold creates its own."""
+
     kind: str = "kavita"
     name: str = Field(min_length=1)
     url: str = Field(min_length=1)
-    username: str = Field(min_length=1)
-    password: str = Field(min_length=1, repr=False)
+    username: str | None = Field(default=None, min_length=1)
+    password: str | None = Field(default=None, min_length=1, repr=False)
+    api_key: str | None = Field(default=None, min_length=1, repr=False)
     accept_admin_risk: bool = False
     path_map: list[dict[str, str]] | None = None
+
+    @model_validator(mode="after")
+    def _one_way_in(self) -> "TargetIn":
+        by_password = self.username is not None and self.password is not None
+        if by_password == (self.api_key is not None):  # neither, or both
+            raise ValueError("account_or_key_required")
+        return self
 
 
 class NativeFolderIn(BaseModel):
@@ -102,8 +113,21 @@ class Created(BaseModel):
     id: str
 
 
+class SourceTestedOut(BaseModel):
+    """What a look at Suwayomi found; nothing was stored."""
+
+    auth_mode: str  # none, basic_auth or ui_login
+    roles_unverified: bool  # ui_login: the rights of the account cannot be read, the admin vouches
+    blocking_filters: list[str]  # the global update settings that leave out unread series
+
+
+class RolesConfirmed(BaseModel):
+    confirmed: bool  # False: nothing was waiting to be confirmed
+
+
 def _problem(error: HeadlessError) -> ProblemError:
-    return ProblemError(error.code)
+    reason = getattr(error, "reason", None)  # a closed word of the code (`target.exchange_failed`)
+    return ProblemError(error.code, extensions={"reason": reason} if reason else None)
 
 
 def build_headless_router(
@@ -167,7 +191,8 @@ def build_headless_router(
             raise ProblemError("config.invalid_value")
         try:
             added = get_admin().target_add_kavita(
-                name=body.name, url=body.url, username=body.username, password=body.password,
+                name=body.name, url=body.url, username=body.username or "",
+                password=body.password or "", api_key=body.api_key,
                 accept_admin_risk=body.accept_admin_risk, path_map=body.path_map,
                 actor=_actor_of(principal),
             )  # fmt: skip
@@ -292,6 +317,40 @@ def build_headless_router(
             raise _problem(error) from None
         located(response, f"/api/v1/sources/{added.plugin_id}")
         return Created(id=added.plugin_id)
+
+    @router.post("/sources/suwayomi/test")
+    def test_source(
+        body: SourceIn,
+        _principal: Principal = Depends(reserved_action(_SECRET)),  # noqa: B008
+    ) -> SourceTestedOut:
+        """« Tester la connexion »: the look `POST /sources` takes before it adds anything, with
+        nothing added and nothing written in Suwayomi. The account is a secret, so the guard is the
+        one of the secret: a fresh admin session or the host CLI, never a key."""
+        if body.kind != "suwayomi":
+            raise ProblemError("config.invalid_value")
+        try:
+            seen = get_admin().source_test_suwayomi(url=body.url, secret=body.secret)
+        except HeadlessError as error:
+            raise _problem(error) from None
+        return SourceTestedOut(
+            auth_mode=seen.auth_mode,
+            roles_unverified=seen.roles_unverified,
+            blocking_filters=list(seen.blocking_filters),
+        )
+
+    @router.post("/sources/suwayomi/confirm-roles")
+    def confirm_roles(
+        principal: Principal = Depends(reserved_action(_SECRET)),  # noqa: B008
+    ) -> RolesConfirmed:
+        """`source confirm-roles`: the admin vouches that the service account of the Suwayomi it
+        signs in to by its screen has minimal rights (the server shows no role to check). Reserved
+        like the secret of the account (a fresh admin session or the host CLI, never a key) and
+        journaled; `confirmed: false` when nothing was waiting."""
+        try:
+            done = get_admin().source_confirm_roles(actor=_actor_of(principal))
+        except HeadlessError as error:
+            raise _problem(error) from None
+        return RolesConfirmed(confirmed=done)
 
     return router
 

@@ -116,7 +116,7 @@ describe('Réglages : adoption', () => {
   it('test_adoption_screen_without_a_destination_offers_no_action', async () => {
     server.use(state([]));
     render(Page);
-    expect(await screen.findByText(/Aucune destination n'existe encore/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun Kavita n'est connecté/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 

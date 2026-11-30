@@ -10,7 +10,7 @@ import pytest
 
 from shelfhold.headless.adapters import HttpKavitaKeyExchange
 from shelfhold.headless.errors import TargetExchangeFailed
-from shelfhold.infrastructure.fetcher import IntegrationFetcher, LanTargets
+from shelfhold.infrastructure.fetcher import FetchError, IntegrationFetcher, LanTargets
 from shelfhold.plugin_host.adapters.meta.suwayomi.probe import HttpSuwayomiProbe
 from tests.headless_env import KAVITA_KEY, NOW
 
@@ -171,3 +171,137 @@ def test_kavita_exchange_turns_a_blocked_dns_into_a_refusal() -> None:
     with pytest.raises(TargetExchangeFailed):
         exchange.exchange(url="http://kavita.internal:5000", username="u", password="pw-0038",
                           key_name="shelfhold", expires_days=90)  # fmt: skip
+
+
+# -- the Auth Key of a Kavita that takes no password (OIDC only) -----------------------------------
+
+PASTED = "pasted-auth-key-0038"
+BASE = "http://kavita.internal:5000"
+
+
+def _by_key(handler: object, *, clock: bool = True) -> HttpKavitaKeyExchange:
+    return HttpKavitaKeyExchange(
+        lambda _u: _fetcher(httpx2.MockTransport(handler), "kavita.internal", 5000),  # type: ignore[arg-type]
+        clock=(lambda: NOW) if clock else None,
+    )
+
+
+def _kavita(*, admin: bool = True, created: int = 200, login: int = 200) -> object:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.path
+        if path == "/api/Account/login":
+            body = json.loads(request.content)
+            assert set(body) == {"apiKey"}  # the key alone: no account, no password
+            if login != 200 or body["apiKey"] != PASTED:
+                return httpx2.Response(401, json={"title": "Unauthorized"})
+            return httpx2.Response(200, json={"token": "jwt-0038", "username": "reader-admin"})
+        if path == "/api/Users":
+            assert request.headers["authorization"] == "Bearer jwt-0038"
+            return httpx2.Response(200 if admin else 403, json=[])
+        if path == "/api/Account/create-auth-key":
+            if created != 200:
+                return httpx2.Response(created)
+            return httpx2.Response(
+                200, json={"id": 8, "key": KAVITA_KEY, "name": "shelfhold",
+                           "expiresAtUtc": "2027-02-03T12:00:00Z"},
+            )  # fmt: skip
+        if path == "/api/Server/server-info-slim":
+            assert request.headers["x-api-key"] == KAVITA_KEY  # the key of Shelfhold's own
+            return httpx2.Response(200, json={"kavitaVersion": "0.9.1.4"})
+        return httpx2.Response(404)
+
+    return handler
+
+
+def test_kavita_key_logs_in_checks_the_admin_and_creates_the_key_of_its_own() -> None:
+    got = _by_key(_kavita()).exchange_with_key(
+        url=BASE, api_key=PASTED, key_name="shelfhold", expires_days=90
+    )
+    assert got.value == KAVITA_KEY and got.key_id == 8 and got.username == "reader-admin"
+    assert got.version == "0.9.1.4" and PASTED not in repr(got)
+
+
+@pytest.mark.parametrize(
+    ("handler", "reason"),
+    [
+        (_kavita(login=401), "key_refused"),
+        (_kavita(admin=False), "not_admin"),
+        (_kavita(created=403), "key_not_created"),
+    ],
+)
+def test_kavita_key_refusals_carry_a_closed_reason_and_never_the_key(
+    handler: object, reason: str
+) -> None:
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(handler).exchange_with_key(
+            url=BASE, api_key=PASTED, key_name="shelfhold", expires_days=90
+        )
+    assert failed.value.reason == reason and PASTED not in str(failed.value)
+
+
+def test_kavita_key_check_that_does_not_answer_is_a_refusal_not_a_pass() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/Account/login":
+            return httpx2.Response(200, json={"token": "jwt-0038"})
+        return httpx2.Response(500)
+
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(handler).exchange_with_key(
+            url=BASE, api_key=PASTED, key_name="shelfhold", expires_days=90
+        )
+    assert failed.value.reason == "key_refused"
+
+
+def test_kavita_key_on_an_unreachable_address_is_told_so() -> None:
+    def make(_url: str) -> IntegrationFetcher:
+        raise FetchError("blocked")
+
+    with pytest.raises(TargetExchangeFailed) as failed:
+        HttpKavitaKeyExchange(make).exchange_with_key(
+            url=BASE, api_key=PASTED, key_name="shelfhold", expires_days=90
+        )
+    assert failed.value.reason == "unreachable"
+    with pytest.raises(TargetExchangeFailed):
+        HttpKavitaKeyExchange(make).revoke_with_key(
+            url=BASE, api_key=PASTED, key=KAVITA_KEY, key_name="x"
+        )
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "reason"),
+    [
+        (401, {"title": "Password authentication is disabled"}, "password_disabled"),
+        (400, {"message": "Sign in with OIDC"}, "password_disabled"),
+        (401, {"title": "Invalid credentials"}, "password_refused"),
+        (500, {}, "password_refused"),
+    ],
+)
+def test_kavita_password_refused_by_oidc_is_told_apart_from_a_wrong_password(
+    status: int, body: dict[str, str], reason: str
+) -> None:
+    def handler(_request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(status, json=body)
+
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(handler).exchange(
+            url=BASE, username="u", password="pw-0038", key_name="shelfhold", expires_days=90
+        )
+    assert failed.value.reason == reason
+
+
+def test_kavita_revoke_with_key_signs_in_with_the_key_and_deletes_the_old_one() -> None:
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if request.url.path == "/api/Account/login":
+            assert json.loads(request.content) == {"apiKey": PASTED}
+            return httpx2.Response(200, json={"token": "jwt-0038"})
+        if request.url.path == "/api/Account/auth-keys":
+            return httpx2.Response(200, json=[{"id": 9, "key": KAVITA_KEY, "name": "renamed"}])
+        return httpx2.Response(200)
+
+    assert _by_key(handler, clock=False).revoke_with_key(
+        url=BASE, api_key=PASTED, key=KAVITA_KEY, key_name="nope"
+    )
+    assert [r.url.params["authKeyId"] for r in seen if r.method == "DELETE"] == ["9"]
