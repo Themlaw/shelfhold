@@ -35,14 +35,14 @@
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
     <a class="tabbar__item" href={entry.href} aria-current={entry.href === current ? 'page' : undefined}>
       <Icon name={entry.icon} size="lg" />
-      <span>{entry.label}</span>
+      <span class="tabbar__label">{entry.label}</span>
       {#if entry.dot}<span class="tabbar__dot">{formatNumber(entry.dot)}<span class="visually-hidden">{` ${t('ui.toc.waiting')}`}</span></span>{/if}
     </a>
   {/each}
   {#if onmore}
     <button class="tabbar__item" type="button" aria-expanded={moreOpen} aria-haspopup="dialog" onclick={onmore}>
       <Icon name="menu" size="lg" />
-      <span>{moreLabel ?? t('nav.more')}</span>
+      <span class="tabbar__label">{moreLabel ?? t('nav.more')}</span>
     </button>
   {/if}
 </nav>
@@ -75,10 +75,16 @@
     padding: var(--space-2) 0;
     border: 0;
     background: none;
-    font: 500 var(--step--2) / 1.2 var(--font-ui);
+    font: 500 var(--step--1) / 1.2 var(--font-ui);
     color: var(--color-muted);
     text-decoration: none;
     cursor: pointer;
+  }
+  /* a label wraps on several lines when the screen is narrow (a 200 % zoom): the bar grows,
+     it never overlaps itself */
+  .tabbar__label {
+    overflow-wrap: anywhere;
+    text-align: center;
   }
   .tabbar--comfortable .tabbar__item {
     min-height: 48px;
@@ -115,7 +121,8 @@
     border-radius: var(--radius-pill);
     background: var(--color-accent);
     color: var(--color-on-accent);
-    font-size: var(--step--2);
+    font-size: var(--step--1);
+    line-height: 1;
     font-weight: 700;
   }
 </style>

@@ -56,7 +56,7 @@
 
 :root {
   /* -- Type scale: Alegreya Sans has a small eye, the interface is at 16 px -- */
-  --step--2: 0.75rem; /* 12 px: labels of the mobile tab bar */
+  --step--2: 0.75rem; /* 12 px: below the readable floor, never a label a reader must read */
   --step--1: 0.875rem; /* 14 px: meta, captions, folios */
   --step-0: 1rem; /* 16 px: interface */
   --step-05: 1.0625rem; /* 17 px: volume titles */

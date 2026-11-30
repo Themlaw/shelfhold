@@ -111,7 +111,8 @@
   }
   .volume__author {
     margin: 0;
-    font: italic var(--step--1) / 1.3 var(--font-text);
+    /* no italic: an author's name is read, not decorated */
+    font: var(--step--1) / 1.3 var(--font-text);
     color: var(--color-muted);
     white-space: nowrap;
     overflow: hidden;
