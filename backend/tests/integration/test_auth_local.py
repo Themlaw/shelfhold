@@ -400,7 +400,8 @@ def test_login_page_skips_to_the_form_and_the_forgotten_password_says_what_to_do
     assert re.search(r'<a class="skip" href="#login">Aller au contenu</a>', html)
     assert 'id="login"' in html and 'href="#help"' in html and 'id="help"' in html
     assert "Demandez à la personne qui administre la bibliothèque" in html
-    assert "admin reset-password" in html and "shelfhold" not in re.sub(r'href="[^"]*"', "", html.lower())
+    assert "admin reset-password" in html
+    assert "shelfhold" not in re.sub(r'href="[^"]*"', "", html.lower())
     assert "Nom d&#x27;utilisateur" in html or "Nom d'utilisateur" in html
     assert re.search(r"\.help \{[^}]*display: none", css) and ".help:target" in css
 

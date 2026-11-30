@@ -28,7 +28,8 @@ STATES: Final = ("refused", "seen", "stored", "removed")  # what a person looks 
 
 
 _ESCAPE: Final = re.compile(r"\\\\|\\x([0-9a-f]{2})|\\u([0-9a-f]{4})|\\U([0-9a-f]{8})")
-_PRINTABLE: Final = frozenset({"L", "M", "N", "P", "S"})  # letters, marks, numbers, punctuation, symbols
+# letters, marks, numbers, punctuation, symbols
+_PRINTABLE: Final = frozenset({"L", "M", "N", "P", "S"})
 
 
 def readable_path(shown: str) -> str:
@@ -72,7 +73,9 @@ def read_entries(engine: Engine, *, per_state: int = PER_STATE) -> dict[str, Any
             for row in rows:
                 entries.append(
                     {
-                        "path": readable_path(unquote(row.rel_path)), "size": int(row.size), "state": row.state,
+                        "path": readable_path(unquote(row.rel_path)),
+                        "size": int(row.size),
+                        "state": row.state,
                         "reason": row.reason, "first_seen_at": row.first_seen_at,
                         "decided_at": row.decided_at,
                     }

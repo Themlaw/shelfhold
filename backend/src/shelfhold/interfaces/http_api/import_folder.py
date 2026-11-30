@@ -98,7 +98,7 @@ def _message(code: str | None, language: str) -> str | None:
 
 
 def _folder_of(get_ops: Callable[[], OpsServices]) -> str | None:
-    """The folder to import from, or None. A host without the import service answers none, not 500."""
+    """The folder to import from, or None (no import service on this host: none, not 500)."""
     try:
         folder = get_ops().import_folder.folder
     except ExitUnavailableError:

@@ -16,15 +16,22 @@ pytestmark = pytest.mark.req("EF-SRC-012")
 
 @pytest.mark.parametrize(
     "name",
-    ["Petit traité de la sieste.epub", "Le Marché des Brumes.cbz", "進撃の巨人/第1巻.cbz",
-     "Ça 100 % — « ok ».pdf", "Œuvres/Ñandú.cbz", "plain.cbz", "back\\slash x41.cbz"],
+    [
+        "Petit traité de la sieste.epub",
+        "Le Marché des Brumes.cbz",
+        "進撃の巨人/第1巻.cbz",
+        "Ça 100 % — « ok ».pdf",
+        "Œuvres/Ñandú.cbz",
+        "plain.cbz",
+        "back\\slash x41.cbz",
+    ],
 )
 def test_a_name_comes_back_as_written(name: str) -> None:
     assert readable_path(display_path(name)) == name
 
 
 def test_what_is_not_text_stays_an_escape() -> None:
-    for risky in ("a‮b.cbz", "tab\there.cbz", "bad\udce9byte.cbz", "line sep.cbz"):
+    for risky in ("a‮b.cbz", "tab\there.cbz", "bad\udce9byte.cbz", "line\u2028sep.cbz"):
         shown = display_path(risky)
         assert readable_path(shown) == shown  # controls, direction marks, surrogates: still escaped
     assert readable_path("Petit trait\\xe9") == "Petit traité"

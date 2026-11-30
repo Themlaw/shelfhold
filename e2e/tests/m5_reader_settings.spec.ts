@@ -101,15 +101,15 @@ test('test_keyboard_shortcuts_reader', async ({ page }) => {
   await page.keyboard.press('End');
   await expect(status(page)).toHaveText('Page 4 sur 4');
 
-  // ? opens the help, Escape closes it and gives the focus back to the controls
+  // ? opens the help, Escape closes it and gives the focus back to the button that opened it
   await page.keyboard.press('?');
   await expect(page.getByRole('heading', { name: 'Aide du lecteur' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Aide du lecteur' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Quitter la lecture' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Aide du lecteur' })).toBeFocused();
 
   // the tab order of the ADR: the bar, then the pagination; the focus is visible, never trapped
-  // (the focus stands on the first control of the bar: the cycle starts after it and comes back)
+  // (the focus stands on the help button: the cycle starts after it and comes back)
   const stops: string[] = [];
   for (let i = 0; i < 7; i += 1) {
     await page.keyboard.press('Tab');
@@ -130,12 +130,12 @@ test('test_keyboard_shortcuts_reader', async ({ page }) => {
     expect(stop.ring, `the focus ring is visible on ${stop.name}`).toBe(true);
   }
   expect(stops).toEqual([
-    'Réglages de lecture',
-    'Lire hors ligne',
-    'Aide du lecteur',
     'Page précédente',
     'Page suivante',
-    'Quitter la lecture'
+    'Quitter la lecture',
+    'Réglages de lecture',
+    'Lire hors ligne',
+    'Aide du lecteur'
   ]);
 
   // the same book read right to left: the arrows are turned around, the numbers are not
