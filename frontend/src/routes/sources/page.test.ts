@@ -46,7 +46,7 @@ describe('Sources page', () => {
       ])
     );
     render(Page);
-    expect(await screen.findByText('Project Gutenberg')).toBeInTheDocument();
+    expect(await screen.findByText('Project Gutenberg (libre de droits aux États-Unis)')).toBeInTheDocument();
     expect(screen.getByText('Suwayomi')).toBeInTheDocument();
     expect(screen.getByText('Wikisource')).toBeInTheDocument();
     expect(screen.getByText('http://suwayomi:4567')).toBeInTheDocument();

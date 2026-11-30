@@ -517,6 +517,12 @@
     gap: var(--space-2) var(--space-4);
     padding: var(--space-2) 0;
   }
+  .reader a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target);
+    min-width: var(--target);
+  }
   .dest {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;

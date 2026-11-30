@@ -38,12 +38,12 @@ class TargetListOps:
                 )
             ).all()
             shelves: dict[str, list[str]] = {}
-            for row in connection.execute(
+            for link in connection.execute(
                 sa.select(binding.c.target_id, shelf.c.name)
                 .select_from(binding.join(shelf, binding.c.shelf_id == shelf.c.id))
                 .order_by(shelf.c.name)
             ):
-                shelves.setdefault(row.target_id, []).append(row.name)
+                shelves.setdefault(link.target_id, []).append(link.name)
         found: dict[str, dict[str, Any]] = {}
         for row in rows:
             config = row.config if isinstance(row.config, dict) else {}

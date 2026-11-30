@@ -31,7 +31,7 @@ describe('readers helpers', () => {
     expect(readerName('mystery')).toBe('mystery');
     expect(waitingLabel('auth_expired')).toBe('Connexion expirée');
     expect(waitingLabel('something_new')).toBe('À vérifier');
-    expect(sourceName('gutenberg')).toBe('Project Gutenberg');
+    expect(sourceName('gutenberg')).toBe('Project Gutenberg (libre de droits aux États-Unis)');
     expect(sourceName('acme-module')).toBe('acme-module');
     expect(stateTone('degraded')).toBe('danger');
     expect(stateTone('off')).toBe('neutral');

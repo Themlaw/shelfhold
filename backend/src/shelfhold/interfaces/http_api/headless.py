@@ -77,7 +77,7 @@ class TargetIn(BaseModel):
     def _one_way_in(self) -> "TargetIn":
         by_password = self.username is not None and self.password is not None
         if by_password == (self.api_key is not None):  # neither, or both
-            raise ValueError("an account and its password, or a key: one of the two")
+            raise ValueError("account_or_key_required")
         return self
 
 

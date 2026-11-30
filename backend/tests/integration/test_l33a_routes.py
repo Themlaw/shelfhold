@@ -63,7 +63,12 @@ def test_targets_list_names_each_server_and_what_it_keeps_apart(fx: Fixture) -> 
         items["kavita-main"]["partitioning"] == "library"
     )  # Kavita keeps accounts apart by library
     assert items["plain-folder"]["partitioning"] == "none"  # a plain folder keeps nothing apart
-    assert set(items["kavita-main"]) == {"id", "name", "kind", "partitioning"}  # no config, no key
+    # the readers screen adds what is not secret (address, account, expiry, folders), never a key
+    assert set(items["kavita-main"]) == {
+        "id", "name", "kind", "partitioning", "url", "account", "key_expires_at",
+        "waiting_state", "version", "roots", "shelves",
+    }  # fmt: skip
+    assert "api_key" not in done.text and "password" not in done.text
 
 
 @pytest.mark.req("EF-EXP-002", "EF-USR-024")

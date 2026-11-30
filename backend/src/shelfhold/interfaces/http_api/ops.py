@@ -86,7 +86,7 @@ class RotateIn(BaseModel):
     @model_validator(mode="after")
     def _one_way_in(self) -> "RotateIn":
         if (self.password is None) == (self.api_key is None):
-            raise ValueError("a password or a key: one of the two")
+            raise ValueError("password_or_key_required")
         return self
 
 

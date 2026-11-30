@@ -124,7 +124,7 @@ describe('Add a source', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    const sw = await screen.findByRole('switch', { name: /Chercher dans Project Gutenberg pour la famille/ });
+    const sw = await screen.findByRole('switch', { name: /Chercher dans Project Gutenberg.* pour la famille/ });
     expect(screen.queryByRole('switch', { name: /Wikisource/ })).toBeNull();
     expect(screen.getAllByText(/SHELFHOLD_ACTIVE_SOURCES/).length).toBeGreaterThan(0);
     await user.click(sw);
