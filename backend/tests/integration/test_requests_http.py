@@ -152,6 +152,8 @@ def test_a_text_asked_for_is_said_so_by_the_next_search(
         member = client_of(api, "member", "10.0.0.51")
         params = {"scope": "local", "q": "Le Petit Prince"}
         assert member.get(SEARCH, params=params).json()["requested"] is False
+        kid = client_of(api, "kid", "10.0.0.52")  # a child is never told of a text request
+        assert "requested" not in kid.get(SEARCH, params=params).json()
         body = {"target_kind": "free_text", "target_value": "Le Petit Prince"}
         first = api.post(REQUESTS, client=member, json=body)
         assert first.status_code == 201, first.text

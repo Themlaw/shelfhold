@@ -20,6 +20,7 @@ from collections.abc import Callable
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
@@ -61,7 +62,7 @@ class SearchHitOut(BaseModel):
 class SearchOut(BaseModel):
     items: list[SearchHitOut]
     total: int  # the Works the reader may see that match: never more than the pages hold
-    requested: bool = False  # this very text is already a pending request of hers
+    requested: bool = False  # this very text is already a pending request of hers (an adult's)
 
 
 class EditionOut(BaseModel):
@@ -198,7 +199,7 @@ def build_search_router(
         offset: Annotated[int, Query(ge=0)] = 0,
         scope: Literal["local", "all"] = "local",
         cursor: Annotated[str | None, Query(max_length=MAX_CURSOR)] = None,
-    ) -> SearchOut | FederatedOut | FamilyOut:
+    ) -> SearchOut | FederatedOut | FamilyOut | JSONResponse:
         if scope == "all":
             with get_engine().connect() as connection:
                 viewer = reader_scope(connection, principal.user_id)
@@ -221,15 +222,16 @@ def build_search_router(
                 out.requested = get_ops().acquire.text_requested(principal.user_id, q)
             return out
         with get_engine().connect() as connection:
-            found = search_page(
-                connection, q, limit=limit, offset=offset,
-                scope=reader_scope(connection, principal.user_id),
-            )  # fmt: skip
-        return SearchOut(
-            items=[SearchHitOut.of(h) for h in found.hits],
-            total=found.total,
-            requested=not found.hits and get_ops().acquire.text_requested(principal.user_id, q),
-        )
+            viewer = reader_scope(connection, principal.user_id)
+            found = search_page(connection, q, limit=limit, offset=offset, scope=viewer)
+        hits = SearchOut(items=[SearchHitOut.of(h) for h in found.hits], total=found.total)
+        if viewer.kind == "ceiling":
+            # a child asks for no text: her answer to a hidden Work is the one of a search with no
+            # result, with not one key more
+            return JSONResponse(hits.model_dump(mode="json", exclude={"requested"}))
+        if not found.hits:
+            hits.requested = get_ops().acquire.text_requested(principal.user_id, q)
+        return hits
 
     def _family(
         principal: Principal, q: str, limit: int, offset: int, cursor: str | None
