@@ -8,6 +8,7 @@ asks for SQL, and no secret is written anywhere but sealed: not in a log, a plan
 
 from __future__ import annotations
 
+import copy
 import hmac
 import json
 import os
@@ -71,7 +72,9 @@ from shelfhold.headless.errors import (
     InvalidConfigValue,
     ReadOnlyConfigKey,
     ShelfConflict,
+    SourceAddressNotFound,
     SourceAuthModeUnsupported,
+    SourceTimeout,
     SourceUnreachable,
     SourceUpdateFiltersBlocking,
     TargetConflict,
@@ -95,10 +98,11 @@ from shelfhold.headless.ports import (
     ShelfLinkPort,
     SuwayomiProbe,
 )
-from shelfhold.headless.urls import validate_target_url
+from shelfhold.headless.urls import run_within, validate_target_url
 from shelfhold.i18n import t
 from shelfhold.infrastructure.clock import Clock
 from shelfhold.infrastructure.db import write_transaction
+from shelfhold.infrastructure.fetcher import DnsResolutionError
 from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.logging import register_secret_value
 from shelfhold.infrastructure.secrets import registry
@@ -297,6 +301,9 @@ KEEP_CEILING = "keep"  # `shelf_create(max_age="keep")`: link a shelf that exist
 SHELF_SUBPATH_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$"
 
 WAKE_KINDS = ("follow.cycle", "export.run")
+
+# the whole test of a Suwayomi address (name, connection, answer) is given this long, no more
+SUWAYOMI_TEST_DEADLINE_S = 8.0
 
 
 class HeadlessAdmin:
@@ -1017,7 +1024,6 @@ class HeadlessAdmin:
     ) -> tuple[str, str, str | None, str | None]:
         """Look at the server: its address, the way it asks to sign in, the account. Nothing is
         stored. `SourceUnreachable`, `InvalidConfigValue`, `SourceAuthModeUnsupported`."""
-        clean_url = _suwayomi_address(url)
         username: str | None = None
         password: str | None = None
         if secret:
@@ -1029,8 +1035,24 @@ class HeadlessAdmin:
                     f"the Suwayomi password must have at least {MIN_PASSWORD_LENGTH} characters: "
                     "the log scrubber cannot mask a shorter secret"
                 )
+
+        # one probe per call: a look that outlives its deadline finishes on its own copy and can
+        # write nothing into the shared one (the next call would read it)
+        probe = copy.copy(self._suwayomi)
+
+        def look() -> tuple[str, str, bool, list[str]]:
+            address = _suwayomi_address(url)  # resolves a local name: inside the deadline too
+            seen = probe.auth_mode(url=address, username=username, password=password)
+            return address, seen, probe.roles_verified, list(probe.blocking_filters)
+
         try:
-            mode = self._suwayomi.auth_mode(url=clean_url, username=username, password=password)
+            clean_url, mode, verified, blocking = run_within(SUWAYOMI_TEST_DEADLINE_S, look)
+            self._suwayomi.roles_verified = verified
+            self._suwayomi.blocking_filters = blocking
+        except DnsResolutionError:
+            raise SourceAddressNotFound("the address of Suwayomi cannot be found") from None
+        except TimeoutError:
+            raise SourceTimeout("Suwayomi did not answer in time") from None
         except ConnectionError:
             raise SourceUnreachable("Suwayomi cannot be reached at this address") from None
         except PermissionError:  # `ui_login`: the server refuses the account (nothing is stored)

@@ -220,6 +220,7 @@ describe('the reader of images', () => {
     server.use(...serve(publication()));
     render(Page, { props });
     expect(await screen.findByAltText('Page 3 sur 3')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Ouverture du livre en cours/)).toBeNull()); // the page is there
     expect(screen.getByRole('status')).toHaveTextContent('Page 3 sur 3');
     await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(puts).toEqual([]);
@@ -804,6 +805,28 @@ describe('the reader of images', () => {
     render(Page, { props });
     expect(await screen.findByText(/Ouverture du livre en cours/)).toBeInTheDocument();
     await screen.findByAltText('Page 1 sur 3');
+  });
+
+  // req: EF-UX-006
+  it('says the book is opening on a resume too: the saved place is known long before the page is there', async () => {
+    savedPosition = { v: 1, type: 'page', index: 2, count: 3, page: 3 };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get(`${BASE}/content/TICKET/:name`, async () => {
+        await gate; // the first handler that answers wins: the pages wait for the gate
+        return new HttpResponse(new Uint8Array(16), { headers: { 'Content-Type': 'image/jpeg' } });
+      }),
+      ...serve(publication())
+    );
+    render(Page, { props });
+    await waitFor(() => expect(positionAsked).toBeGreaterThan(0));
+    expect(await screen.findByText(/Ouverture du livre en cours/)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 300)); // the saved place is in hand, the bytes are not
+    expect(screen.getByText(/Ouverture du livre en cours/)).toBeInTheDocument();
+    release();
+    await screen.findByAltText('Page 3 sur 3');
+    await waitFor(() => expect(screen.queryByText(/Ouverture du livre en cours/)).toBeNull());
   });
 
   // req: EF-LEC-011

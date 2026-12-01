@@ -76,6 +76,9 @@ export interface ReaderEngine {
   /** An extract has no page after its last one: said once, never a blank page. */
   onEnd(listener: () => void): () => void;
   onError(listener: (error: EngineError) => void): () => void;
+  /** The first page is on the screen (its bytes are there and put in place), said once per opening.
+   * An engine that does not say it is taken to show a page when it gives its first place. */
+  onShown?(listener: () => void): () => void;
   destroy(): void;
 }
 

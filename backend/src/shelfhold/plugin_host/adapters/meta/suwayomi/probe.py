@@ -15,16 +15,13 @@ from shelfhold_sdk.models import AuthBasic
 from shelfhold_sdk.source import AuthRequired
 
 from shelfhold.infrastructure.fetcher import FetchError, GuardedFetcher
+from shelfhold.infrastructure.fetcher.errors import DnsResolutionError
 from shelfhold.plugin_host.adapters.meta.suwayomi.jwt import suwayomi_jwt_fetcher
 from shelfhold.plugin_host.adapters.meta.suwayomi.service import SuwayomiService
 from shelfhold.plugin_host.authflow import AuthInjectingFetcher
 from shelfhold.plugin_host.errors import AuthExpired, AuthModeUnsupported
 
 FetcherFactory = Callable[[str], GuardedFetcher]
-
-# How long the screen waits for a server that does not answer at all: a wrong address must say so
-# within seconds, not after the retries of the fetcher.
-PROBE_TIMEOUT_S = 8.0
 
 
 class HttpSuwayomiProbe:
@@ -42,10 +39,11 @@ class HttpSuwayomiProbe:
             fetcher = self._fetchers(url)
             self.roles_verified = True
             self.blocking_filters = []
-            return asyncio.run(
-                asyncio.wait_for(self._mode(fetcher, url, username, password), PROBE_TIMEOUT_S)
-            )
-        except (FetchError, TimeoutError):
+            # no deadline of its own: the caller gives the whole look ONE (name, connection, answer)
+            return asyncio.run(self._mode(fetcher, url, username, password))
+        except DnsResolutionError:
+            raise  # the name does not resolve: the caller tells it from a server that is slow
+        except FetchError:
             raise ConnectionError("unreachable") from None  # the port's way to say so
 
     def disable_update_filters(

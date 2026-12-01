@@ -30,6 +30,7 @@ from shelfhold.acquisition.public import (
     UnknownSeriesError,
     request_check_job,
 )
+from shelfhold.headless.records import wake_schedule
 from shelfhold.i18n import t
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.schema import acquisition, export
@@ -154,6 +155,9 @@ class FollowOps:
                 ref, requester_user_id=requester_user_id, visibility=visibility, intent=intent
             )
         )
+        # the cycle that brings the chapters is not awaited for a quarter of an hour
+        with write_transaction(self._comp.engine) as connection:
+            wake_schedule(connection, ("follow.cycle",), self._comp.clock.now())
         return {"state": outcome.state, "sent": outcome.sent}
 
     def _require_shelf(self, shelf_id: str | None) -> None:

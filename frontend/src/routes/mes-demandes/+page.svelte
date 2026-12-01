@@ -4,7 +4,7 @@
   import type { RequestOut } from '#lib/api/types.gen.ts';
   import ProblemAlert from '#lib/ui/molecules/ProblemAlert.svelte';
   import RequestItem from '#lib/components/RequestItem.svelte';
-  import { formatNumber, t } from '#lib/i18n/index.ts';
+  import { t } from '#lib/i18n/index.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
@@ -65,7 +65,6 @@
   <PageHead
     title={t('nav.requests')}
     lede={child ? t('requests.lede_child') : t('requests.lede')}
-    folio={loaded && !problem && items.length > 0 ? formatNumber(items.length) : undefined}
   />
 
   {#if !loaded}

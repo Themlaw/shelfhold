@@ -20,6 +20,7 @@ from collections.abc import Callable
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
@@ -61,6 +62,7 @@ class SearchHitOut(BaseModel):
 class SearchOut(BaseModel):
     items: list[SearchHitOut]
     total: int  # the Works the reader may see that match: never more than the pages hold
+    requested: bool = False  # this very text is already a pending request of hers (an adult's)
 
 
 class EditionOut(BaseModel):
@@ -68,12 +70,15 @@ class EditionOut(BaseModel):
     remote_id: str
     title: str
     format: str
+    followed: bool = False  # the series is already followed: a request of the sheet exists
 
     @classmethod
-    def of(cls, edition: FederatedEdition) -> EditionOut:
+    def of(
+        cls, edition: FederatedEdition, followed: frozenset[tuple[str, str]] = frozenset()
+    ) -> EditionOut:
         return cls(
             source_key=edition.source_key, remote_id=edition.remote_id, title=edition.title,
-            format=edition.format,
+            format=edition.format, followed=(edition.source_key, edition.remote_id) in followed,
         )  # fmt: skip
 
 
@@ -93,12 +98,14 @@ class WorkOut(BaseModel):
     external_ids: list[ExternalIdOut]
 
     @classmethod
-    def of(cls, group: FederatedGroup) -> WorkOut:
+    def of(
+        cls, group: FederatedGroup, followed: frozenset[tuple[str, str]] = frozenset()
+    ) -> WorkOut:
         return cls(
             group_id=group.group_id, title=group.title, appended=group.appended,
-            editions=[EditionOut.of(e) for e in group.editions],
+            editions=[EditionOut.of(e, followed) for e in group.editions],
             editions_by_format={
-                fmt: [EditionOut.of(e) for e in found]
+                fmt: [EditionOut.of(e, followed) for e in found]
                 for fmt, found in group.editions_by_format.items()
             },
             external_ids=[ExternalIdOut(provider=p, value=v) for p, v in group.external_ids],
@@ -144,6 +151,7 @@ class FamilyItemOut(BaseModel):
     title: str
     action: Literal["request"]
     request_ref: str  # means nothing outside this host: no source key, no remote id
+    requested: bool = False  # she already asked for this one: the request is waiting
 
 
 class FamilyOut(BaseModel):
@@ -163,11 +171,14 @@ class FederatedOut(BaseModel):
     action: Literal["request"] | None  # nothing to show: the one thing to offer is to ask for it
     formats: list[str]
     next_cursor: str | None
+    requested: bool = False  # nothing found, and this very text is already a pending request
 
     @classmethod
-    def of(cls, page: FederatedPage) -> FederatedOut:
+    def of(
+        cls, page: FederatedPage, followed: frozenset[tuple[str, str]] = frozenset()
+    ) -> FederatedOut:
         return cls(
-            items=[WorkOut.of(g) for g in page.items],
+            items=[WorkOut.of(g, followed) for g in page.items],
             searched_in=[SearchedInOut.of(r) for r in page.searched_in],
             state=page.state,  # type: ignore[arg-type]
             action=page.action,  # type: ignore[arg-type]
@@ -188,7 +199,7 @@ def build_search_router(
         offset: Annotated[int, Query(ge=0)] = 0,
         scope: Literal["local", "all"] = "local",
         cursor: Annotated[str | None, Query(max_length=MAX_CURSOR)] = None,
-    ) -> SearchOut | FederatedOut | FamilyOut:
+    ) -> SearchOut | FederatedOut | FamilyOut | JSONResponse:
         if scope == "all":
             with get_engine().connect() as connection:
                 viewer = reader_scope(connection, principal.user_id)
@@ -206,16 +217,21 @@ def build_search_router(
                 raise ProblemError("validation_failed")
             with refusals():
                 page = get_ops().acquire.federated_search(q, owner=principal.user_id, cursor=cursor)
-            return FederatedOut.of(page)
+            out = FederatedOut.of(page, get_ops().acquire.followed_keys(page))
+            if not page.items and page.action == "request":
+                out.requested = get_ops().acquire.text_requested(principal.user_id, q)
+            return out
         with get_engine().connect() as connection:
-            found = search_page(
-                connection, q, limit=limit, offset=offset,
-                scope=reader_scope(connection, principal.user_id),
-            )  # fmt: skip
-        return SearchOut(
-            items=[SearchHitOut.of(h) for h in found.hits],
-            total=found.total,
-        )
+            viewer = reader_scope(connection, principal.user_id)
+            found = search_page(connection, q, limit=limit, offset=offset, scope=viewer)
+        hits = SearchOut(items=[SearchHitOut.of(h) for h in found.hits], total=found.total)
+        if viewer.kind == "ceiling":
+            # a child asks for no text: her answer to a hidden Work is the one of a search with no
+            # result, with not one key more
+            return JSONResponse(hits.model_dump(mode="json", exclude={"requested"}))
+        if not found.hits:
+            hits.requested = get_ops().acquire.text_requested(principal.user_id, q)
+        return hits
 
     def _family(
         principal: Principal, q: str, limit: int, offset: int, cursor: str | None
@@ -232,9 +248,13 @@ def build_search_router(
                     scope=reader_scope(connection, principal.user_id),
                 )  # fmt: skip
             local = [SearchHitOut.of(h) for h in found.hits]
+        asked = get_ops().acquire.family_requested(principal.user_id, page)
         return FamilyOut(
             items=[
-                FamilyItemOut(title=r.title, action=r.action, request_ref=r.request_ref)
+                FamilyItemOut(
+                    title=r.title, action=r.action, request_ref=r.request_ref,
+                    requested=r.request_ref in asked,
+                )
                 for r in page.items
             ],
             local=local, state=page.state, next_cursor=page.next_cursor,

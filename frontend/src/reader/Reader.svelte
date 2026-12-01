@@ -101,6 +101,8 @@
   let badAddress = $state(false); // the address names no book (`/lire/1`): nothing is asked of the server
   let view = $state<PublicationView | null>(null);
   let at = $state<Locator | null>(null);
+  // the first page is on the screen: a place known from the saved position is not a page shown yet
+  let shown = $state(false);
   let finished = $state(false);
   let failed = $state<'load' | 'display' | null>(null);
   let offline = $state(false); // read from a copy kept on this device
@@ -155,7 +157,7 @@
   const progress = $derived(
     !at ? 0 : at.type === 'page' ? (at.count > 0 ? (at.index + 1) / at.count : 0) : at.totalProgression
   );
-  const loading = $derived(!at && !failed);
+  const loading = $derived((!at || !shown) && !failed);
   // a chapter of a series ends a chapter, a lone book ends the book
   const chapterOfSeries = $derived(carrierType === 'unit' && !!view?.editionId);
   // the end of the chapter: a book of pages says it, an EPUB is at its end near the last line
@@ -262,12 +264,15 @@
     for (const stop of stops) stop();
     engine?.destroy();
     engine = found;
+    shown = false;
     stops = [
       engine.onLocator((locator) => {
         at = locator;
+        if (locator.type === 'cfi') shown = true; // an EPUB gives its place once a page is drawn
         finished = false;
         if (moved) sender?.push(locator);
       }),
+      engine.onShown?.(() => (shown = true)) ?? (() => undefined),
       engine.onEnd(() => {
         finished = true;
         endedAt = Date.now();

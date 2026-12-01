@@ -16,10 +16,17 @@ export type DeliveryResult =
   | { kind: 'nothing_empty' } // the library holds no downloaded book at all
   | { kind: 'nothing_new' }; // books exist, none was left to send
 
-/** The outcome once the follow-up time is over, or `null` while a send may still be coming. */
-export function deliveryResult(before: DeliveryFacts, after: DeliveryFacts, over: boolean): DeliveryResult | null {
+/** The outcome, or `null` while a send may still be coming. A count that moves is not an answer:
+ * the files arrive a few at a time, so the figure is given once two readings in a row are equal
+ * (`previous` is the count of the reading before this one), or when the follow-up time is over. */
+export function deliveryResult(
+  before: DeliveryFacts,
+  after: DeliveryFacts,
+  over: boolean,
+  previous: number | null = null
+): DeliveryResult | null {
   const count = after.sent - before.sent;
-  if (count > 0) return { kind: 'sent', count };
+  if (count > 0) return over || previous === after.sent ? { kind: 'sent', count } : null;
   if (!over) return null;
   return after.held === 0 ? { kind: 'nothing_empty' } : { kind: 'nothing_new' };
 }

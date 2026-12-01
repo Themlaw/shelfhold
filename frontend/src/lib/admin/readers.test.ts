@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cwaCompose, folderMap, openLink, readerName, waitingLabel } from './readers.ts';
+import { cwaCompose, folderMap, openLink, readerName, targetLabel, waitingLabel } from './readers.ts';
 import { sourceName, stateTone } from './sources.ts';
 
 describe('readers helpers', () => {
@@ -23,6 +23,13 @@ describe('readers helpers', () => {
   it('shows the compose block of the ingestion folder', () => {
     expect(cwaCompose('/library/depot')).toContain('./depot-cwa:/library/depot');
     expect(cwaCompose('')).toContain('/library/depot');
+  });
+
+  // req: EF-UX-001
+  it('titles a reader by its own label, not by the lower-case word the server gave it', () => {
+    expect(targetLabel({ name: 'kavita', kind: 'kavita' })).toBe('Kavita');
+    expect(targetLabel({ name: 'Kavita', kind: 'kavita' })).toBe('Kavita');
+    expect(targetLabel({ name: 'Salon', kind: 'kavita' })).toBe('Salon'); // a name chosen stays
   });
 
   // req: EF-UX-001

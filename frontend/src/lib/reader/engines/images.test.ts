@@ -70,6 +70,32 @@ afterEach(() => {
 });
 
 describe('the image engine', () => {
+  // req: EF-UX-006
+  it('says once that the first page is on the screen, after its bytes came and not before', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const b = bench();
+    const slow = vi.fn<typeof fetch>(async (input, init) => {
+      await gate;
+      return b.fetcher(input, init);
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const engine = createImageEngine({ fetch: slow, createObjectURL: b.createObjectURL, revokeObjectURL: b.revokeObjectURL });
+    const shown = vi.fn();
+    engine.onShown?.(shown);
+    await engine.open(publication(), host);
+    engine.goTo({ v: 1, type: 'page', index: 6, count: 10 }); // resumed far in: the place is known at once
+    await flush();
+    expect(shown).not.toHaveBeenCalled(); // the place is said, the page is not there
+    release();
+    await flush();
+    expect(shown).toHaveBeenCalledTimes(1);
+    engine.next();
+    await flush();
+    expect(shown).toHaveBeenCalledTimes(1); // once per opening
+  });
+
   // req: EF-LEC-001
   it('reader emits a locator on page turn', async () => {
     const { engine, seen } = await opened(publication());

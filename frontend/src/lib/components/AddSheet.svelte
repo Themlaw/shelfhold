@@ -52,6 +52,8 @@
   let estimateToken = 0;
   let confirmed = $state(false);
   let busy = $state(false);
+  // the series is followed: the sheet has done its work, the one thing left is to close it
+  let done = $state(false);
   let actionProblem = $state<ProblemView | null>(null);
   let statusMessage = $state<string | null>(null);
   let spaceRefusal = $state<{ estimated: number; free: number; reserve: number } | null>(null);
@@ -174,7 +176,14 @@
         return;
       }
       const state = (data as { state: string }).state;
-      statusMessage = state === 'in_progress' ? t('add.in_progress') : t('add.added');
+      const shelfName = shelves.find((shelf) => shelf.id === selectedShelf)?.name;
+      statusMessage =
+        state === 'in_progress'
+          ? t('add.in_progress')
+          : shelfName
+            ? t('add.added_shelf', { shelf: shelfName })
+            : t('add.added');
+      done = true;
       onadded(state);
     } finally {
       busy = false;
@@ -325,7 +334,11 @@
     {#if estimateProblem}
       <p class="why-off" role="status">{t('add.disabled_estimate')}</p>
     {/if}
-    <Button variant="primary" loading={busy} disabled={!canAdd || busy} onclick={add}>{t('add.submit')}</Button>
+    {#if done}
+      <Button variant="primary" onclick={onclose}>{t('add.done')}</Button>
+    {:else}
+      <Button variant="primary" loading={busy} disabled={!canAdd || busy} onclick={add}>{t('add.submit')}</Button>
+    {/if}
   {/snippet}
 </Dialog>
 
