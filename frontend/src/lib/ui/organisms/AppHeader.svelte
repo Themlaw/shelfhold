@@ -59,7 +59,7 @@
     ...(user && canChangePassword ? [{ label: t('nav.password'), icon: 'lock', href: '/compte/mot-de-passe' } as MenuItem] : []),
     ...(user && user.role !== 'child' ? [{ label: t('nav.trackers'), icon: 'shield', href: '/compte/trackers' } as MenuItem] : []),
     { kind: 'separator' },
-    { label: t('ui.account.sign_out'), icon: 'logout', onselect: () => onsignout?.() }
+    { label: user?.role === 'child' ? t('ui.account.sign_out_child') : t('ui.account.sign_out'), icon: 'logout', onselect: () => onsignout?.() }
   ]);
 </script>
 

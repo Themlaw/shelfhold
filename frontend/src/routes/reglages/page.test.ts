@@ -71,14 +71,14 @@ describe('Réglages', () => {
     as('child');
     refuse();
     render(Page);
-    await screen.findByRole('link', { name: /Apparence/ });
-    expect(screen.getByRole('link', { name: /Notifications/ })).toBeInTheDocument();
+    await screen.findByRole('link', { name: /Clair ou sombre/ }); // her words, not « Apparence »
+    expect(screen.getByRole('link', { name: /Me prévenir/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Kavita/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /fournisseur/i })).toBeNull();
     expect(screen.queryByRole('heading', { level: 2, name: /hors de votre portée/ })).toBeNull();
     expect(screen.getAllByRole('link')).toHaveLength(2);
     // r3: told in her words what is hers here, and that the rest is the parents'
-    expect(screen.getByText(/Ici, tu choisis l’apparence et les notifications/)).toBeInTheDocument();
+    expect(screen.getByText(/Ici, tu choisis si l’écran est clair ou sombre, et quand on te prévient/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/administrat|instance|[Vv]ous/);
   });
 

@@ -75,7 +75,7 @@ describe('table of contents by role (EF-UX-005)', () => {
       'Bibliothèque',
       'Sélections enregistrées',
       'Collections',
-      'Mes favoris et séries suivies',
+      'Mes favoris et mis de côté',
       'Chercher',
       'Mes demandes',
       'Copies hors ligne',
@@ -97,7 +97,7 @@ describe('table of contents by role (EF-UX-005)', () => {
       'Bibliothèque',
       'Sélections enregistrées',
       'Collections',
-      'Mes favoris et séries suivies',
+      'Mes favoris et mis de côté',
       'Chercher',
       'Mes demandes',
       'Copies hors ligne',
@@ -120,7 +120,7 @@ describe('table of contents by role (EF-UX-005)', () => {
   // req: EF-UX-005
   it('a child reads and asks: no selections, collections, devices nor account pages', () => {
     shell(MEMBER, { name: 'Louise', role: 'child' });
-    expect(contents()).toEqual(['Accueil', 'Bibliothèque', 'Mes favoris', 'Chercher', 'Mes demandes', 'Livres sans Internet']);
+    expect(contents()).toEqual(['Accueil', 'Bibliothèque', 'Mes favoris', 'Chercher', 'Mes demandes', 'Livres sans réseau']);
   });
 
   // req: EF-USR-006, EF-UX-005
@@ -225,7 +225,9 @@ describe('table of contents by role (EF-UX-005)', () => {
     const title = screen.getByRole('heading', { level: 1 });
     const to = (path: string) => ({ url: new URL(path, 'http://x.test') });
     for (const hook of hooks) hook({ type: 'enter', from: null, to: to('/') });
-    expect(title).not.toHaveFocus(); // the first load
+    expect(title).toHaveFocus(); // the first load too (after the reader, a full load): the title, outlined
+    expect(title).toHaveAttribute('data-landed', 'true');
+    title.blur();
     for (const hook of hooks) hook({ type: 'link', from: to('/chercher'), to: to('/chercher?q=a') });
     expect(title).not.toHaveFocus(); // the same page
     for (const hook of hooks) hook({ type: 'link', from: to('/'), to: to('/compte') });
@@ -327,7 +329,7 @@ describe('sign out (EF-USR-021)', () => {
       const user = userEvent.setup();
       const { unmount } = shell(role === 'admin' ? ADMIN : MEMBER, { name: 'Camille', role });
       await user.click(screen.getByRole('button', { name: /^Compte de Camille/ }));
-      expect(await menuItem('menuitem', 'Se déconnecter')).toHaveAttribute('role', 'menuitem');
+      expect(await menuItem('menuitem', role === 'child' ? 'Quitter' : 'Se déconnecter')).toHaveAttribute('role', 'menuitem');
       await user.keyboard('{Escape}');
       unmount();
     }

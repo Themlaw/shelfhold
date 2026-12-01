@@ -79,6 +79,7 @@
         {marks.followed ? tFor(child, word('work.follow_remove')) : tFor(child, word('work.follow_add'))}
       </Button>
     </div>
+    <p class="marks__hint">{tFor(child, 'work.favorite_hint')}</p>
     <p class="marks__hint">{tFor(child, word('work.follow_hint'))}</p>
     {#if failed}
       <Alert tone="danger" title={child ? t('work.marks_failed_child') : t('work.marks_failed')} live="assertive" />

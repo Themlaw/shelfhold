@@ -133,12 +133,17 @@
             {#each house.children as kid (kid.username)}
               <li>
                 <div>
-                  <strong>{kid.username}</strong>
                   <p class="hint">
-                    {t('account.house_child', { works: kid.works })}
-                    {#if kid.max_age_rating !== null}
-                      {t('account.house_child_age', { age: t(kid.max_age_rating >= 99 ? 'age.x' : (`age.${kid.max_age_rating}` as MessageKey)) })}
-                    {/if}
+                    {t('account.house_child', {
+                      name: kid.username,
+                      works: kid.works,
+                      limit:
+                        kid.max_age_rating === null
+                          ? ''
+                          : kid.max_age_rating === 0
+                            ? t('account.house_limit_all')
+                            : t('account.house_limit', { age: t(kid.max_age_rating >= 99 ? 'age.x' : (`age.${kid.max_age_rating}` as MessageKey)) })
+                    })}
                   </p>
                 </div>
               </li>

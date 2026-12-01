@@ -17,7 +17,7 @@
   import { offlineStore } from '#lib/offline/runtime.ts';
   import { createQueueingPut } from '#lib/offline/sync.ts';
   import type { PositionIn, PublicationOut } from '#lib/api/types.gen.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t, tFor } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import { readerDeviceId } from '#lib/reader/device.ts';
@@ -52,8 +52,12 @@
   import Progress from '#lib/ui/atoms/Progress.svelte';
   import Radio from '#lib/ui/atoms/Radio.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
+  import Spinner from '#lib/ui/atoms/Spinner.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import ErrorState, { type ErrorKind } from '#lib/ui/molecules/ErrorState.svelte';
+
+  /** After the end of a chapter is said, a tap on the page waits this long before it goes on. */
+  const END_PAUSE_MS = 700;
 
   const DIRECTIONS: Record<ReadingDirection, 'reader.direction_ltr' | 'reader.direction_rtl' | 'reader.direction_webtoon'> = {
     ltr: 'reader.direction_ltr',
@@ -106,7 +110,9 @@
   let help = $state(false); // the list of the shortcuts
   let pending = $state<PendingSetting | null>(null); // a change asked its portée
   let nextUnit = $state<string | null>(null); // the chapter that follows this one, looked for at the end of it
-  let short = $state(false); // a short window (200 % zoom): the page fills the width
+  let seriesTitle = $state<string | null>(null); // the title of the series, so that « Tome 1 » is never alone
+  let hintGone = $state(false); // the reminder of the sens of reading is shown until the first page turn
+  let endedAt = 0; // when the end of the chapter was said: a tap that comes right after it is the same tap
   let engine: ReaderEngine | null = null;
   let sender: PositionSender | null = null;
   let stops: (() => void)[] = [];
@@ -125,7 +131,15 @@
   const direction = $derived(
     view ? (view.kind === 'pages' ? effectiveDirection(view, settings) : view.readingDirection) : 'ltr'
   );
-  const fit = $derived(effectiveFit(settings, short));
+  const fit = $derived(effectiveFit(settings));
+  const child = $derived(role === 'child');
+  // « Tome 1 » says nothing out of its series: the title of the page, and the one a screen reader
+  // reads, start from the series
+  const heading = $derived(
+    view && seriesTitle && !view.title.includes(seriesTitle) ? `${seriesTitle} · ${view.title}` : (view?.title ?? null)
+  );
+  // a book read from the right: its arrows and its halves are turned around, which is said
+  const rtlPages = $derived(view?.kind === 'pages' && direction === 'rtl');
   const status = $derived(
     !at
       ? ''
@@ -142,6 +156,8 @@
     !at ? 0 : at.type === 'page' ? (at.count > 0 ? (at.index + 1) / at.count : 0) : at.totalProgression
   );
   const loading = $derived(!at && !failed);
+  // a chapter of a series ends a chapter, a lone book ends the book
+  const chapterOfSeries = $derived(carrierType === 'unit' && !!view?.editionId);
   // the end of the chapter: a book of pages says it, an EPUB is at its end near the last line
   const atEnd = $derived(finished || (at?.type === 'cfi' && at.totalProgression >= 0.98));
   const nextAddress = $derived(
@@ -171,6 +187,7 @@
   );
 
   function quit(): void {
+    void sender?.flush(); // the place is sent before the page is left, not only by the page hiding
     navigate(leaveTo);
   }
 
@@ -251,7 +268,10 @@
         finished = false;
         if (moved) sender?.push(locator);
       }),
-      engine.onEnd(() => (finished = true)),
+      engine.onEnd(() => {
+        finished = true;
+        endedAt = Date.now();
+      }),
       engine.onError((e) => (failed = e.kind === 'undisplayable' ? 'display' : 'load'))
     ];
     await engine.open({ ...view, readingDirection: direction }, host);
@@ -310,6 +330,16 @@
       return;
     }
     view = toView(data);
+    // the words of the help depend on who reads, and a chapter reads better with its series: neither
+    // holds the book back
+    void loadMe().then(({ data: mine }) => (role = mine?.role ?? role)).catch(() => undefined);
+    if (view.workId && !offline) {
+      void workSheet({ path: { work_id: view.workId } })
+        .then(({ data: sheet }) => {
+          if (!left && sheet?.title) seriesTitle = sheet.title;
+        })
+        .catch(() => undefined);
+    }
     profile ??= await activeProfileId();
     const send = (body: PositionIn) =>
       readerPutPosition({
@@ -352,6 +382,7 @@
       return;
     }
     moved = true;
+    hintGone = true;
     if (action === 'next') engine?.next();
     else engine?.previous();
   }
@@ -359,6 +390,7 @@
   function turnTo(index: number): void {
     if (!view || view.kind !== 'pages') return;
     moved = true;
+    hintGone = true;
     engine?.goTo({ v: 1, type: 'page', index, count: view.pages.length });
   }
 
@@ -436,7 +468,11 @@
     const box = target.getBoundingClientRect();
     if (box.width <= 0) return;
     const right = event.clientX - box.left >= box.width / 2;
-    turn(right === (direction !== 'rtl') ? 'next' : 'previous');
+    const action = right === (direction !== 'rtl') ? 'next' : 'previous';
+    // the last page was just said to be the end: a second tap of the same gesture does not go on to
+    // the next chapter, the sentence has to be read first (the arrow and the button are explicit)
+    if (action === 'next' && atEnd && nextAddress && Date.now() - endedAt < END_PAUSE_MS) return;
+    turn(action);
   }
 
   function onKey(event: KeyboardEvent): void {
@@ -494,12 +530,6 @@
     void open();
     window.addEventListener('pagehide', leave);
     window.addEventListener('scroll', scrolled, { passive: true, once: true });
-    const query = typeof matchMedia === 'function' ? matchMedia('(max-height: 30rem)') : null;
-    if (!query) return;
-    short = query.matches;
-    const follow = (event: MediaQueryListEvent) => (short = event.matches);
-    query.addEventListener('change', follow);
-    return () => query.removeEventListener('change', follow);
   });
 
   onDestroy(() => {
@@ -517,7 +547,7 @@
 <svelte:window onkeydown={onKey} />
 
 <svelte:head>
-  <title>{view?.title ?? t('reader.loading')}</title>
+  <title>{heading ?? t('reader.loading')}</title>
 </svelte:head>
 
 <main class="reader" data-direction={direction}>
@@ -616,7 +646,7 @@
     <header class="bar" bind:this={toolbar} role="group" aria-label={t('reader.toolbar')}>
       <IconButton icon="left" label={t('reader.close')} onclick={quit} />
       <div class="bar__title">
-        <h1>{view?.title ?? t('reader.loading')}</h1>
+        <h1>{heading ?? t('reader.loading')}</h1>
       </div>
       {#if isExcerpt}<Badge tone="accent" icon="eye">{t('reader.excerpt_badge')}</Badge>{/if}
       {#if offline}<Badge icon="offline">{t('reader.offline_badge')}</Badge>{/if}
@@ -645,6 +675,12 @@
     </header>
     <!-- said once to a screen reader, shown nowhere: the keys are in the help -->
     <p class="visually-hidden" id="reader-keys">{t('reader.keys')}</p>
+    {#if rtlPages && !hintGone}
+      <p class="direction-hint" role="status" data-reader-direction>
+        <Icon name="left" />
+        {tFor(child, 'reader.direction_hint')}
+      </p>
+    {/if}
     {#if failed}
       <div class="notice">
         <Alert tone="danger" live="assertive" title={failed === 'display' ? t('reader.page_undisplayable') : t('reader.page_failed')} />
@@ -652,7 +688,10 @@
     {/if}
     <div class="stage" data-surface="paper">
       {#if loading}
-        <div class="loading" aria-hidden="true"><Skeleton shape="block" /></div>
+        <div class="loading">
+          <div aria-hidden="true"><Skeleton shape="block" /></div>
+          <p class="loading__text" role="status"><Spinner size="sm" /> {t('reader.opening')}</p>
+        </div>
       {/if}
       <!-- a touch or a click on a page turns it; the keyboard and the buttons below do the same -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -692,7 +731,7 @@
             <!-- beside the folio, never above the buttons: at 200 % a line more pushed them off the screen -->
             <p class="end" data-reader-end>
               <Icon name="check" />
-              {isExcerpt ? t('reader.end_of_excerpt') : t('reader.end_of_book')}
+              {isExcerpt ? t('reader.end_of_excerpt') : nextAddress || chapterOfSeries ? t('reader.end_of_chapter') : t('reader.end_of_book')}
             </p>
           {/if}
           {#if atEnd && nextAddress}
@@ -775,15 +814,24 @@
           <h2 id="reader-help-title">{t('reader.help')}</h2>
           <IconButton icon="x" label={t('reader.close_help')} onclick={() => void closeSheets()} />
         </div>
-        <ul class="keys">
-          <li>{t('reader.help_touch')}</li>
-          <li>{t('reader.help_buttons')}</li>
-          <li>{t('reader.help_width')}</li>
-          <li>{t('reader.help_turn')}</li>
-          <li>{t('reader.help_bounds')}</li>
-          <li>{t('reader.help_leave')}</li>
-          <li>{t('reader.help_help')}</li>
-        </ul>
+        {#if child}
+          <ul class="keys">
+            <li>{rtlPages ? t('reader.help_touch_rtl_child') : t('reader.help_touch_child')}</li>
+            <li>{t('reader.help_buttons_child')}</li>
+            <li>{t('reader.help_leave_child')}</li>
+          </ul>
+        {:else}
+          <ul class="keys">
+            <li>{t('reader.help_touch')}</li>
+            <li>{view?.kind === 'pages' ? t('reader.help_buttons') : t('reader.help_buttons_epub')}</li>
+            {#if view?.kind === 'pages'}<li>{t('reader.help_width')}</li>{/if}
+            {#if view?.kind === 'pages'}<li>{t('reader.help_direction')}</li>{/if}
+            <li>{t('reader.help_turn')}</li>
+            <li>{t('reader.help_bounds')}</li>
+            <li>{t('reader.help_leave')}</li>
+            <li>{t('reader.help_help')}</li>
+          </ul>
+        {/if}
       </div>
     {/if}
   {/if}
@@ -881,6 +929,29 @@
     place-items: center;
     pointer-events: none;
   }
+  .loading {
+    align-content: center;
+    justify-items: center;
+    gap: var(--space-3);
+  }
+  .loading__text {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-muted);
+  }
+  .direction-hint {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface-chrome);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    color: var(--color-muted);
+    font-size: var(--step--1);
+  }
   .loading :global(.skeleton) {
     width: min(100%, 26rem);
     aspect-ratio: 2 / 3;
@@ -900,6 +971,13 @@
   .pages :global([data-reader-page] img) {
     max-height: calc(100dvh - 11rem);
     object-fit: contain;
+  }
+  /* a short window (200 % zoom): the bars scroll away, the page still fits whole in what is left */
+  @media (max-height: 30rem) {
+    .pages :global([data-reader-page]),
+    .pages :global([data-reader-page] img) {
+      max-height: calc(100dvh - 5rem);
+    }
   }
   /* the comfort setting of the reader: a page may fill the width of the screen */
   .pages[data-fit='width'] :global([data-reader-page]) {

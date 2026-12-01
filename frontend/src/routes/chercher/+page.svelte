@@ -257,7 +257,7 @@
 
   <div class="query">
     <div class="query__bar">
-      <SearchBar bind:value={query} label={t('search.query_label')} size="lg" focusOnOpen onsearch={() => void doSearch(false)} />
+      <SearchBar bind:value={query} label={t('search.query_label')} size="lg" shortcut onsearch={() => void doSearch(false)} />
     </div>
     <Button variant="primary" size="lg" icon="search" onclick={() => void doSearch(false)}>{t('search.submit')}</Button>
   </div>

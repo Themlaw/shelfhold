@@ -18,7 +18,7 @@
   } from '#lib/themes/index.ts';
   import { detectLanguage, setUiLanguage, t } from '#lib/i18n/index.ts';
   import { barredForChild, currentPlace, roleOf, tabBarPlaces, tableOfContents } from '#lib/nav.ts';
-  import { land, landOnTitle, titleOf } from '#lib/focus.ts';
+  import { land, landOnPage, titleOf } from '#lib/focus.ts';
   import ChildBarrier from '#lib/components/ChildBarrier.svelte';
   import { csrfToken } from '#lib/passkeys.ts';
   import { translateValidation } from '#lib/validation.ts';
@@ -128,13 +128,14 @@
   afterNavigate((navigation) => {
     if (navigation?.to?.url) pathname = navigation.to.url.pathname;
     sheet = false;
-    // a new page: the focus goes to its title (not for the first load, nor for a change of the
-    // query of the same page, which must not take the focus from what is being typed)
+    // a new page, or the first load (after the reader, a full page load): the focus goes to its
+    // title, outlined; not for a change of the query of the same page, which must not take the focus
+    // from what is being typed
     stopWaiting();
-    const screen = document.getElementById('contenu');
-    if (screen && navigation?.type !== 'enter' && navigation?.from && navigation.to && navigation.from.url.pathname !== navigation.to.url.pathname) {
-      stopWaiting = landOnTitle(screen);
-    }
+    const moved =
+      navigation?.type === 'enter' ||
+      (navigation?.from && navigation.to && navigation.from.url.pathname !== navigation.to.url.pathname);
+    if (moved) stopWaiting = landOnPage();
   });
   const current = $derived.by(() => {
     const places = groups.flatMap((group) => group.items);

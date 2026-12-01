@@ -170,10 +170,9 @@ describe('Sheet of a book', () => {
     serve('member', sheet(), [unit('U1', true)]);
     render(Page);
     expect(await screen.findByRole('link', { name: 'Lire' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Garder sous la main' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Mettre de côté' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Chapitres' })).toBeNull();
     expect(screen.queryByText('Chapitres')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Suivre cette série' })).toBeNull();
   });
 
   // req: EF-USR-015
@@ -282,8 +281,8 @@ describe('Sheet of a book', () => {
     render(Page);
     await user.click(await screen.findByRole('button', { name: 'Ajouter aux favoris' }));
     expect(await screen.findByRole('button', { name: 'Retirer des favoris' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Suivre cette série' }));
-    expect(await screen.findByRole('button', { name: 'Ne plus suivre cette série' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mettre de côté' }));
+    expect(await screen.findByRole('button', { name: 'Ne plus mettre de côté' })).toBeInTheDocument();
     expect(stored).toEqual([{ favorite: true }, { followed: true }]);
     await user.click(screen.getByRole('button', { name: 'Retirer des favoris' }));
     expect(await screen.findByRole('button', { name: 'Ajouter aux favoris' })).toBeInTheDocument();
@@ -291,14 +290,15 @@ describe('Sheet of a book', () => {
   });
 
   // req: EF-USR-007
-  it('explains « Suivre » in a sentence, and answers each click with a notice that points to the favourites page', async () => {
+  it('tells the two marks apart in a sentence each, and answers each click with a notice that points to the favourites page', async () => {
     serve('member', sheet());
     const user = userEvent.setup();
     render(Page);
-    expect(await screen.findByText(/Suivre une série la garde sous la main dans « Mes favoris et séries suivies »/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Suivre cette série' }));
-    await screen.findByRole('button', { name: 'Ne plus suivre cette série' });
-    expect(notices.current).toMatchObject({ title: 'Série suivie', action: { label: 'Voir mes favoris', href: '/favoris' } });
+    expect(await screen.findByText(/« Mettre de côté » garde la série sous la main pour plus tard/)).toBeInTheDocument();
+    expect(screen.getByText('« Ajouter aux favoris » marque les livres que vous aimez.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mettre de côté' }));
+    await screen.findByRole('button', { name: 'Ne plus mettre de côté' });
+    expect(notices.current).toMatchObject({ title: 'Série mise de côté', action: { label: 'Voir mes favoris', href: '/favoris' } });
     await user.click(screen.getByRole('button', { name: 'Ajouter aux favoris' }));
     await screen.findByRole('button', { name: 'Retirer des favoris' });
     expect(notices.current?.title).toBe('Ajouté à vos favoris');
@@ -311,12 +311,12 @@ describe('Sheet of a book', () => {
     const user = userEvent.setup();
     render(Page);
     expect(await screen.findByRole('button', { name: 'Retirer des favoris' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Suivre cette série' })).toBeNull();
-    expect(screen.getByText('Les séries que tu gardes t’attendent dans « Mes favoris ».')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mettre de côté' })).toBeNull(); // her words are not an adult's
+    expect(screen.getByText('« Garder pour plus tard » met la série de côté. Tu la retrouves dans « Mes favoris ».')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/suivi|Suivre/);
-    await user.click(screen.getByRole('button', { name: 'Garder cette série' }));
-    expect(await screen.findByRole('button', { name: 'Ne plus garder cette série' })).toBeInTheDocument();
-    expect(notices.current?.title).toBe('Série gardée');
+    await user.click(screen.getByRole('button', { name: 'Garder pour plus tard' }));
+    expect(await screen.findByRole('button', { name: 'Ne plus garder pour plus tard' })).toBeInTheDocument();
+    expect(notices.current?.title).toBe('Série gardée pour plus tard');
     expect(stored.at(-1)).toEqual({ followed: true }); // the same mark as an adult's
   });
 

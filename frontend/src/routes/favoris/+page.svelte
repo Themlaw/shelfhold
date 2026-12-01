@@ -81,7 +81,7 @@
       {#snippet actions()}<Button href="/bibliotheque" icon="books">{t('marks.empty_action')}</Button>{/snippet}
     </EmptyState>
   {:else}
-    {#each [{ id: 'favorites', title: t('marks.favorites'), hint: t('marks.favorites_hint'), items: favorites }, { id: 'followed', title: tFor(child, 'marks.followed'), hint: tFor(child, 'marks.followed_hint'), items: followed }] as group (group.id)}
+    {#each [{ id: 'favorites', title: t('marks.favorites'), hint: tFor(child, 'marks.favorites_hint'), items: favorites }, { id: 'followed', title: tFor(child, 'marks.followed'), hint: tFor(child, 'marks.followed_hint'), items: followed }] as group (group.id)}
       {#if group.items.length > 0}
         <section class="section" aria-labelledby="marks-{group.id}">
           <div class="section-head">
