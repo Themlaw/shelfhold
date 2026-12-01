@@ -11,6 +11,7 @@
   import AddSheet from '#lib/components/AddSheet.svelte';
   import SearchedIn from '#lib/components/SearchedIn.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { placeHref } from '#lib/nav.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, requestProblem, type ProblemView } from '#lib/problems.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
@@ -350,7 +351,9 @@
       {#if requested}
         <!-- above the empty state, where the eye already is: not under the fold -->
         <Alert tone="success" title={t('search.requested')} live="polite">
-          {t('search.requested_body')} <a href="/mes-demandes">{t('search.requested_link')}</a>
+          {t('search.requested_body')}
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+          <a href={placeHref('requests')}>{t('search.requested_link')}</a>
         </Alert>
       {/if}
       <EmptyState variant="filtered" title={t('search.empty')} query={query} onclear={clear}>

@@ -38,19 +38,19 @@
     }
     problem = null;
     const kept = marks.items.filter((mark) => mark.favorite || mark.followed).slice(0, MAX);
-    const sheets = new Map<string, WorkSheetOut>();
+    const sheets: Record<string, WorkSheetOut> = {};
     await Promise.all(
       kept.map(async (mark) => {
         try {
           const { data: sheet } = await workSheet({ path: { work_id: mark.work_id } });
-          if (sheet) sheets.set(mark.work_id, sheet);
+          if (sheet) sheets[mark.work_id] = sheet;
         } catch {
           /* a sheet that cannot be read leaves the book out */
         }
       })
     );
     const pick = (flag: 'favorite' | 'followed') =>
-      kept.filter((mark) => mark[flag]).flatMap((mark) => sheets.get(mark.work_id) ?? []);
+      kept.filter((mark) => mark[flag]).flatMap((mark) => sheets[mark.work_id] ?? []);
     favorites = pick('favorite');
     followed = pick('followed');
     loaded = true;

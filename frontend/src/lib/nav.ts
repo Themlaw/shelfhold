@@ -114,6 +114,9 @@ const PLACES: Record<PlaceId, Place> = {
   account: { id: 'account', href: '/compte', labelKey: 'nav.account', icon: 'gear' }
 };
 
+/** The address of a place of the table of contents, for a screen that points to one. */
+export const placeHref = (id: PlaceId): string => PLACES[id].href;
+
 /** The role of `/api/v1/me`, as this client knows it; anything else is nobody. */
 export function roleOf(value: unknown): Role {
   return value === 'admin' || value === 'member' || value === 'child' ? value : null;
