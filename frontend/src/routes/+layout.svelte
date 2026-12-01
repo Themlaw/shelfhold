@@ -128,10 +128,34 @@
   });
 
   let sheet = $state(false);
+
+  // « Skip to content »: the target takes the focus and says so with an outline (a script-made focus
+  // is not always a « focus-visible » one), until the focus leaves it.
+  let landed = $state(false);
+  function skipToContent(event: MouseEvent): void {
+    const target = document.getElementById('contenu');
+    if (!target) return;
+    event.preventDefault();
+    landed = true;
+    target.focus();
+  }
+
+  // On a narrow screen the tab bar comes last in the order of the page: a second link goes to it.
+  function skipToMenu(event: MouseEvent): void {
+    const first = document.querySelector<HTMLElement>('#menu-bas a, #menu-bas button');
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  }
 </script>
 
 {#if !data.signedOut}
-<a class="skip" href="#contenu">{t('ui.layout.skip')}</a>
+<div class="skips">
+  <a class="skip" href="#contenu" onclick={skipToContent}>{t('ui.layout.skip')}</a>
+  {#if tabs.length > 0}
+    <a class="skip skip--menu" href="#menu-bas" onclick={skipToMenu}>{t('ui.layout.skip_menu')}</a>
+  {/if}
+</div>
 <div class="app" class:app--toc={toc.length > 0}>
   <AppHeader {user} canChangePassword={data.canChangePassword === true} {scheme} needsAdmin={data.needsAdmin} onscheme={(next) => void chooseScheme(next)} onsignout={() => void leave()}>
     {#snippet notice()}<Toast />{/snippet}
@@ -144,11 +168,12 @@
       </div>
     </aside>
   {/if}
-  <div class="app__screen" id="contenu" tabindex="-1">{@render children()}</div>
+  <div class="app__screen" id="contenu" tabindex="-1" data-landed={landed} onfocusout={() => (landed = false)}>{@render children()}</div>
   <Colophon sourceUrl={data.sourceUrl} liteHref={role === 'child' ? null : '/lite'} />
 </div>
 {#if tabs.length > 0}
   <MobileTabBar
+    id="menu-bas"
     entries={tabs}
     {current}
     label={t('ui.tabbar.label')}
@@ -165,10 +190,15 @@
 {/if}
 
 <style>
-  .skip {
+  .skips {
     position: absolute;
     top: var(--space-2);
     left: var(--space-2);
+    z-index: var(--z-toast);
+    display: flex;
+    gap: var(--space-2);
+  }
+  .skip {
     z-index: var(--z-toast);
     display: inline-flex;
     align-items: center;
@@ -181,6 +211,16 @@
   }
   .skip:focus-visible {
     transform: none;
+  }
+  /* the second link sits beside the first, and only where the tab bar exists */
+  @media (min-width: 60.0625rem) {
+    .skip--menu {
+      display: none;
+    }
+  }
+  .app__screen[data-landed='true'] {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
   }
   .app {
     display: grid;

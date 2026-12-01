@@ -4,6 +4,7 @@
   // follows `action` (a GET form) when there is no handler.
   import { t } from '#lib/i18n/index.ts';
   import Icon from '../atoms/Icon.svelte';
+  import IconButton from '../atoms/IconButton.svelte';
 
   let {
     value = $bindable(''),
@@ -48,6 +49,12 @@
     onsearch(value.trim());
   }
 
+  /** The cross of the field: the one the browser draws cannot be reached with the keyboard. */
+  function clear(): void {
+    value = '';
+    input?.focus();
+  }
+
   function key(event: KeyboardEvent): void {
     if (!shortcut || event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
@@ -73,7 +80,9 @@
     autocomplete="off"
     enterkeyhint="search"
   />
-  {#if shortcut}<span class="search__key" aria-hidden="true" title={t('ui.search.shortcut')}>/</span>{/if}
+  {#if value !== ''}
+    <IconButton class="search__clear" icon="x" label={t('ui.search.clear')} onclick={clear} />
+  {:else if shortcut}<span class="search__key" aria-hidden="true" title={t('ui.search.shortcut')}>/</span>{/if}
 </form>
 
 <style>
@@ -115,6 +124,15 @@
   .search--lg .search__input {
     min-height: 3.25rem;
     font-size: var(--step-1);
+  }
+  /* the browser's own cross is replaced by a button the keyboard reaches */
+  .search__input::-webkit-search-cancel-button {
+    appearance: none;
+    display: none;
+  }
+  .search :global(.search__clear) {
+    position: absolute;
+    right: var(--space-1);
   }
   .search__key {
     position: absolute;

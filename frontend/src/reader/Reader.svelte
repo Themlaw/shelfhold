@@ -622,12 +622,6 @@
     </div>
     <!-- the tab order of the ADR: the bar, the content, then the pagination -->
     <footer class="foot">
-      {#if finished}
-        <p class="end" data-reader-end>
-          <Icon name="check" />
-          {isExcerpt ? t('reader.end_of_excerpt') : t('reader.end_of_book')}
-        </p>
-      {/if}
       <div class="foot__row">
         <nav class="turning" aria-label={t('reader.turning')}>
           <IconButton
@@ -641,6 +635,13 @@
         </nav>
         <div class="foot__progress">
           <p role="status" class="folio foot__status">{status}</p>
+          {#if finished}
+            <!-- beside the folio, never above the buttons: at 200 % a line more pushed them off the screen -->
+            <p class="end" data-reader-end>
+              <Icon name="check" />
+              {isExcerpt ? t('reader.end_of_excerpt') : t('reader.end_of_book')}
+            </p>
+          {/if}
           {#if atFirst && !finished}<span class="foot__edge">{t('reader.first_page')}</span>{/if}
           {#if atLast && !finished}<span class="foot__edge">{t('reader.last_page')}</span>{/if}
           <div class="foot__rule"><Progress value={progress} label={t('reader.progress')} /></div>
@@ -722,7 +723,8 @@
           <li>{t('reader.help_turn')}</li>
           <li>{t('reader.help_bounds')}</li>
           <li>{t('reader.help_help')}</li>
-          <li>{t('reader.help_escape')}</li>
+          <li>{t('reader.help_touch')}</li>
+          <li>{t('reader.help_buttons')}</li>
         </ul>
       </div>
     {/if}
@@ -894,10 +896,9 @@
   .end {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: var(--space-2);
-    margin: 0 0 var(--space-2);
-    font: italic 600 var(--step-1) / var(--leading-ui) var(--font-text);
+    margin: 0;
+    font: italic 600 var(--step-0) / var(--leading-ui) var(--font-text);
   }
 
   /* the sheets (settings, help): the bottom of a phone, the right edge of a large screen. Dialogs:

@@ -87,6 +87,20 @@ describe('SearchBar', () => {
   });
 
   // req: ENF-A11Y-002
+  it('the cross that clears the field is a button the keyboard reaches, and it gives the focus back to the field', async () => {
+    render(SearchBar, { label: 'Chercher', value: 'Nemo', onsearch: vi.fn() });
+    const field = screen.getByRole('searchbox');
+    await userEvent.tab(); // field
+    await userEvent.tab(); // the cross, before anything that follows
+    const clear = screen.getByRole('button', { name: 'Effacer la recherche' });
+    expect(clear).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(field).toHaveValue('');
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Effacer la recherche' })).toBeNull(); // nothing to clear
+  });
+
+  // req: ENF-A11Y-002
   it('without a handler, it is a GET form to its action', () => {
     render(SearchBar, { label: 'Chercher', action: '/chercher' });
     const form = screen.getByRole('search');

@@ -96,6 +96,18 @@ describe("AppHeader", () => {
       ["Comme le système", "false"],
     ]);
   });
+
+  // req: EF-UX-012
+  it("the scheme menu opens with the focus on the ticked choice, not on the first", async () => {
+    render(AppHeader, { user: null, scheme: "dark" });
+    screen.getByRole("button", { name: /Apparence/ }).focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => {
+      const active = document.activeElement;
+      expect(active?.getAttribute("role")).toBe("menuitemradio");
+      expect(active?.textContent?.trim()).toBe("Sombre");
+    });
+  });
 });
 
 describe("TableOfContents and MobileTabBar", () => {

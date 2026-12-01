@@ -7,6 +7,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
+  import { notify } from '#lib/ui/toast.svelte.ts';
   import Alert from '#lib/ui/molecules/Alert.svelte';
 
   let { workId, child = false }: { workId: string; child?: boolean } = $props();
@@ -41,7 +42,12 @@
         headers: { 'X-CSRF-Token': csrfToken() }
       });
       if (error !== undefined || !data) failed = true;
-      else marks = { favorite: data.favorite, followed: data.followed };
+      else {
+        marks = { favorite: data.favorite, followed: data.followed };
+        // the button changed its words; the notice says it aloud too, and where the mark went
+        const done = which === 'favorite' ? (marks.favorite ? 'work.favorite_done' : 'work.favorite_gone') : marks.followed ? 'work.follow_done' : 'work.follow_gone';
+        notify({ title: t(done), action: { label: t('work.marks_see'), href: '/favoris' } });
+      }
     } catch {
       failed = true;
     } finally {
@@ -70,6 +76,7 @@
         {marks.followed ? t('work.follow_remove') : t('work.follow_add')}
       </Button>
     </div>
+    <p class="marks__hint">{t('work.follow_hint')}</p>
     {#if failed}
       <Alert tone="danger" title={child ? t('work.marks_failed_child') : t('work.marks_failed')} live="assertive" />
     {/if}
@@ -81,5 +88,11 @@
     display: grid;
     gap: var(--space-3);
     margin-top: var(--space-4);
+  }
+  .marks__hint {
+    margin: 0;
+    max-width: var(--measure);
+    color: var(--color-muted);
+    font-size: var(--step--1);
   }
 </style>

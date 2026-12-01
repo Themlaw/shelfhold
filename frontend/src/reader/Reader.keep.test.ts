@@ -15,7 +15,11 @@ import { memoryEnv } from '#lib/offline/testing.ts';
 import Page from './Reader.svelte';
 
 const holder = vi.hoisted(() => ({ store: null as unknown as OfflineStore, api: null as unknown as KeepApi }));
-vi.mock('#lib/offline/runtime.ts', () => ({ offlineStore: () => holder.store, offlineApi: () => holder.api }));
+vi.mock('#lib/offline/runtime.ts', async (importActual) => ({
+  ...(await importActual<typeof import('#lib/offline/runtime.ts')>()),
+  offlineStore: () => holder.store,
+  offlineApi: () => holder.api
+}));
 
 const BASE = 'http://shelfhold.test';
 const server = setupServer();
@@ -53,6 +57,7 @@ beforeEach(() => {
   holder.api = keepApi();
   server.use(
     http.get(`${BASE}/api/reader/unit/U1/publication`, () => HttpResponse.json(online)),
+    http.get(`${BASE}/api/v1/me`, () => new HttpResponse(null, { status: 401 })),
     http.get(`${BASE}/api/reader/settings`, () => HttpResponse.json({ direction: null, comfort: {} })),
     http.put(`${BASE}/api/reader/positions`, () => HttpResponse.json({ conflict: null, position: null })),
     http.get(`${BASE}/content/TICKET/:name`, () => new HttpResponse(new Uint8Array(16), { headers: { 'Content-Type': 'image/jpeg' } }))
@@ -81,6 +86,20 @@ describe('the reader offers the offline copy', () => {
     expect(await holder.store.copies(ALICE)).toHaveLength(1);
     const [copy] = await holder.store.copies(ALICE);
     expect(copy).toMatchObject({ carrierType: 'content', carrierId: 'C1', workId: 'W1', via: 'U1' });
+  });
+
+  // req: EF-LEC-012
+  it('opened by a link before the application ran: the profile the server names is adopted, no « session not verified »', async () => {
+    server.use(http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: ALICE })));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    const button = screen.getByRole('button', { name: 'Lire hors ligne' });
+    await user.click(button);
+    expect(await screen.findByText('Copie gardée sur cet appareil')).toBeInTheDocument();
+    expect(screen.queryByText(/Impossible de garder une copie/)).toBeNull();
+    expect(await holder.store.activeProfile()).toBe(ALICE);
+    expect(await holder.store.copies(ALICE)).toHaveLength(1);
   });
 
   // req: EF-LEC-012, EF-USR-006

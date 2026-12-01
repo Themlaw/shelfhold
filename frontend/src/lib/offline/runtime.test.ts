@@ -8,7 +8,7 @@ import { memoryEnv, type MemoryEnv } from './testing.ts';
 const held = vi.hoisted(() => ({ env: null as unknown as MemoryEnv }));
 vi.mock('./idb.ts', () => ({ idbEnv: () => held.env }));
 
-const { guardOfflineSession, offlineStore, onOfflineChanged, startOfflineSync, wipeOfflineCopies } = await import('./runtime.ts');
+const { adoptSignedInProfile, guardOfflineSession, offlineStore, onOfflineChanged, startOfflineSync, wipeOfflineCopies } = await import('./runtime.ts');
 const ALICE = '01JALICE00000000000000000A';
 
 const api = (over: Partial<KeepApi> = {}): KeepApi => ({
@@ -125,3 +125,34 @@ describe('guardOfflineSession (another profile signs in while /me fails)', () =>
   });
 });
 
+
+describe('adoptSignedInProfile (a page opened before the application ran, such as the reader)', () => {
+  // req: EF-LEC-012
+  it('activates and binds the profile the server names when none is recorded', async () => {
+    const store = offlineStore();
+    document.cookie = 'csrf=tok-r';
+    expect(await store.activeProfile()).toBeNull();
+    expect(await adoptSignedInProfile(store, async () => ALICE)).toBe(ALICE);
+    expect(await store.activeProfile()).toBe(ALICE);
+    expect(await store.sessionMatches('tok-r')).toBe(true);
+  });
+
+  // req: EF-LEC-012
+  it('does not ask the server when the recorded profile is already the one of the session', async () => {
+    const store = offlineStore();
+    await store.activate(ALICE);
+    document.cookie = 'csrf=tok-s';
+    await store.bindSession('tok-s');
+    const ask = vi.fn(async () => 'someone-else');
+    expect(await adoptSignedInProfile(store, ask)).toBe(ALICE);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  // req: EF-LEC-012
+  it('is null when nobody is signed in or the server cannot say', async () => {
+    const store = offlineStore();
+    expect(await adoptSignedInProfile(store, async () => null)).toBeNull();
+    expect(await adoptSignedInProfile(store, async () => { throw new Error('offline'); })).toBeNull();
+    expect(await store.activeProfile()).toBeNull();
+  });
+});

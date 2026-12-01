@@ -143,6 +143,19 @@ describe('table of contents by role (EF-UX-005)', () => {
     expect(document.getElementById('contenu')).toContainElement(screen.getByRole('heading', { level: 1 }));
     expect(screen.getAllByRole('main')).toHaveLength(1);
   });
+
+  // req: ENF-A11Y-001
+  it('the skip link gives the focus to the screen and outlines it; a second link goes to the tab bar', async () => {
+    shell(MEMBER, { name: 'Antoine', role: 'member' });
+    const screenArea = document.getElementById('contenu')!;
+    await userEvent.click(screen.getByRole('link', { name: 'Aller au contenu' }));
+    expect(screenArea).toHaveFocus();
+    expect(screenArea).toHaveAttribute('data-landed', 'true'); // the outline of the style
+    screenArea.blur();
+    await vi.waitFor(() => expect(screenArea).toHaveAttribute('data-landed', 'false'));
+    await userEvent.click(screen.getByRole('link', { name: 'Aller au menu' }));
+    expect(document.activeElement?.closest('#menu-bas')).not.toBeNull();
+  });
 });
 
 describe('colophon with the source link (AGPL section 13)', () => {

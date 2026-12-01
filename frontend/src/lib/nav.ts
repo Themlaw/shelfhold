@@ -63,6 +63,7 @@ export type PlaceId =
   | 'selections'
   | 'collections'
   | 'offline'
+  | 'marks'
   | 'profiles'
   | 'setup'
   | 'health'
@@ -95,6 +96,7 @@ const PLACES: Record<PlaceId, Place> = {
   collections: { id: 'collections', href: '/collections', labelKey: 'nav.collections', icon: 'list' },
   search: { id: 'search', href: '/chercher', labelKey: 'nav.search', icon: 'search' },
   requests: { id: 'requests', href: '/mes-demandes', labelKey: 'nav.requests', icon: 'inbox' },
+  marks: { id: 'marks', href: '/favoris', labelKey: 'nav.marks', icon: 'bookmark' },
   offline: { id: 'offline', href: '/hors-ligne', labelKey: 'nav.offline', icon: 'offline' },
   approve: { id: 'approve', href: '/a-approuver', labelKey: 'nav.approve', icon: 'stamp' },
   profiles: { id: 'profiles', href: '/reglages/profils', labelKey: 'nav.profiles', icon: 'users' },
@@ -141,6 +143,7 @@ export function tableOfContents(
         'library',
         !child && 'selections',
         !child && 'collections',
+        'marks',
         tabs.has('search') && 'search',
         tabs.has('requests') && 'requests',
         'offline'

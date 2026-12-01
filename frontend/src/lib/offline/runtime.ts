@@ -2,7 +2,7 @@
 // of the API behind the seam of `sync.ts`, and the moments the sync runs (at start, when the
 // network comes back, and after the delay a busy server asked for). M6 L20: every change of the
 // copies is said to the screens and the other tabs (`events.ts`).
-import { listWorks, readerPublication, readerPutPosition } from '#lib/api/index.ts';
+import { listWorks, me, readerPublication, readerPutPosition } from '#lib/api/index.ts';
 import { csrfToken } from '#lib/passkeys.ts';
 import { OFFLINE_CHANGED, createOfflineEvents, notifying, type OfflineChannel, type OfflineEvents } from './events.ts';
 import { idbEnv } from './idb.ts';
@@ -116,6 +116,32 @@ export async function guardOfflineSession(profileId: string | null): Promise<voi
     if (same === false) await wipeOfflineCopies();
   } catch {
     /* no storage: there is nothing kept */
+  }
+}
+
+/** The profile whose copies this browser holds, for a page that opens before the application did (the
+ * reader is a page of its own, opened by a link or a bookmark): when none is recorded, or the session is
+ * not the one it was bound to, the server says who is signed in and that profile is activated (the
+ * others' copies go) and bound to the session, as the application does at start. Null when nobody is
+ * signed in or the server cannot say; never fails. */
+export async function adoptSignedInProfile(
+  store: OfflineStore = offlineStore(),
+  whoAmI: () => Promise<string | null> = async () => {
+    const { data } = await me();
+    return typeof data?.id === 'string' ? data.id : null;
+  }
+): Promise<string | null> {
+  try {
+    const active = await store.activeProfile();
+    const token = csrfToken();
+    if (active && (!token || (await store.sessionMatches(token)) !== false)) return active;
+    const signedIn = await whoAmI();
+    if (!signedIn) return null;
+    await store.activate(signedIn);
+    if (token) await store.bindSession(token);
+    return signedIn;
+  } catch {
+    return null;
   }
 }
 
