@@ -10,7 +10,7 @@
   import { wizardShelf } from '#lib/api/index.ts';
   import { listTargets, reconnectTarget, recheckTarget, rotateKey, setSyncProgress } from '#lib/admin/api.ts';
   import DestinationDelivery from '#lib/components/DestinationDelivery.svelte';
-  import { openLink, readerName, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
+  import { openLink, readerName, targetLabel, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
   import { formatDate } from '#lib/i18n/index.ts';
@@ -161,16 +161,16 @@
 </script>
 
 <svelte:head>
-  <title>{target?.name ?? t('readers.sheet.title')}</title>
+  <title>{target ? targetLabel(target) : t('readers.sheet.title')}</title>
 </svelte:head>
 
 <main class="page">
   <PageHead
-    title={target?.name ?? t('readers.sheet.title')}
+    title={target ? targetLabel(target) : t('readers.sheet.title')}
     crumbs={[
       { label: t('settings.title'), href: '/reglages' },
       { label: t('destinations.title'), href: '/reglages/destinations' },
-      { label: target?.name ?? t('readers.sheet.title') }
+      { label: target ? targetLabel(target) : t('readers.sheet.title') }
     ]}
   />
   {#if problem}<ProblemAlert {problem} kind={refusalOf(problem)} onretry={load} />{/if}

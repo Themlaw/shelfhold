@@ -105,6 +105,7 @@
         { href: '/reglages/destinations', label: t('destinations.title'), icon: 'send' },
         ...(hasKavita === false ? [] : [{ href: '/reglages/adoption', label: t('settings.link.adoption'), icon: 'inbox' as IconName }]),
         { href: '/a-classer', label: t('settings.link.to_rate'), icon: 'stamp' },
+        { href: '/a-ranger', label: t('settings.link.to_shelve'), icon: 'books' },
         { href: '/corbeille', label: t('settings.link.trash'), icon: 'trash' }
       ]
     },

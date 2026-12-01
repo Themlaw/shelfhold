@@ -9,6 +9,11 @@ export const READER_KINDS: readonly ReaderKind[] = ['kavita', 'komga', 'cwa', 'k
 export const readerName = (kind: string): string =>
   (READER_KINDS as readonly string[]).includes(kind) ? t(`readers.kind.${kind}` as MessageKey) : kind;
 
+/** What a reader is called on screen: a name that is only the kind in lower case (« kavita », the
+ * default the server gave) reads as the kind's own label; a name the administrator chose stays. */
+export const targetLabel = (target: { name: string; kind: string }): string =>
+  target.name.trim().toLowerCase() === target.kind.toLowerCase() ? readerName(target.kind) : target.name;
+
 /** One row of `GET /api/v1/targets`. */
 export interface TargetRow {
   id: string;

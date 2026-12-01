@@ -313,8 +313,10 @@ describe('Search screen, administrator', () => {
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(within(dialog).getByTestId('add-summary')).toBeInTheDocument());
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter à ma bibliothèque' }));
-    await within(dialog).findByText('Ajouté à votre bibliothèque');
-    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    await within(dialog).findByText('Série suivie : les chapitres arrivent dans quelques minutes.');
+    // done: the button that added is gone, one that closes is there (never a second add)
+    expect(within(dialog).queryByRole('button', { name: 'Ajouter à ma bibliothèque' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Terminé' }));
     expect(within(row).queryByRole('button', { name: /^Ajouter/ })).toBeNull();
     expect(row).toHaveTextContent('Dans votre bibliothèque');
     // the other Edition is still there to add
@@ -427,6 +429,36 @@ describe('Search screen, administrator', () => {
     await user.click(screen.getByRole('button', { name: 'Chercher' }));
     await screen.findAllByTestId('search-result');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // req: EF-UX-006
+  it('shows a series the server already follows as « Dans votre bibliothèque », after a new search too', async () => {
+    const followed = { ...edition('alpha', 'a1', 'Le Hobbit', 'text'), followed: true };
+    answerSearch(() =>
+      HttpResponse.json(federated({ items: [group('G1', 'Le Hobbit', [followed, edition('beta', 'b1', 'Der Hobbit', 'images')])] }))
+    );
+    render(Page);
+    await search('hobbit');
+    const first = (await screen.findAllByTestId('search-result'))[0]!;
+    const rows = within(first).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Dans votre bibliothèque');
+    expect(within(rows[0]!).queryByRole('button', { name: /^Ajouter/ })).toBeNull();
+    expect(within(rows[1]!).getByRole('button', { name: /^Ajouter/ })).toBeEnabled();
+  });
+
+  // req: EF-UX-003
+  it('after a reload, a text already asked for shows « Demandé » and not an active « Demander »', async () => {
+    answerSearch(() => HttpResponse.json(empty({ requested: true })));
+    const first = render(Page);
+    await search('zzz');
+    expect(await screen.findByRole('button', { name: 'Demandé' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull();
+    first.unmount();
+    // an adult member's search answers with the local form: the same
+    answerSearch(() => HttpResponse.json({ items: [], total: 0, requested: true }));
+    render(Page);
+    await search('zzz');
+    expect(await screen.findByRole('button', { name: 'Demandé' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   // req: EF-UX-003
@@ -568,6 +600,26 @@ describe('Search screen, child', () => {
     expect(within(items[0]!).getByRole('button', { name: 'Demandé' })).toHaveAttribute('aria-disabled', 'true');
     expect(within(items[1]!).getByRole('button', { name: 'Demander' })).toBeEnabled();
     expect(searches[0]!.searchParams.get('scope')).toBe('all');
+  });
+
+  // req: EF-USR-014
+  it('a result she already asked for is « Demandé » when the page is opened again', async () => {
+    answerSearch(() =>
+      HttpResponse.json(
+        family({
+          items: [
+            { title: 'Conte tranquille', action: 'request', request_ref: 'REF1', requested: true },
+            { title: 'Autre conte', action: 'request', request_ref: 'REF2', requested: false }
+          ]
+        })
+      )
+    );
+    render(Page);
+    await search('conte');
+    const items = await screen.findAllByTestId('family-result');
+    expect(within(items[0]!).getByRole('button', { name: 'Demandé' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(items[0]!).queryByRole('button', { name: 'Demander' })).toBeNull();
+    expect(within(items[1]!).getByRole('button', { name: 'Demander' })).toBeEnabled();
   });
 
   // req: EF-USR-014

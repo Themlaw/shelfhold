@@ -68,11 +68,13 @@
   /** After the click: look at the counts again for a bounded time and say what came of it. */
   function follow(before: DeliveryFacts): void {
     let times = 0;
+    let previous: number | null = null;
     const tick = async (): Promise<void> => {
       await load();
       times += 1;
       const over = times >= FOLLOW_TIMES;
-      result = deliveryResult(before, facts(), over);
+      result = deliveryResult(before, facts(), over, previous);
+      previous = sent ?? 0;
       if (result === null) timer = setTimeout(() => void tick(), FOLLOW_EVERY_MS);
     };
     timer = setTimeout(() => void tick(), FOLLOW_EVERY_MS);

@@ -4,6 +4,7 @@
   // says names are contested), the rename plan with its warning, and its application.
   import { onDestroy, onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
+  import { listProfiles } from '#lib/api/index.ts';
   import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import ShelfSettings from '#lib/components/ShelfSettings.svelte';
   import ShelfWithdrawals from '#lib/components/ShelfWithdrawals.svelte';
@@ -71,8 +72,14 @@
   const sameTemplate = (a: Template, b: Template) => FIELDS.every((field) => a[field] === b[field]);
   const unplaced = $derived(shelves.filter((s) => !destinations.some((d) => d.shelf_id === s.id)));
 
-  // The audience of a shelf, from the server's own rule: below 18+ the shelf is a family one,
-  // open to children within their ceiling; anything else is an adult one, adults only.
+  // What a profile sees in Shelfhold: every shelf whose `allowed_profiles` is empty or names it,
+  // each book by its own age (a child: by her ceiling). The age ceiling of the shelf is a rule of
+  // the export to the reader (the family or the adult library of Kavita), not a rule of the screen.
+  let profileNames = $state<Record<string, string> | null>(null); // null: not read yet
+  const viewers = (shelf: Shelf): string[] =>
+    (shelf.allowed_profiles ?? []).map((id) => profileNames?.[id]).filter((name) => name !== undefined);
+  // The audience of a shelf in the reader: below 18+ the shelf is a family one, anything else an
+  // adult one.
   const isFamily = (shelf: Shelf) => shelf.max_age_rating !== null && shelf.max_age_rating < 18;
   const ceilingLabel = (shelf: Shelf): string => {
     const n = shelf.max_age_rating;
@@ -114,6 +121,9 @@
     }
     states = next;
     for (const d of destinations) if ((d.flagged_names ?? 0) > 0) void fetchPreview(d);
+    // the names of the profiles: a shelf lists who it is open to; without them the screen still works
+    const profilesAnswer = await listProfiles({ throwOnError: false }).catch(() => null);
+    profileNames = Object.fromEntries((profilesAnswer?.data?.items ?? []).map((p) => [p.id, p.username]));
   }
 
   /** The names of the template as it stands in the fields; a late answer never replaces a later one. */
@@ -230,8 +240,16 @@
                 <th scope="row">{shelf.name}</th>
                 <td>{ceilingLabel(shelf)}</td>
                 <td>
-                  {t(family ? 'shelves.audience.family' : 'shelves.audience.adult')}
-                  <span class="muted">{t(family ? 'shelves.audience.family_note' : 'shelves.audience.adult_note')}</span>
+                  {#if (shelf.allowed_profiles ?? []).length === 0}
+                    {t('shelves.audience.everyone')}
+                  {:else if profileNames === null}
+                    …
+                  {:else if viewers(shelf).length === 0}
+                    {t('shelves.audience.listed_n', { count: shelf.allowed_profiles.length })}
+                  {:else}
+                    {t('shelves.audience.listed', { names: viewers(shelf).join(', ') })}
+                  {/if}
+                  <span class="muted">{t(family ? 'shelves.audience.reader_family' : 'shelves.audience.reader_adult')}</span>
                 </td>
               </tr>
             {/each}

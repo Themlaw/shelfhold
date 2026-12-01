@@ -23,7 +23,7 @@ from tests.visibility_env import HIDDEN_TITLES, VISIBLE_TITLES, add_profile, see
 
 SEARCH = "/api/v1/search"
 ALL = {"scope": "all", "q": "tale"}
-REDUCED_KEYS = {"title", "action", "request_ref"}
+REDUCED_KEYS = {"title", "action", "request_ref", "requested"}
 # What must never reach a child from a remote result: more than a title, any way to take it.
 FORBIDDEN_WORDS = (
     "cover", "summary", "description", "excerpt", "add_directly", '"add"', "preview", "read",

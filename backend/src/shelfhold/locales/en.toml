@@ -2664,6 +2664,11 @@
     action = "Choose another name or align the age limit and subfolder."
     cause = "A shelf of this name already exists with another age limit or another subfolder."
 
+  [errors."source.address_not_found"]
+    title = "Address not found: check the name."
+    action = "The name of this address leads to no server, or nothing answered within 8 seconds. Check it is spelled right and that Shelfhold can reach it from its own network (for example the name of the Suwayomi container); nothing was recorded."
+    cause = "The name of the address does not resolve, or the network did not answer in time."
+
   [errors."source.unreachable"]
     title = "Suwayomi does not respond to this address."
     action = "No answer at this address. Check it is the one Shelfhold must reach from its own network (for example the name of the Suwayomi container) and that the server is running; nothing was recorded."

@@ -60,6 +60,7 @@ const world = (bindings: Record<string, unknown[]>) =>
       })
     ),
     http.get(`${BASE}/api/v1/destinations`, () => HttpResponse.json({ items: [] })),
+    http.get(`${BASE}/api/v1/profiles`, () => HttpResponse.json({ items: [] })),
     http.get(`${BASE}/api/v1/targets`, () =>
       HttpResponse.json({
         items: [

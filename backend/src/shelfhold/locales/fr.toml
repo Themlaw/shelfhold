@@ -2783,6 +2783,11 @@ title = "Une étagère de ce nom existe avec d'autres réglages."
 action = "Choisissez un autre nom ou alignez le plafond d'âge et le sous-dossier."
 cause = "Une étagère de ce nom existe déjà avec un autre plafond d'âge ou un autre sous-dossier."
 
+[errors."source.address_not_found"]
+title = "Adresse introuvable : vérifiez le nom."
+action = "Le nom de cette adresse ne mène à aucun serveur, ou rien n'a répondu en 8 secondes. Vérifiez qu'il est bien écrit et que Shelfhold peut le joindre depuis son propre réseau (par exemple le nom du conteneur Suwayomi, ou son adresse sur le réseau local) ; rien n'a été enregistré."
+cause = "Le nom de l'adresse ne se résout pas, ou le réseau n'a pas répondu à temps."
+
 [errors."source.unreachable"]
 title = "Suwayomi ne répond pas à cette adresse."
 action = "Aucune réponse à cette adresse. Vérifiez qu'elle est celle que Shelfhold doit joindre depuis son propre réseau (par exemple le nom du conteneur Suwayomi, ou son adresse sur le réseau local) et que le serveur tourne ; rien n'a été enregistré."

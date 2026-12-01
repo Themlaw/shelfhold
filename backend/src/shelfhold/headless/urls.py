@@ -5,6 +5,7 @@ one source is `SHELFHOLD_PUBLIC_URL` (or `config set public_url`).
 """
 
 import ipaddress
+import threading
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
@@ -14,6 +15,7 @@ from shelfhold.infrastructure.fetcher.resolver import resolve_host
 __all__ = [
     "PublicUrlMissing",
     "absolute_url",
+    "run_within",
     "service_url_problem",
     "validate_public_url",
     "validate_target_url",
@@ -22,6 +24,30 @@ __all__ = [
 
 class PublicUrlMissing(Exception):
     """No public URL is configured: an absolute link cannot be built."""
+
+
+def run_within[T](seconds: float, work: Callable[[], T]) -> T:
+    """`work` under ONE deadline, DNS included: it runs in a thread that nobody waits for, so a
+    resolver that never answers cannot hold the caller (a thread of the resolver cannot be
+    interrupted; it is left to finish alone). `TimeoutError` when the time is up; whatever `work`
+    raises is raised here."""
+    done: list[T] = []
+    failed: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            done.append(work())
+        except BaseException as error:  # handed to the caller as it is
+            failed.append(error)
+
+    worker = threading.Thread(target=run, name="deadline-worker", daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if failed:
+        raise failed[0]
+    if not done:
+        raise TimeoutError(f"no answer within {seconds:g} s")
+    return done[0]
 
 
 def validate_public_url(value: str) -> str:

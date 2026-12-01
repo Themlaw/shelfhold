@@ -261,7 +261,7 @@ describe('AddSheet', () => {
       shelf_id: 'SHELF_ADULTES'
     });
     expect(follows[0]!.csrf).toBe('tok123');
-    expect(screen.getByRole('status')).toHaveTextContent('Ajouté à votre bibliothèque');
+    expect(screen.getByRole('status')).toHaveTextContent(/Série suivie : les chapitres arrivent dans quelques minutes, sur l.étagère « Adultes »\./);
   });
 
   // req: EF-UX-006

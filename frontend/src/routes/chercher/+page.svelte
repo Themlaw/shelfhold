@@ -8,6 +8,7 @@
   import { untrack } from 'svelte';
   import { create as createRequest, search as apiSearch } from '#lib/api/index.ts';
   import type { EditionOut, FamilyItemOut, FamilyOut, FederatedOut, RequestOut, SearchHitOut, SearchedInOut, WorkOut } from '#lib/api/types.gen.ts';
+  import type { ShelfholdInterfacesHttpApiSearchSearchOut as SearchOut } from '#lib/api/types.gen.ts';
   import AddSheet from '#lib/components/AddSheet.svelte';
   import SearchedIn from '#lib/components/SearchedIn.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -155,16 +156,22 @@
       }
     }
     currentScope = scope;
-    const data = resp.data as FederatedOut | FamilyOut | { items: SearchHitOut[] };
+    const data = resp.data as FederatedOut | FamilyOut | SearchOut;
     raw = data;
     if ('searched_in' in data) {
       groups = append ? [...groups, ...data.items] : data.items;
       searchedIn = data.searched_in;
       status = data.state;
       action = data.action;
+      requested = data.requested === true;
       nextCursor = data.next_cursor;
     } else if ('local' in data) {
       familyItems = append ? [...familyItems, ...data.items] : data.items;
+      // what the server already holds as a waiting request stays « Demandé » after a reload
+      familyStatus = {
+        ...familyStatus,
+        ...Object.fromEntries(data.items.filter((i) => i.requested).map((i) => [i.request_ref, t('search.requested')]))
+      };
       if (!append) local = data.local;
       status = data.state;
       nextCursor = data.next_cursor;
@@ -173,6 +180,7 @@
       // a catalogue with nothing is told as nothing, and a profile that may ask can ask
       status = data.items.length > 0 ? 'results' : 'empty';
       action = 'request';
+      requested = 'requested' in data && data.requested === true;
       nextCursor = null;
     }
     loading = false;
@@ -333,7 +341,7 @@
                   <span class="edition__via">{t('search.via', { source: sourceNameOf(edition.source_key) })}</span>
                 </span>
                 <span class="edition__format"><Badge>{formatLabel(edition.format)}</Badge></span>
-                {#if added.has(editionKey(edition))}
+                {#if edition.followed || added.has(editionKey(edition))}
                   <span class="edition__done"><Badge tone="success">{t('search.added')}</Badge></span>
                 {:else}
                   <Button

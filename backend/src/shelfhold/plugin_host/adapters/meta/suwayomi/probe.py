@@ -8,6 +8,7 @@ One request through the guarded Fetcher, the credentials (if any) injected by th
 from __future__ import annotations
 
 import asyncio
+import socket
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -15,6 +16,7 @@ from shelfhold_sdk.models import AuthBasic
 from shelfhold_sdk.source import AuthRequired
 
 from shelfhold.infrastructure.fetcher import FetchError, GuardedFetcher
+from shelfhold.infrastructure.fetcher.errors import DnsResolutionError
 from shelfhold.plugin_host.adapters.meta.suwayomi.jwt import suwayomi_jwt_fetcher
 from shelfhold.plugin_host.adapters.meta.suwayomi.service import SuwayomiService
 from shelfhold.plugin_host.authflow import AuthInjectingFetcher
@@ -45,6 +47,8 @@ class HttpSuwayomiProbe:
             return asyncio.run(
                 asyncio.wait_for(self._mode(fetcher, url, username, password), PROBE_TIMEOUT_S)
             )
+        except DnsResolutionError:
+            raise socket.gaierror("the name does not resolve") from None
         except (FetchError, TimeoutError):
             raise ConnectionError("unreachable") from None  # the port's way to say so
 

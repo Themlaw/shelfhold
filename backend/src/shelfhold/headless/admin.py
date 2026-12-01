@@ -11,6 +11,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import socket
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -71,6 +72,7 @@ from shelfhold.headless.errors import (
     InvalidConfigValue,
     ReadOnlyConfigKey,
     ShelfConflict,
+    SourceAddressNotFound,
     SourceAuthModeUnsupported,
     SourceUnreachable,
     SourceUpdateFiltersBlocking,
@@ -95,7 +97,7 @@ from shelfhold.headless.ports import (
     ShelfLinkPort,
     SuwayomiProbe,
 )
-from shelfhold.headless.urls import validate_target_url
+from shelfhold.headless.urls import run_within, validate_target_url
 from shelfhold.i18n import t
 from shelfhold.infrastructure.clock import Clock
 from shelfhold.infrastructure.db import write_transaction
@@ -297,6 +299,9 @@ KEEP_CEILING = "keep"  # `shelf_create(max_age="keep")`: link a shelf that exist
 SHELF_SUBPATH_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$"
 
 WAKE_KINDS = ("follow.cycle", "export.run")
+
+# the whole test of a Suwayomi address (name, connection, answer) is given this long, no more
+SUWAYOMI_TEST_DEADLINE_S = 8.0
 
 
 class HeadlessAdmin:
@@ -1017,7 +1022,6 @@ class HeadlessAdmin:
     ) -> tuple[str, str, str | None, str | None]:
         """Look at the server: its address, the way it asks to sign in, the account. Nothing is
         stored. `SourceUnreachable`, `InvalidConfigValue`, `SourceAuthModeUnsupported`."""
-        clean_url = _suwayomi_address(url)
         username: str | None = None
         password: str | None = None
         if secret:
@@ -1029,8 +1033,17 @@ class HeadlessAdmin:
                     f"the Suwayomi password must have at least {MIN_PASSWORD_LENGTH} characters: "
                     "the log scrubber cannot mask a shorter secret"
                 )
+
+        def look() -> tuple[str, str]:
+            address = _suwayomi_address(url)  # resolves a local name: inside the deadline too
+            return address, self._suwayomi.auth_mode(
+                url=address, username=username, password=password
+            )
+
         try:
-            mode = self._suwayomi.auth_mode(url=clean_url, username=username, password=password)
+            clean_url, mode = run_within(SUWAYOMI_TEST_DEADLINE_S, look)
+        except (TimeoutError, socket.gaierror):
+            raise SourceAddressNotFound("the address of Suwayomi cannot be found") from None
         except ConnectionError:
             raise SourceUnreachable("Suwayomi cannot be reached at this address") from None
         except PermissionError:  # `ui_login`: the server refuses the account (nothing is stored)

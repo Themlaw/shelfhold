@@ -2181,6 +2181,10 @@ export type EditionMergeProposalsOut = {
  */
 export type EditionOut = {
     /**
+     * Followed
+     */
+    followed?: boolean;
+    /**
      * Format
      */
     format: string;
@@ -2595,6 +2599,10 @@ export type FamilyItemOut = {
      */
     request_ref: string;
     /**
+     * Requested
+     */
+    requested?: boolean;
+    /**
      * Title
      */
     title: string;
@@ -2676,6 +2684,10 @@ export type FederatedOut = {
      * Next Cursor
      */
     next_cursor: string | null;
+    /**
+     * Requested
+     */
+    requested?: boolean;
     /**
      * Searched In
      */
@@ -10394,6 +10406,10 @@ export type ShelfholdInterfacesHttpApiSearchSearchOut = {
      * Items
      */
     items: Array<SearchHitOut>;
+    /**
+     * Requested
+     */
+    requested?: boolean;
     /**
      * Total
      */

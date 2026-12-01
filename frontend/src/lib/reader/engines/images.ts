@@ -84,6 +84,9 @@ export function createImageEngine(options: ImageEngineOptions = {}): ReaderEngin
   const cachedBytes = () => [...held.values()].reduce((sum, h) => sum + h.bytes, 0);
   const alt = (index: number) => t('reader.page_alt', { n: index + 1, count: count() });
 
+  let shownSaid = false;
+  const shownListeners = new Set<() => void>();
+
   function say(index: number): void {
     if (index === said) return;
     said = index;
@@ -109,6 +112,10 @@ export function createImageEngine(options: ImageEngineOptions = {}): ReaderEngin
     image.alt = alt(index);
     if (entry) {
       if (image.getAttribute('src') !== entry.url) image.src = entry.url;
+      if (!shownSaid) {
+        shownSaid = true; // the first page is there: a reading that resumes far in is not « opening » any more
+        for (const listener of [...shownListeners]) listener();
+      }
       image.style.removeProperty('height');
       image.style.removeProperty('min-height');
     } else {
@@ -342,6 +349,7 @@ export function createImageEngine(options: ImageEngineOptions = {}): ReaderEngin
       host = root;
       current = 0;
       said = -1;
+      shownSaid = false;
       ended = false;
       destroyed = false;
       aborter = new AbortController();
@@ -384,6 +392,10 @@ export function createImageEngine(options: ImageEngineOptions = {}): ReaderEngin
     onEnd(listener: () => void): () => void {
       endListeners.add(listener);
       return () => void endListeners.delete(listener);
+    },
+    onShown(listener: () => void): () => void {
+      shownListeners.add(listener);
+      return () => void shownListeners.delete(listener);
     },
     onError(listener: (error: EngineError) => void): () => void {
       errorListeners.add(listener);

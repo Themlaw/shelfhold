@@ -120,6 +120,63 @@ def test_child_asks_by_the_reference_of_her_search(
         assert db_rows(api.settings, "SELECT visibility FROM request")[0][0] == "household"
 
 
+@pytest.mark.req("EF-USR-010", "EF-USR-014")
+def test_a_search_after_a_request_says_it_was_asked_and_asking_again_is_the_same_request(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    """A reload gives the « Demander » button back to the screen: the server tells which results
+    already wait as a request, and a second ask for the same one is the same request."""
+    with instance(monkeypatch, settings, alpha()) as api:
+        kid = family(api)
+        found = kid.get(SEARCH, params={"scope": "all", "q": "tale"}).json()["items"]
+        assert [i["requested"] for i in found] == [False, False]
+        first = api.post(REQUESTS, client=kid, json={"request_ref": reference(kid)})
+        assert first.status_code == 201, first.text
+        after = kid.get(SEARCH, params={"scope": "all", "q": "tale"}).json()["items"]
+        asked = {i["title"]: i["requested"] for i in after}
+        assert asked == {"A Quiet Tale": True, "Dragons Tale": False}
+        again = api.post(REQUESTS, client=kid, json={"request_ref": reference(kid)})
+        assert again.status_code in (200, 201) and again.json()["id"] == first.json()["id"]
+        assert len(table(api)) == 1
+        # a cancelled request is not waiting any more: the button is back
+        assert api.post(f"{REQUESTS}/{first.json()['id']}/cancel", client=kid).status_code == 200
+        back = kid.get(SEARCH, params={"scope": "all", "q": "tale"}).json()["items"]
+        assert [i["requested"] for i in back] == [False, False]
+
+
+@pytest.mark.req("EF-USR-010")
+def test_a_text_asked_for_is_said_so_by_the_next_search(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    with instance(monkeypatch, settings, alpha()) as api:
+        member = client_of(api, "member", "10.0.0.51")
+        params = {"scope": "local", "q": "Le Petit Prince"}
+        assert member.get(SEARCH, params=params).json()["requested"] is False
+        body = {"target_kind": "free_text", "target_value": "Le Petit Prince"}
+        first = api.post(REQUESTS, client=member, json=body)
+        assert first.status_code == 201, first.text
+        assert member.get(SEARCH, params=params).json()["requested"] is True
+        other = {"scope": "local", "q": "Autre chose"}
+        assert member.get(SEARCH, params=other).json()["requested"] is False
+        again = api.post(REQUESTS, client=member, json=body)
+        assert again.json()["id"] == first.json()["id"] and len(table(api)) == 1
+
+
+@pytest.mark.req("EF-USR-010")
+def test_the_administrator_search_that_found_nothing_says_the_text_was_asked(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    nothing = FakeSource("alpha", name="Alpha texts", kinds=("text",), pages=[[]])
+    with instance(monkeypatch, settings, nothing) as api:
+        boss = admin_client(api)
+        wanted = {"scope": "all", "q": "Rien de ce nom"}
+        first = boss.get(SEARCH, params=wanted).json()
+        assert first["state"] == "empty" and first["requested"] is False
+        body = {"target_kind": "free_text", "target_value": "Rien de ce nom"}
+        assert api.post(REQUESTS, client=boss, json=body).status_code == 201
+        assert boss.get(SEARCH, params=wanted).json()["requested"] is True
+
+
 @pytest.mark.req("EF-USR-010", "EF-USR-014", "ENF-SEC-010")
 def test_child_cannot_ask_by_anything_but_a_reference(
     monkeypatch: pytest.MonkeyPatch, settings: Settings

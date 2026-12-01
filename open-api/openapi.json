@@ -3762,6 +3762,11 @@
       },
       "EditionOut": {
         "properties": {
+          "followed": {
+            "default": false,
+            "title": "Followed",
+            "type": "boolean"
+          },
           "format": {
             "title": "Format",
             "type": "string"
@@ -4398,6 +4403,11 @@
             "title": "Request Ref",
             "type": "string"
           },
+          "requested": {
+            "default": false,
+            "title": "Requested",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -4541,6 +4551,11 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "requested": {
+            "default": false,
+            "title": "Requested",
+            "type": "boolean"
           },
           "searched_in": {
             "items": {
@@ -17396,6 +17411,11 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "requested": {
+            "default": false,
+            "title": "Requested",
+            "type": "boolean"
           },
           "total": {
             "title": "Total",
@@ -42938,6 +42958,10 @@
     "/api/v1/problems/source-migration.stale": {
       "code": "source_migration.stale",
       "status": 409
+    },
+    "/api/v1/problems/source.address-not-found": {
+      "code": "source.address_not_found",
+      "status": 502
     },
     "/api/v1/problems/source.auth-expired": {
       "code": "source.auth_expired",

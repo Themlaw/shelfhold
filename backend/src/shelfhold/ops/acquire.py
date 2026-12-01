@@ -33,6 +33,7 @@ from shelfhold.acquisition.application.federated_search import (
     InvalidFederatedCursorError,
     format_of,
 )
+from shelfhold.acquisition.domain.request_target import InvalidTargetError, parse_target
 from shelfhold.acquisition.public import (
     ACQUIRE_JOB_KIND,
     AcquireRefused,
@@ -47,7 +48,7 @@ from shelfhold.catalog.public import clean_terms, is_flagged, numbered_mark, vis
 from shelfhold.identity.public import family_profile, family_search_mode, family_source_keys
 from shelfhold.infrastructure.fetcher import FetchError
 from shelfhold.infrastructure.observability.disk_guard import disk_usage
-from shelfhold.infrastructure.schema import acquisition, catalog
+from shelfhold.infrastructure.schema import acquisition, catalog, identity
 from shelfhold.ops.errors import CodedRefusal, ExitUnavailableError, InvalidChoiceError
 from shelfhold.ops.reclaim import estimate_units, require_space
 from shelfhold.ops.tombstone_screens import CatalogScreens
@@ -153,6 +154,72 @@ class AcquireOps:
             ],
             "next": page.next.token if page.next else None,
         }
+
+    def followed_keys(self, page: FederatedPage) -> frozenset[tuple[str, str]]:
+        """The series of a page of results that a follow request already holds (whoever made it):
+        the search shows them as followed, whatever the screen remembers."""
+        found = [
+            e
+            for group in page.items
+            for e in (*group.editions, *(x for f in group.editions_by_format.values() for x in f))
+        ]
+        if not found:
+            return frozenset()
+        table = acquisition.follow_request
+        with self._comp.engine.connect() as connection:
+            rows = connection.execute(
+                sa.select(table.c.source_key, table.c.remote_id).where(
+                    table.c.source_key.in_({e.source_key for e in found})
+                )
+            )
+            return frozenset((r.source_key, r.remote_id) for r in rows)
+
+    def family_requested(self, owner: str, page: FamilyPage) -> frozenset[str]:
+        """The references of a child's results that she already asked for (a pending request on
+        the same series): the button must say so after a reload, as the server does."""
+        wanted: dict[str, tuple[str, str]] = {}
+        for result in page.items:
+            try:
+                ref = self._family_refs.resolve(result.request_ref, owner=owner)
+            except InvalidFamilyRefError:
+                continue
+            wanted[result.request_ref] = (ref.source_key, ref.remote_id)
+        if not wanted:
+            return frozenset()
+        item, ask = acquisition.pending_source_item, identity.request
+        with self._comp.engine.connect() as connection:
+            asked = set(
+                connection.execute(
+                    sa.select(item.c.source_key, item.c.series_ref)
+                    .select_from(item.join(ask, ask.c.target_value == item.c.id))
+                    .where(
+                        ask.c.requester_user_id == owner,
+                        ask.c.target_kind == "source_ref",
+                        ask.c.state == "pending",
+                    )
+                ).tuples()
+            )
+        return frozenset(token for token, key in wanted.items() if key in asked)
+
+    def text_requested(self, owner: str, text: str) -> bool:
+        """Whether this person already has a pending request for this very text."""
+        try:
+            target = parse_target("free_text", text)
+        except InvalidTargetError:
+            return False
+        ask = identity.request
+        with self._comp.engine.connect() as connection:
+            return (
+                connection.execute(
+                    sa.select(ask.c.id).where(
+                        ask.c.requester_user_id == owner,
+                        ask.c.target_kind == target.kind,
+                        ask.c.target_value == target.value,
+                        ask.c.state == "pending",
+                    )
+                ).first()
+                is not None
+            )
 
     def federated_search(
         self, query: str, *, owner: str, cursor: str | None = None

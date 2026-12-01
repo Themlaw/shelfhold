@@ -210,7 +210,7 @@
           </div>
         </div>
       {:else if loaded && items.length === 0}
-        <EmptyState title={t('toRate.none')} />
+        <EmptyState title={t('toRate.none')}>{t('toRate.none_why')}</EmptyState>
       {:else if items.length > 0}
         <div class="filters">
           <Field label={t('toRate.filter_state')}>
