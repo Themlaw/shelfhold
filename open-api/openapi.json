@@ -13521,7 +13521,8 @@
             "enum": [
               "ok",
               "paused",
-              "degraded"
+              "degraded",
+              "off"
             ],
             "title": "State",
             "type": "string"
@@ -16241,7 +16242,7 @@
         "additionalProperties": false,
         "properties": {
           "max_age": {
-            "pattern": "^(X|\\d{1,2}\\+?)$",
+            "pattern": "^(X|\\d{1,2}\\+?|keep)$",
             "title": "Max Age",
             "type": "string"
           },

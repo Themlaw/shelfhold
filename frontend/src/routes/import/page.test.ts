@@ -19,10 +19,31 @@ beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
   client.setConfig({ baseUrl: BASE });
 });
+class FakeSource {
+  static all: FakeSource[] = [];
+  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
+  onerror: ((event: Event) => void) | null = null;
+  constructor(public url: string) {
+    FakeSource.all.push(this);
+  }
+  addEventListener(name: string, listener: (event: MessageEvent<string>) => void) {
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
+  }
+  close() {}
+  emit(name: string, data: string) {
+    for (const listener of this.listeners.get(name) ?? []) listener({ data } as MessageEvent<string>);
+  }
+}
+
 beforeEach(() => {
   document.cookie = 'csrf=tok123';
+  FakeSource.all = [];
+  vi.stubGlobal('EventSource', FakeSource);
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  vi.unstubAllGlobals();
+});
 afterAll(() => server.close());
 
 describe('Import', () => {
@@ -97,6 +118,30 @@ describe('Import', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // req: EF-SRC-012
+  it('refreshes by itself when a book is stored, and on a button, never saying the folder is empty while it is read', async () => {
+    let reads = 0;
+    server.use(
+      http.get(`${BASE}/api/v1/imports/folder`, () => {
+        reads += 1;
+        return reads < 3
+          ? folder({ folder: '/import', counts: {}, entries: [] })
+          : folder({ folder: '/import', counts: { stored: 1 }, entries: [entry('a.cbz', 'stored')] });
+      }),
+      http.post(`${BASE}/api/v1/imports/scan`, () => HttpResponse.json({}, { status: 202 }))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await screen.findByTestId('import-folder-path');
+    await user.click(screen.getAllByRole('button', { name: 'Actualiser' })[0] as HTMLElement); // 2nd read: still empty
+    await user.click(screen.getAllByRole('button', { name: 'Scanner maintenant' })[0] as HTMLElement);
+    expect(await screen.findByTestId('import-waiting')).toBeTruthy();
+    expect(screen.queryByText(/dossier d.import est vide/i)).toBeNull();
+    const stored = JSON.stringify({ type: 'unit.stored', visibility: 'household', payload: {}, occurred_at: 'x', title: null, title_masked: false });
+    FakeSource.all[0]?.emit('unit.stored', stored); // 3rd read: the book is there
+    expect(await screen.findByText('a.cbz')).toBeTruthy();
   });
 
   // req: EF-SRC-012

@@ -130,3 +130,20 @@ def test_a_folder_nobody_named_is_never_the_series(folder: str) -> None:
     inside = place_file(f"Ronde des Cerisiers/{folder}/c003.cbz")
     assert inside.series == "Ronde des Cerisiers" and inside.number == "3"
     assert place_file("Cartographe du Vent/c001.cbz").series == "Cartographe du Vent"
+
+
+@pytest.mark.req("EF-BIB-025")
+def test_a_file_is_a_manga_by_its_tag_or_by_a_folder_called_manga() -> None:
+    assert place_file("manga/One Piece/ch 1.cbz").is_manga
+    assert place_file("Mangas/Series/ch 1.cbz").is_manga
+    assert place_file("Series/ch 1.cbz", Embedded(origin="comicinfo", manga=True)).is_manga
+    assert not place_file("Series/ch 1.cbz").is_manga
+    assert not place_file("comics/Series/ch 1.cbz").is_manga
+
+
+@pytest.mark.req("EF-BIB-025")
+def test_a_bare_number_with_nothing_else_stays_the_title_the_file_gives() -> None:
+    """`12.cbz` says « 12 » and nothing more: the name of the file is the title, not a guess at
+    what its cover shows."""
+    placed = place_file("12.cbz")
+    assert (placed.series, placed.title) == ("12", "12")

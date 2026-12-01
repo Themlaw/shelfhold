@@ -67,12 +67,11 @@ export async function load({
   /** a full load of a page of the server (the sign-in page is not a screen of this application) */
   navigate?: (href: string) => void;
 }) {
-  const [source, preferences, meRead] = await Promise.all([
-    read(fetcher, '/api/v1/source'),
-    read(fetcher, '/api/v1/me/preferences'),
-    readMe(fetcher)
-  ]);
+  const [source, meRead] = await Promise.all([read(fetcher, '/api/v1/source'), readMe(fetcher)]);
   const me = meRead.me;
+  // The preferences are the signed-in person's: asked of nobody, they would only answer 401 (the
+  // sign-in page and the first account screen load this layout too).
+  const preferences = me === null ? null : await read(fetcher, '/api/v1/me/preferences');
   // A new instance has no account: whatever the address opened, the first-run wizard starts on
   // the account screen (EF-UX-001). Nothing to type: opening `/` is the whole way in. Only
   // someone nobody knows can be on a new instance, so the status is read for them alone, and the

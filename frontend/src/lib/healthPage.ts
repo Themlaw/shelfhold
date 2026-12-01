@@ -12,7 +12,7 @@ export interface HealthAction {
 
 export interface SourceEntry {
   pluginId: string;
-  state: 'ok' | 'paused' | 'degraded';
+  state: 'ok' | 'paused' | 'degraded' | 'off';
   code: string | null;
   action: HealthAction | null;
 }
@@ -57,6 +57,8 @@ export interface HealthView {
   sources: SourceEntry[];
   irreplaceable: {
     count: number;
+    /** every book the library holds, whatever came with it */
+    heldUnits: number;
     withoutKeptCopy: number;
     singleCopy: number;
     backupAgeDays: number | null;
@@ -103,7 +105,7 @@ function entries(value: unknown): Entry[] {
   return found;
 }
 
-const STATES = ['ok', 'paused', 'degraded'] as const;
+const STATES = ['ok', 'paused', 'degraded', 'off'] as const;
 
 function sources(value: HealthPageOut['sources']): SourceEntry[] {
   const found: SourceEntry[] = [];
@@ -191,6 +193,7 @@ export function healthView(page: HealthPageOut): HealthView {
     sources: sources(page.sources),
     irreplaceable: {
       count: num(irreplaceable.count),
+      heldUnits: num(irreplaceable.held_units),
       withoutKeptCopy: num(irreplaceable.without_kept_copy),
       singleCopy: num(irreplaceable.single_copy),
       backupAgeDays: typeof store.age_days === 'number' ? store.age_days : null
@@ -229,8 +232,11 @@ export function healthView(page: HealthPageOut): HealthView {
 /** Whether the instance holds anything worth saving: a chapter nothing else can give back, or a
  * file already sent to a reader. A new instance holds nothing: no backup is missing yet. */
 export function holdsLibrary(view: HealthView): boolean {
-  return view.irreplaceable.count > 0 || view.stats.unitsExported > 0;
+  return view.irreplaceable.count > 0 || view.irreplaceable.heldUnits > 0 || view.stats.unitsExported > 0;
 }
+
+/** A source switched off is neither well nor unwell: it is only off. */
+export const isUnwell = (source: SourceEntry): boolean => source.state === 'paused' || source.state === 'degraded';
 
 /** How many points ask for the administrator, counted from the entries the server gave. What a
  * new instance has not set up yet (no source, no backup, no country) is the checklist's matter,
@@ -240,7 +246,7 @@ export function attentionCount(view: HealthView): number {
   const backupMissing = !view.backup.lastOkAt && view.backup.warnings.length === 0;
   const unsetBackup = (entry: Entry) => entry.code === 'backup_not_configured' && !holdsLibrary(view);
   return (
-    view.sources.filter((s) => s.state !== 'ok').length +
+    view.sources.filter(isUnwell).length +
     view.lostOriginals.length +
     view.backup.warnings.filter((w) => !unsetBackup(w)).length +
     (backupMissing && holdsLibrary(view) ? 1 : 0) +

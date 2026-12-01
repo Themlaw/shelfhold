@@ -159,6 +159,23 @@ def test_needs_a_session_and_a_fresh_one(world: World) -> None:
 
 
 @pytest.mark.req("EF-EXP-002", "EF-USR-024")
+def test_listing_the_bindings_needs_no_fresh_session_but_binding_does(world: World) -> None:
+    """The shelves screen reads the bindings of every shelf when it opens: a session that is no
+    longer fresh must not answer 401 there (the screen would ask for the password at once)."""
+    (world.library / "x").mkdir()
+    add_profile(world.api, "kid", "child", "10.0.0.6", max_age_rating=10)  # a child exists
+    world.api.clock.advance(timedelta(minutes=20))
+    listed = world.api.client.get(world.path(world.adult))
+    assert listed.status_code == 200, listed.text
+    stale = world.api.client.post(
+        world.path(world.adult),
+        json={"target_id": world.server, "root_subpath": "x"},
+        headers={"X-CSRF-Token": world.api.csrf()},
+    )
+    assert stale.status_code == 401 and stale.json()["code"] == "reauth_required"
+
+
+@pytest.mark.req("EF-EXP-002", "EF-USR-024")
 def test_a_tree_of_another_shelf_is_never_attached_to(world: World) -> None:
     """IDOR between shelves: the id of a tree that is not the shelf's own refuses, says nothing of
     the other shelf's bindings, and the list of a shelf never shows another's."""

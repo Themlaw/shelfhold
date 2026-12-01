@@ -195,7 +195,18 @@ class WizardOps:
     def getting_started(self) -> dict[str, Any]:
         """The checklist of a new instance, read from what the instance holds (see
         `ops.getting_started`)."""
-        return getting_started(self._comp.engine, keyring_exported=self._keyring_exported())
+        from shelfhold.ops.source_list import SourceListOps  # no import cycle at load time
+
+        working = {
+            str(s["key"])
+            for s in SourceListOps(self._comp).listed()
+            if s["state"] not in ("off", "not_loaded")
+        }
+        return getting_started(
+            self._comp.engine,
+            keyring_exported=self._keyring_exported(),
+            active_sources=working,
+        )
 
     def set_step_choice(self, step: str, choice: str) -> None:
         try:

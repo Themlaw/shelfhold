@@ -1,0 +1,28 @@
+// What "send now" came to, in one fact the administrator can read: the number of files the
+// reader got since the click. The server runs the send on its next pass and keeps no per-click
+// report, so the screen compares what the Health page counted before and after, for a bounded time.
+
+export interface DeliveryFacts {
+  /** files sent to the readers (the Health page's own count) */
+  sent: number;
+  /** files that wait for the reader to index them */
+  waiting: number;
+  /** books the library holds, whatever shelf they are on */
+  held: number;
+}
+
+export type DeliveryResult =
+  | { kind: 'sent'; count: number }
+  | { kind: 'nothing_empty' } // the library holds no downloaded book at all
+  | { kind: 'nothing_new' }; // books exist, none was left to send
+
+/** The outcome once the follow-up time is over, or `null` while a send may still be coming. */
+export function deliveryResult(before: DeliveryFacts, after: DeliveryFacts, over: boolean): DeliveryResult | null {
+  const count = after.sent - before.sent;
+  if (count > 0) return { kind: 'sent', count };
+  if (!over) return null;
+  return after.held === 0 ? { kind: 'nothing_empty' } : { kind: 'nothing_new' };
+}
+
+export const FOLLOW_EVERY_MS = 5000;
+export const FOLLOW_TIMES = 18; // one minute and a half after the pass starts (it starts within a minute)

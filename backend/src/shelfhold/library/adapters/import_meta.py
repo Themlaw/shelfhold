@@ -140,6 +140,7 @@ def _comicinfo(archive: SafeArchive) -> Embedded:
         language=_text(fields.get("languageiso"), 16),
         direction=direction,
         age=_text(fields.get("agerating"), 32),
+        manga=manga in ("yes", "yesandrighttoleft"),
     )
 
 

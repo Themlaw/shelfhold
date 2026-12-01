@@ -13,7 +13,7 @@ import {
 // from the same entries the page lists, and said in one sentence.
 const view = (over: Partial<HealthView> = {}): HealthView => ({
   sources: [{ pluginId: 'a', state: 'ok', code: null, action: null }],
-  irreplaceable: { count: 0, withoutKeptCopy: 0, singleCopy: 0, backupAgeDays: null },
+  irreplaceable: { count: 0, heldUnits: 0, withoutKeptCopy: 0, singleCopy: 0, backupAgeDays: null },
   lostOriginals: [],
   backup: { lastOkAt: '2026-01-01T00:00:00Z', warnings: [] },
   withdrawalPending: { count: 0, action: null },
@@ -33,13 +33,32 @@ const view = (over: Partial<HealthView> = {}): HealthView => ({
 
 beforeEach(() => setUiLanguage('fr'));
 
+describe('what a switched-off source and a library of imported books say', () => {
+  // req: EF-SRC-014
+  it('does not count a source that is switched off as unwell, nor as a point to see', () => {
+    const off = view({ sources: [{ pluginId: 'gutenberg', state: 'off', code: null, action: null }] });
+    expect(attentionCount(off)).toBe(0);
+    expect(healthSummary(off)).toEqual({ level: 'ok', count: 0 });
+  });
+
+  // req: EF-BIB-031
+  it('holds a library as soon as books were imported, whatever their origin', () => {
+    expect(holdsLibrary(view())).toBe(false);
+    const imported = view({
+      irreplaceable: { count: 0, heldUnits: 17, withoutKeptCopy: 0, singleCopy: 0, backupAgeDays: null }
+    });
+    expect(holdsLibrary(imported)).toBe(true);
+    expect(attentionCount({ ...imported, backup: { lastOkAt: null, warnings: [] } })).toBe(1); // no backup yet
+  });
+});
+
 describe('health summary', () => {
   // req: ENF-OBS-005
   it('classifies: ok when nothing waits, attention when points wait, urgent when something is lost or down', () => {
     expect(healthSummary(view())).toEqual({ level: 'ok', count: 0 });
     expect(
       healthSummary(
-        view({ backup: { lastOkAt: null, warnings: [] }, irreplaceable: { count: 2, withoutKeptCopy: 0, singleCopy: 0, backupAgeDays: null } })
+        view({ backup: { lastOkAt: null, warnings: [] }, irreplaceable: { count: 2, heldUnits: 2, withoutKeptCopy: 0, singleCopy: 0, backupAgeDays: null } })
       )
     ).toEqual({ level: 'attention', count: 1 });
     expect(healthSummary(view({ withdrawalPending: { count: 3, action: null } }))).toEqual({ level: 'attention', count: 1 });

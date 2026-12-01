@@ -5,7 +5,7 @@ the paused queues on `/healthz`, and the check names on `/readyz` (L05).
 """
 
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
@@ -171,7 +171,7 @@ class ActionOut(BaseModel):
 
 class SourceHealthOut(BaseModel):
     plugin_id: str
-    state: Literal["ok", "paused", "degraded"]
+    state: Literal["ok", "paused", "degraded", "off"]
     code: str | None  # stable; None when the source is well
     since: str | None
     action: ActionOut | None
@@ -207,6 +207,7 @@ def build_health_page_router(
     settings: Settings,
     now: Callable[[], datetime],
     steps_remaining: Callable[[], int | None] | None = None,
+    switched_off_sources: Callable[[], Collection[str]] | None = None,
 ) -> APIRouter:
     """`GET /api/v1/health/page`: for the administrator alone (a member, a child or a key of
     either is refused before anything is read). Read only, from the database."""
@@ -224,6 +225,7 @@ def build_health_page_router(
                 now(),
                 kosync_unknown=None if counter is None else counter.snapshot(),
                 steps_remaining=None if steps_remaining is None else steps_remaining(),
+                switched_off_sources=() if switched_off_sources is None else switched_off_sources(),
             )
         )
 

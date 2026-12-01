@@ -176,6 +176,46 @@ def test_a_file_dropped_in_the_folder_is_stored_verified_and_removed(
         assert counts(env) == n
 
 
+@pytest.mark.req("EF-SRC-012")
+def test_a_manga_is_filed_as_a_manga_by_its_tag_or_its_folder_and_a_comic_stays_a_comic(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    settings: Settings,
+    tmp_path: Path,
+) -> None:
+    """Every CBZ used to be a comic: the kind of the Work follows what the file or its folder
+    says, so that a manga lands on the manga shelf and shows as one."""
+    folder = folder_for(tmp_path)
+    monkeypatch.setenv("SHELFHOLD_IMPORT_DIR", str(folder))
+
+    def tagged(series: str, manga: str) -> bytes:
+        info = (
+            f"<ComicInfo><Series>{series}</Series><Number>1</Number><Manga>{manga}</Manga>"
+            "</ComicInfo>"
+        )
+        return cbz_bytes(pages=(("001.png", PNG + series.encode()),), comicinfo=info.encode())
+
+    with seeded(settings, tmp_path / "inst") as env:
+        drop(folder, "Tagged Rtl 1.cbz", tagged("Tagged Rtl", "YesAndRightToLeft"))
+        drop(folder, "Tagged Yes 1.cbz", tagged("Tagged Yes", "Yes"))
+        drop(folder, "Tagged No 1.cbz", tagged("Tagged No", "No"))
+        drop(folder, "mangas/By Folder/ch 1.cbz", cbz_bytes(pages=(("001.png", PNG + b"folder"),)))
+        drop(folder, "Plain/ch 1.cbz", cbz_bytes(pages=(("001.png", PNG + b"plain"),)))
+        capsys.readouterr()
+        assert run_cli(monkeypatch, settings, "import", "scan") == 0
+        with env.inst.engine.connect() as connection:
+            kinds = dict(
+                connection.execute(sa.select(catalog.work.c.title, catalog.work.c.kind)).all()
+            )
+    assert kinds == {
+        "Tagged Rtl": "manga",
+        "Tagged Yes": "manga",
+        "Tagged No": "comic",
+        "By Folder": "manga",
+        "Plain": "comic",
+    }
+
+
 def sha256_file_bytes(data: bytes) -> str:
     import hashlib
 

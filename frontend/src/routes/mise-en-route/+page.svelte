@@ -108,7 +108,7 @@
             <h2 class="step__title">{t(step.titleKey)}</h2>
             <Badge tone={state.tone}>{state.text}</Badge>
           </div>
-          <p class="step__why">{t(step.whyKey)}</p>
+          <p class="step__why">{t(step.id === 'readers' && step.state === 'chosen' ? 'setup.step.readers.why_chosen' : step.whyKey)}</p>
           {#if step.id !== 'account'}
             <div class="btn-row">
               {#if step.href && step.buttonKey}
@@ -142,7 +142,7 @@
                 </Button>
               {:else if step.state === 'later' || step.state === 'chosen'}
                 <Button variant="ghost" size="sm" loading={busy === step.id} onclick={() => choose(step.id, null)}>
-                  {t('setup.undo')}
+                  {t(step.state === 'chosen' ? 'setup.change' : 'setup.undo')}
                 </Button>
               {/if}
             </div>

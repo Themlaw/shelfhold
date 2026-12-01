@@ -80,6 +80,10 @@
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
+  /** How a script uses the key: it is sent in the `Authorization` header, never in the address. */
+  const curlExample = (value: string): string =>
+    `curl -H "Authorization: Bearer ${value}" ${typeof window === 'undefined' ? '' : window.location.origin}/api/v1/works`;
+
   async function create(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const body: ApiKeyIn = {
@@ -154,8 +158,10 @@
           note={t('admin.keys.once_note')}
           fields={[
             { label: t('admin.keys.prefix'), value: shown.prefix, testid: 'key-prefix' },
-            { label: t('admin.keys.value'), value: shown.value, secret: true, testid: 'key-value' }
+            { label: t('admin.keys.value'), value: shown.value, secret: true, testid: 'key-value' },
+            { label: t('admin.keys.example'), value: curlExample(shown.value), testid: 'key-example' }
           ]}
+          footnote={t('admin.keys.example_note')}
           ackLabel={t('admin.keys.noted')}
           onack={forget}
         />

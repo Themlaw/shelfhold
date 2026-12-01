@@ -42,6 +42,17 @@ describe('root layout load', () => {
     expect((await load({ fetch: nobody } as never)).nav).toEqual([]);
   });
 
+  // req: EF-UX-012
+  it('asks nobody for preferences that would answer 401 before sign-in', async () => {
+    const nobody = fetcher({
+      '/api/v1/source': () => json({}, 200),
+      '/api/v1/me': () => json({ status: 401 }, 401),
+      '/api/v1/setup/status': () => json({ needs_admin: false })
+    });
+    await load({ fetch: nobody, url: new URL('http://x/login'), navigate: () => undefined } as never);
+    expect(nobody.mock.calls.map(([path]) => String(path))).not.toContain('/api/v1/me/preferences');
+  });
+
   // req: ENF-LEG-012
   it('does not fail the screen when the address cannot be read', async () => {
     const fetch = fetcher({
@@ -56,6 +67,7 @@ describe('root layout load', () => {
     localStorage.clear();
     const fetch = fetcher({
       '/api/v1/source': () => json({ source_url: 'https://example.org/src' }),
+      '/api/v1/me': () => json({ role: 'member', nav: [] }),
       '/api/v1/me/preferences': () =>
         json({ theme: 'bibliotheque', chosen_theme: null, color_scheme: 'dark' })
     });
@@ -72,6 +84,7 @@ describe('root layout load', () => {
     localStorage.clear();
     const fetch = fetcher({
       '/api/v1/source': () => json({ source_url: 'https://example.org/src' }),
+      '/api/v1/me': () => json({ role: 'member', nav: [] }),
       '/api/v1/me/preferences': () =>
         json({ theme: '"><script>', chosen_theme: null, color_scheme: 'neon' })
     });

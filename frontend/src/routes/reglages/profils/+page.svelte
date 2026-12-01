@@ -181,6 +181,10 @@
   );
   const overviewOf = (id: string): ProfileOverviewOut | undefined => overview?.profiles.find((p) => p.profile_id === id);
   const ageText = (age: number | null) => (age === null ? t('profiles.age_none') : age === 0 ? t('age.0') : `${formatNumber(age)}+`);
+  // Which ceiling fits which age of child: the highest mark that is not above the child's age
+  // (0 = « Tous publics » up to 9 years; 10+ from 10 to 11; 12+ at 12; 13+ from 13 to 15; 16+ at 16
+  // and 17; 18+ from 18).
+  const ageRange = (mark: number): string => t(`profiles.age_range.${mark}` as MessageKey);
   const roleName = (role: string) => t(`profiles.role.${role}` as MessageKey);
   const kindOf = (role: string): 'admin' | 'child' | 'adult' => (role === 'admin' ? 'admin' : role === 'child' ? 'child' : 'adult');
 
@@ -489,7 +493,7 @@
                   bind:value={newAge}
                   options={[
                     { value: '', label: t('profiles.age_choose'), disabled: true },
-                    ...MARKS.map((mark) => ({ value: String(mark), label: ageText(mark) }))
+                    ...MARKS.map((mark) => ({ value: String(mark), label: `${ageText(mark)} (${ageRange(mark)})` }))
                   ]}
                 />
               {/snippet}
@@ -530,7 +534,7 @@
 
         <div class="settings">
           {#if profile.role === 'child'}
-            <SettingRow label={t('profiles.age')} help={t('profiles.age_help')}>
+            <SettingRow label={t('profiles.age')} help={`${t('profiles.age_help')} ${t('profiles.age_table')}`}>
               <AgeScale
                 name={`age-${profile.id}`}
                 legend={t('profiles.age')}

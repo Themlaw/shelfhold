@@ -201,3 +201,13 @@ describe('theme variants', () => {
     expect(css).not.toContain('--variant-nav-width:');
   });
 });
+
+describe('sticky masthead', () => {
+  // req: EF-UX-012
+  it('keeps what is scrolled to out from under the masthead', () => {
+    const css = readFileSync(join(here, '..', '..', 'routes', 'global.css'), 'utf8');
+    expect(css).toMatch(/html\s*{\s*scroll-padding-block-start:\s*calc\(var\(--header-h\)/);
+    const header = readFileSync(join(here, '..', 'ui', 'organisms', 'AppHeader.svelte'), 'utf8');
+    expect(header).toMatch(/position:\s*sticky;[^}]*top:\s*0/s);
+  });
+});

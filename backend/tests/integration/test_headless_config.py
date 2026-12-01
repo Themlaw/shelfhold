@@ -25,6 +25,7 @@ from shelfhold.headless import (
     wiring,
 )
 from shelfhold.headless.errors import DestinationNotWritable
+from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.logging import configure_logging
 from shelfhold.infrastructure.secrets.diagnostics import boot_check
 from shelfhold.infrastructure.secrets.keyring import Keyring
@@ -270,6 +271,36 @@ def test_shelf_create_binds_to_the_target_and_refuses_an_age_off_the_scale(
             name="Manga", max_age="X", target="kavita", subpath="m"
         ).shelf_id == created.shelf_id  # fmt: skip
         assert env.count("shelf") == 1
+
+
+@pytest.mark.req("EF-UX-001")
+def test_shelf_create_keep_links_an_existing_shelf_with_its_own_ceiling(
+    settings: Settings,
+) -> None:
+    with headless(settings) as env:
+        env.admin.target_add_kavita(
+            name="kavita", url=KAVITA_URL, username="u", password="p" * 12,
+            accept_admin_risk=True,
+        )  # fmt: skip
+        env.admin.set("path_map.kavita", '[{"local": "/library/manga", "remote": "/manga"}]')
+        with pytest.raises(InvalidConfigValue):  # nothing to keep: no shelf of that name
+            env.admin.shelf_create(name="Manga", max_age="keep", target="kavita", subpath="m")
+        assert env.count("shelf") == 0
+        shelf_id = new_ulid()
+        with env.engine.begin() as connection:  # a shelf with no ceiling, as the first run makes
+            connection.execute(
+                sa.text("INSERT INTO shelf (id, name, phrase) VALUES (:i, 'Manga', 'p')"),
+                {"i": shelf_id},
+            )
+        linked = env.admin.shelf_create(name="Manga", max_age="keep", target="kavita", subpath="m")
+        assert linked.shelf_id == shelf_id and linked.created
+        assert env.count("shelf") == 1  # linked, not made again
+        with env.engine.connect() as connection:
+            row = connection.execute(
+                sa.text("SELECT s.max_age_rating, d.root_subpath FROM shelf s "
+                        "JOIN shelf_destination d ON d.shelf_id = s.id")
+            ).one()  # fmt: skip
+        assert tuple(row) == (None, "m")
 
 
 def test_apply_file_errors_are_reported_without_secrets(settings: Settings, tmp_path: Path) -> None:

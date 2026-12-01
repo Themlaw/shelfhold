@@ -355,7 +355,7 @@ def test_precreated_shelves_include_family_capped_13_and_say_it_in_plain_words()
         by_name = shelves_by_name(env)
         assert by_name["Famille"].max_age_rating == 13
         assert by_name["Famille"].hold_until_rated is True
-        assert by_name["Manga"].phrase == "Les mangas vont dans Kavita \u203a Manga"
+        assert by_name["Manga"].phrase == "Les mangas sont rangés dans l'étagère « Manga »"
         assert by_name["Manga"].max_age_rating is None
         kinds = {r.key: r.default_shelf for r in env.rows(catalog.work_kind)}
         assert kinds["manga"] == "Manga"

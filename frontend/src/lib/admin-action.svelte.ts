@@ -9,22 +9,25 @@ export class AdminAction extends Reauth {
   notice = $state<string | null>(null);
   busy = $state(false);
 
-  /** Run `action`; true when the server agreed. A refusal is kept in `problem`, never thrown. */
-  async act(action: () => Promise<void>, done?: string): Promise<boolean> {
+  /** Run `action`; true when the server agreed. A refusal is kept in `problem`, never thrown.
+   * `then` runs once the server agreed, also when it agreed only after the password was asked
+   * again in place (the caller's own confirmation and refresh must not be lost to the prompt). */
+  async act(action: () => Promise<void>, done?: string, then?: () => void | Promise<void>): Promise<boolean> {
     this.problem = null;
     this.notice = null;
     this.busy = true;
     try {
       await action();
       if (done) this.notice = done;
-      return true;
     } catch (error) {
-      if (this.askAgain(error, async () => void (await this.act(action, done)))) return false;
+      if (this.askAgain(error, async () => void (await this.act(action, done, then)))) return false;
       this.problem = problemView(error);
       return false;
     } finally {
       this.busy = false;
     }
+    await then?.();
+    return true;
   }
 
   clear(): void {
