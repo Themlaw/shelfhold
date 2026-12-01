@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createRawSnippet } from 'svelte';
+import { afterNavigate } from '$app/navigation';
 import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -147,16 +150,39 @@ describe('table of contents by role (EF-UX-005)', () => {
   });
 
   // req: ENF-A11Y-001
-  it('the skip link gives the focus to the screen and outlines it; a second link goes to the tab bar', async () => {
+  it('the skip link gives the focus to the title of the screen and outlines it; a second link goes to the tab bar', async () => {
     shell(MEMBER, { name: 'Antoine', role: 'member' });
-    const screenArea = document.getElementById('contenu')!;
+    const title = screen.getByRole('heading', { level: 1 });
     await userEvent.click(screen.getByRole('link', { name: 'Aller au contenu' }));
-    expect(screenArea).toHaveFocus();
-    expect(screenArea).toHaveAttribute('data-landed', 'true'); // the outline of the style
-    screenArea.blur();
-    await vi.waitFor(() => expect(screenArea).toHaveAttribute('data-landed', 'false'));
+    expect(title).toHaveFocus();
+    expect(title).toHaveAttribute('data-landed', 'true'); // the outline of the style
+    title.blur();
+    expect(title).not.toHaveAttribute('data-landed');
     await userEvent.click(screen.getByRole('link', { name: 'Aller au menu' }));
     expect(document.activeElement?.closest('#menu-bas')).not.toBeNull();
+  });
+
+  // req: ENF-A11Y-001
+  it('the outline of the skip target is not cancelled by the style of the screen itself', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/routes/+layout.svelte'), 'utf8');
+    // `.app__screen:focus { outline: none }` once out-ranked the outline of `data-landed`
+    expect(source).toMatch(/\.app__screen:focus:not\(\[data-landed='true'\]\)/);
+    expect(readFileSync(resolve(process.cwd(), 'src/routes/global.css'), 'utf8')).toMatch(/\[data-landed='true'\]:focus/);
+  });
+
+  // req: ENF-A11Y-001
+  it('a new page takes the focus on its title; the same page with another query does not', async () => {
+    const hooks: ((navigation: unknown) => void)[] = [];
+    vi.mocked(afterNavigate).mockImplementation(((callback: (navigation: unknown) => void) => void hooks.push(callback)) as never);
+    shell(MEMBER, { name: 'Antoine', role: 'member' });
+    const title = screen.getByRole('heading', { level: 1 });
+    const to = (path: string) => ({ url: new URL(path, 'http://x.test') });
+    for (const hook of hooks) hook({ type: 'enter', from: null, to: to('/') });
+    expect(title).not.toHaveFocus(); // the first load
+    for (const hook of hooks) hook({ type: 'link', from: to('/chercher'), to: to('/chercher?q=a') });
+    expect(title).not.toHaveFocus(); // the same page
+    for (const hook of hooks) hook({ type: 'link', from: to('/'), to: to('/compte') });
+    expect(title).toHaveFocus();
   });
 });
 

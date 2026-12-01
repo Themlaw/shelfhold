@@ -12,6 +12,8 @@ function publication(over: Partial<PublicationView> = {}, count = 10): Publicati
     title: 'Une série',
     language: 'fr',
     seriesId: '01HZZZZZZZZZZZZZZZZZZZZZZW',
+    editionId: 'E1',
+    workId: 'W1',
     pages: Array.from({ length: count }, (_, i) => ({
       index: i,
       href: `/content/TICKET/p${i + 1}.jpg`,

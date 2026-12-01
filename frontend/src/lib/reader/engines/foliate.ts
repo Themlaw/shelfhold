@@ -16,7 +16,7 @@ import { CONTENT_FILTER, FilterRefusal, installFilter } from '../filter.ts';
 import { EPUB_TYPE } from '../registry.ts';
 
 export interface FoliateViewLike extends EventTarget {
-  renderer?: { setStyles?: (css: string) => void };
+  renderer?: { setStyles?: (css: string) => void; setAttribute?: (name: string, value: string) => void };
   open(book: unknown): Promise<void>;
   init?(options: { lastLocation?: string; showTextStart?: boolean }): Promise<void>;
   goTo(target: unknown): Promise<unknown>;
@@ -288,6 +288,9 @@ export function createEpubEngine(options: EpubEngineOptions = {}): ReaderEngine 
       // an object, never a File, a Blob or a string: foliate picks no format here
       await el.open(epub);
       el.renderer?.setStyles?.(pageStyles());
+      // one column, centred: two columns put a short chapter in the left half of a wide screen and
+      // leave the other half empty
+      el.renderer?.setAttribute?.('max-column-count', '1');
       await el.init?.({});
     },
 

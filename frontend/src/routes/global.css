@@ -35,7 +35,8 @@ body {
 /* ENF-A11Y-002: the keyboard focus is always visible. The sub-fields of a time input hold the focus
    inside the control, which `:focus-visible` does not report on the control itself. */
 :focus-visible,
-input:focus-within {
+input:focus-within,
+[data-landed='true']:focus {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

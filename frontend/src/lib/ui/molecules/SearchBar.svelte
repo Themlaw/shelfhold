@@ -14,6 +14,7 @@
     name = 'q',
     size = 'md',
     shortcut = false,
+    showLabel = false,
     focusOnOpen = false,
     onsearch,
     class: className = ''
@@ -26,6 +27,8 @@
     size?: 'md' | 'lg';
     /** listen to « / » anywhere on the page to focus the field */
     shortcut?: boolean;
+    /** the label is written above the field, like the other fields of a toolbar (else it is for assistive technology only) */
+    showLabel?: boolean;
     /** the field has the focus when the screen opens (a screen whose one job is this search) */
     focusOnOpen?: boolean;
     onsearch?: (query: string) => void;
@@ -66,9 +69,19 @@
 
 <svelte:window onkeydown={key} />
 
+{#if showLabel}
+  <div class="search-field">
+    <label class="search-field__label" for="search-{id}">{label}</label>
+    {@render bar()}
+  </div>
+{:else}
+  {@render bar()}
+{/if}
+
+{#snippet bar()}
 <form class="search search--{size} {className}" role="search" {action} method="get" onsubmit={submit}>
   <Icon name="search" />
-  <label class="visually-hidden" for="search-{id}">{label}</label>
+  {#if !showLabel}<label class="visually-hidden" for="search-{id}">{label}</label>{/if}
   <input
     bind:this={input}
     bind:value
@@ -84,8 +97,16 @@
     <IconButton class="search__clear" icon="x" label={t('ui.search.clear')} onclick={clear} />
   {:else if shortcut}<span class="search__key" aria-hidden="true" title={t('ui.search.shortcut')}>/</span>{/if}
 </form>
+{/snippet}
 
 <style>
+  .search-field {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .search-field__label {
+    font-weight: 700;
+  }
   .search {
     position: relative;
     display: flex;

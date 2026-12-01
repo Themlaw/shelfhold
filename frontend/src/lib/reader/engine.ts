@@ -45,6 +45,9 @@ export interface PublicationView {
   language: string | null;
   /** The Œuvre: the anchor of a setting pinned to this series (L13). */
   seriesId: string;
+  /** The edition and the work the book belongs to: where « next chapter » is looked for. */
+  editionId: string;
+  workId: string;
   pages: PublicationEntry[];
   /** The reading order of an EPUB, in the same shape as `pages`. */
   spine: PublicationEntry[];
@@ -87,6 +90,8 @@ export function toView(out: PublicationOut): PublicationView {
     title: out.title,
     language: out.language,
     seriesId: out.series_id,
+    editionId: out.edition_id,
+    workId: out.work_id,
     pages: toEntries(out.pages),
     spine: toEntries(out.spine),
     package: out.package ?? null,

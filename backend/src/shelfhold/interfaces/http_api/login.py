@@ -148,6 +148,7 @@ def login_page_html(
         "help_admin": t_lang("login.help_admin", language=language),
         "skip": t_lang("login.skip", language=language),
         "forgot": t_lang("login.forgot", language=language),
+        "required": t_lang("login.required", language=language),
         "show_password": t_lang("login.show_password", language=language),
         "hide_password": t_lang("login.hide_password", language=language),
         "next": next_path,

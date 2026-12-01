@@ -46,6 +46,15 @@
   };
   password.addEventListener("input", clearField);
 
+  // The bubble of the browser for an empty field is in the language of the browser: the page says
+  // it in its own.
+  for (const field of form.querySelectorAll("input[required]")) {
+    field.addEventListener("invalid", () => {
+      if (field.validity.valueMissing) field.setCustomValidity(form.dataset.required);
+    });
+    field.addEventListener("input", () => field.setCustomValidity(""));
+  }
+
   const show = (title, action) => {
     message.querySelector(".alert__title").textContent = title;
     message.querySelector(".alert__body").textContent = action || "";

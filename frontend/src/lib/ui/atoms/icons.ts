@@ -14,6 +14,7 @@ export const ICONS = {
   "inbox":[{"tag":"path","d":"M4 13h4l1.5 3h5l1.5-3h4"},{"tag":"path","d":"M5.5 5h13L21 13v6H3v-6z"}],
   "stamp":[{"tag":"circle","cx":12,"cy":12,"r":9},{"tag":"path","d":"m8 12.5 2.7 2.7L16 9.8"}],
   "users":[{"tag":"circle","cx":9,"cy":8,"r":3.5},{"tag":"path","d":"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"},{"tag":"path","d":"M16 4.6a3.5 3.5 0 0 1 0 6.8"},{"tag":"path","d":"M18 14.2c1.9.7 3 2.7 3 5.8"}],
+  "contrast":[{"tag":"circle","cx":12,"cy":12,"r":9},{"tag":"path","d":"M12 3a9 9 0 0 1 0 18z"}],
   "device":[{"tag":"rect","x":6,"y":3,"width":12,"height":18,"rx":1.5},{"tag":"path","d":"M9 7h6M9 10h6M9 13h4"},{"tag":"path","d":"M11 18h2"}],
   "pulse":[{"tag":"path","d":"M3 12h4l2-5 4 10 2-5h6"}],
   "plug":[{"tag":"path","d":"M9 3v5M15 3v5"},{"tag":"path","d":"M7 8h10v4a5 5 0 0 1-10 0z"},{"tag":"path","d":"M12 17v4"}],

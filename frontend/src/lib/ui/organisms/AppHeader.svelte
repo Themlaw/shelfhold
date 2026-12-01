@@ -49,7 +49,7 @@
   const roleLabel = (role: HeaderUser['role']) =>
     role === 'admin' ? t('ui.role.admin') : role === 'child' ? t('ui.role.child') : t('ui.role.adult');
 
-  const schemeIcon = $derived(scheme === 'dark' ? 'moon' : scheme === 'light' ? 'sun' : 'device');
+  const schemeIcon = $derived(scheme === 'dark' ? 'moon' : scheme === 'light' ? 'sun' : 'contrast');
 
   // a child has no "more" sheet: its offline copies live in the account menu
   const accountItems = $derived<MenuItem[]>([
@@ -101,7 +101,7 @@
       choices={[
         { value: 'light', label: t('ui.scheme.light'), icon: 'sun' },
         { value: 'dark', label: t('ui.scheme.dark'), icon: 'moon' },
-        { value: 'auto', label: t('ui.scheme.auto'), icon: 'device' }
+        { value: 'auto', label: t('ui.scheme.auto'), icon: 'contrast' }
       ]}
       bind:value={chosen}
       choicesLabel={t('ui.scheme.label')}

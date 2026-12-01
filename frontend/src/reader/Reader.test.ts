@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -55,6 +55,8 @@ type Pub = Record<string, unknown>;
 const publication = (over: Pub = {}): Pub => ({
   carrier_id: 'C1',
   carrier_type: 'content',
+  edition_id: 'E1',
+  work_id: 'W1',
   expires_at: '2026-11-18T12:10:00Z',
   kind: 'pages',
   language: 'fr',
@@ -630,6 +632,22 @@ describe('the reader of images', () => {
   });
 
   // req: EF-LEC-011
+  it('the help speaks of the finger and the mouse first, then of the keyboard, in plain words', async () => {
+    server.use(...serve(publication()));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('?');
+    const dialog = await screen.findByRole('dialog', { name: 'Aide du lecteur' });
+    const lines = [...dialog.querySelectorAll('li')].map((li) => li.textContent ?? '');
+    expect(lines[0]).toMatch(/Du doigt ou à la souris/);
+    expect(lines.findIndex((line) => /Au clavier/.test(line))).toBeGreaterThan(0);
+    expect(dialog).toHaveTextContent(/Pleine largeur/);
+    expect(dialog).toHaveTextContent(/Échap/);
+    expect(dialog).not.toHaveTextContent(/pointeur|copie hors ligne/);
+  });
+
+  // req: EF-LEC-011
   it('the help speaks of touch and mouse, names the top buttons, and no longer says « revenir aux commandes »', async () => {
     server.use(...serve(publication()));
     const user = userEvent.setup();
@@ -637,7 +655,7 @@ describe('the reader of images', () => {
     await screen.findByAltText('Page 1 sur 3');
     await user.keyboard('?');
     const dialog = await screen.findByRole('dialog', { name: 'Aide du lecteur' });
-    expect(dialog).toHaveTextContent(/toucher ou à la souris/);
+    expect(dialog).toHaveTextContent(/à la souris/);
     expect(dialog).toHaveTextContent(/Boutons du haut/);
     expect(dialog).not.toHaveTextContent(/revenir aux commandes/);
   });
@@ -669,6 +687,105 @@ describe('the reader of images', () => {
       await user.keyboard('{Escape}');
       expect(screen.queryByRole('dialog')).toBeNull();
       await waitFor(() => expect(opener).toHaveFocus());
+    }
+  });
+
+  const endOfChapter = async (user: ReturnType<typeof userEvent.setup>) => {
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('{End}{ArrowRight}');
+    await screen.findByText('Fin de la lecture');
+  };
+  const units = (ids: [string, boolean][], total = ids.length) =>
+    http.get(`${BASE}/api/v1/editions/E1/units`, () =>
+      HttpResponse.json({
+        total,
+        items: ids.map(([id, readable]) => ({
+          id, added_at: '2026-11-01T00:00:00Z', kind: 'chapter', number: id, read_state: 'unread', readable, title: null, track: 'main', volume_id: null
+        }))
+      })
+    );
+
+  // req: EF-LEC-011
+  it('at the end of a chapter, offers the next one, by a button and by the arrow', async () => {
+    const navigate = vi.fn();
+    server.use(...serve(publication()), units([['U1', true], ['U2', false], ['U3', true]]));
+    const user = userEvent.setup();
+    render(Page, { props: { ...props, navigate } });
+    await endOfChapter(user);
+    const next = await screen.findByRole('button', { name: 'Chapitre suivant' });
+    expect(screen.queryByRole('button', { name: 'Page suivante' })).toBeNull(); // the arrow now says where it goes
+    await user.keyboard('{ArrowRight}');
+    expect(navigate).toHaveBeenCalledWith('/lire/unit/U3?from=W1'); // an unreadable chapter is passed
+    navigate.mockClear();
+    await user.click(next);
+    expect(navigate).toHaveBeenCalledWith('/lire/unit/U3?from=W1');
+  });
+
+  // req: EF-LEC-011
+  it('the last chapter of the series has no next one: the end stays an end', async () => {
+    const navigate = vi.fn();
+    server.use(...serve(publication()), units([['U0', true], ['U1', true]]));
+    const user = userEvent.setup();
+    render(Page, { props: { ...props, navigate } });
+    await endOfChapter(user);
+    await user.keyboard('{ArrowRight}');
+    expect(screen.queryByRole('button', { name: 'Chapitre suivant' })).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  // req: EF-LEC-011
+  it('touching the right half of a page turns it, the left half goes back; a book read from the right reverses them', async () => {
+    server.use(...serve(publication()));
+    render(Page, { props });
+    const first = await screen.findByAltText('Page 1 sur 3');
+    first.getBoundingClientRect = () => ({ left: 100, width: 200, top: 0, height: 300, right: 300, bottom: 300, x: 100, y: 0, toJSON: () => ({}) });
+    await fireEvent.click(first, { clientX: 250 });
+    const second = await screen.findByAltText('Page 2 sur 3');
+    await fireEvent.click(second, { clientX: 120 });
+    expect(await screen.findByAltText('Page 1 sur 3')).toBeInTheDocument();
+  });
+
+  // req: EF-LEC-011
+  it('a book read from the right turns with the left half', async () => {
+    server.use(...serve(publication({ reading_direction: 'rtl' })));
+    render(Page, { props });
+    const first = await screen.findByAltText('Page 1 sur 3');
+    first.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 300, right: 200, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    await fireEvent.click(first, { clientX: 20 });
+    expect(await screen.findByAltText('Page 2 sur 3')).toBeInTheDocument();
+  });
+
+  // req: EF-LEC-011
+  it('Escape leaves the reading when nothing is open, and only closes what is', async () => {
+    const navigate = vi.fn();
+    server.use(...serve(publication()));
+    const user = userEvent.setup();
+    render(Page, { props: { ...props, from: '01HZZZZZZZZZZZZZZZZZZZZZZA', navigate } });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('?');
+    await screen.findByRole('dialog', { name: 'Aide du lecteur' });
+    await user.keyboard('{Escape}');
+    expect(navigate).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(navigate).toHaveBeenCalledWith('/oeuvre/01HZZZZZZZZZZZZZZZZZZZZZZA');
+  });
+
+  // req: EF-LEC-006
+  it('in a short window (200 % zoom) a page fills the width unless a choice was made', async () => {
+    const matchMedia = vi.fn((query: string) => ({
+      matches: query.includes('max-height'),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    try {
+      server.use(...serve(publication()));
+      render(Page, { props });
+      await screen.findByAltText('Page 1 sur 3');
+      expect(screen.getByRole('region', { name: 'Pages du livre' })).toHaveAttribute('data-fit', 'width');
+    } finally {
+      vi.stubGlobal('matchMedia', undefined);
     }
   });
 });

@@ -16,6 +16,8 @@ const view = (direction: PublicationView['readingDirection']): PublicationView =
   title: 'Une série',
   language: 'fr',
   seriesId: '01HZZZZZZZZZZZZZZZZZZZZZZW',
+  editionId: 'E1',
+  workId: 'W1',
   pages: [],
   spine: [],
   package: null

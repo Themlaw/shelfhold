@@ -33,10 +33,12 @@ export function effectiveDirection(
   return settings?.direction ?? view.readingDirection;
 }
 
-/** How the reader draws a page: the choice of this device, else the default. */
-export function effectiveFit(settings: SettingsView | null): Fit {
+/** How the reader draws a page: the choice of this device, else the default. A short window (a
+ * zoom of 200 %) has no room for a whole page: unless a choice was made, the page fills the width
+ * and scrolls. */
+export function effectiveFit(settings: SettingsView | null, shortWindow = false): Fit {
   const fit = settings?.comfort.fit;
-  return FITS.includes(fit as Fit) ? (fit as Fit) : DEFAULT_FIT;
+  return FITS.includes(fit as Fit) ? (fit as Fit) : shortWindow ? 'width' : DEFAULT_FIT;
 }
 
 /** One choice waiting for its portée: the reader is asked before it is written. */

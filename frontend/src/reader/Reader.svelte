@@ -43,6 +43,7 @@
     type SettingsView,
     type SettingScope
   } from '#lib/reader/settings.ts';
+  import { nextReadableUnit } from '#lib/reader/next-unit.ts';
   import { readerShortcut } from '#lib/reader/shortcuts.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -104,6 +105,8 @@
   let panel = $state(false); // the settings of the reader
   let help = $state(false); // the list of the shortcuts
   let pending = $state<PendingSetting | null>(null); // a change asked its portée
+  let nextUnit = $state<string | null>(null); // the chapter that follows this one, looked for at the end of it
+  let short = $state(false); // a short window (200 % zoom): the page fills the width
   let engine: ReaderEngine | null = null;
   let sender: PositionSender | null = null;
   let stops: (() => void)[] = [];
@@ -122,7 +125,7 @@
   const direction = $derived(
     view ? (view.kind === 'pages' ? effectiveDirection(view, settings) : view.readingDirection) : 'ltr'
   );
-  const fit = $derived(effectiveFit(settings));
+  const fit = $derived(effectiveFit(settings, short));
   const status = $derived(
     !at
       ? ''
@@ -139,6 +142,11 @@
     !at ? 0 : at.type === 'page' ? (at.count > 0 ? (at.index + 1) / at.count : 0) : at.totalProgression
   );
   const loading = $derived(!at && !failed);
+  // the end of the chapter: a book of pages says it, an EPUB is at its end near the last line
+  const atEnd = $derived(finished || (at?.type === 'cfi' && at.totalProgression >= 0.98));
+  const nextAddress = $derived(
+    nextUnit ? `/lire/unit/${nextUnit}${from ?? view?.workId ? `?from=${from ?? view?.workId}` : ''}` : null
+  );
   // the words of a refusal: the kind follows the status, a domain refusal (409) reads as « nothing here »
   // no file of the book may be read here (409): a sentence for a person, the technical text for the administrator
   const noCopy = $derived(problem?.code === 'no_readable_copy');
@@ -338,6 +346,11 @@
   }
 
   function turn(action: 'next' | 'previous'): void {
+    // at the end of a chapter the arrow goes on to the next one, when the series has one
+    if (action === 'next' && atEnd && nextAddress) {
+      navigate(nextAddress);
+      return;
+    }
     moved = true;
     if (action === 'next') engine?.next();
     else engine?.previous();
@@ -414,12 +427,25 @@
     help = which === 'help'; // one sheet at a time: the one that is open holds the focus
   }
 
+  /** A touch or a click on a page of images: one half turns forward, the other goes back (the
+   * halves follow the reading direction, as the arrows do). */
+  function onPageClick(event: MouseEvent): void {
+    if (!view || view.kind !== 'pages' || direction === 'webtoon' || event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target.closest('[data-reader-page] img') : null;
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    if (box.width <= 0) return;
+    const right = event.clientX - box.left >= box.width / 2;
+    turn(right === (direction !== 'rtl') ? 'next' : 'previous');
+  }
+
   function onKey(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === 'Escape') {
       // Escape closes what is open and gives the focus back to the button that opened it; with
-      // nothing open, to the controls
-      void closeSheets();
+      // nothing open, it leaves the reading
+      if (panel || help || pending) void closeSheets();
+      else if (view && !event.defaultPrevented) quit();
       return;
     }
     // a key relayed from a document of the book has the window for target, which is not an element
@@ -452,10 +478,28 @@
   // a column moves by scrolling: the first scroll of the reader is the first move
   const scrolled = () => (moved = true);
 
+  // The next chapter is looked for once the end of this one is reached (a copy kept on the device,
+  // an extract or a book that is not a chapter of an edition have none).
+  let lookedFor = false;
+  $effect(() => {
+    if (!atEnd || lookedFor || offline || isExcerpt || carrierType !== 'unit' || !view?.editionId) return;
+    lookedFor = true;
+    const edition = view.editionId;
+    void nextReadableUnit(edition, carrierId).then((found) => {
+      if (!left) nextUnit = found;
+    });
+  });
+
   onMount(() => {
     void open();
     window.addEventListener('pagehide', leave);
     window.addEventListener('scroll', scrolled, { passive: true, once: true });
+    const query = typeof matchMedia === 'function' ? matchMedia('(max-height: 30rem)') : null;
+    if (!query) return;
+    short = query.matches;
+    const follow = (event: MediaQueryListEvent) => (short = event.matches);
+    query.addEventListener('change', follow);
+    return () => query.removeEventListener('change', follow);
   });
 
   onDestroy(() => {
@@ -610,8 +654,11 @@
       {#if loading}
         <div class="loading" aria-hidden="true"><Skeleton shape="block" /></div>
       {/if}
+      <!-- a touch or a click on a page turns it; the keyboard and the buttons below do the same -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <div
         class="pages"
+        onclick={onPageClick}
         bind:this={host}
         role="region"
         aria-label={t('reader.pages')}
@@ -631,7 +678,13 @@
             onclick={() => turn('previous')}
             aria-disabled={!at || (at.type === 'page' && at.index === 0)}
           />
-          <IconButton icon="right" variant="secondary" label={t('reader.next')} onclick={() => turn('next')} aria-disabled={!at} />
+          <IconButton
+            icon="right"
+            variant="secondary"
+            label={atEnd && nextAddress ? t('reader.next_chapter_go') : t('reader.next')}
+            onclick={() => turn('next')}
+            aria-disabled={!at}
+          />
         </nav>
         <div class="foot__progress">
           <p role="status" class="folio foot__status">{status}</p>
@@ -641,6 +694,9 @@
               <Icon name="check" />
               {isExcerpt ? t('reader.end_of_excerpt') : t('reader.end_of_book')}
             </p>
+          {/if}
+          {#if atEnd && nextAddress}
+            <Button variant="primary" size="sm" icon="right" onclick={() => navigate(nextAddress)} data-reader-next-chapter>{t('reader.next_chapter')}</Button>
           {/if}
           {#if atFirst && !finished}<span class="foot__edge">{t('reader.first_page')}</span>{/if}
           {#if atLast && !finished}<span class="foot__edge">{t('reader.last_page')}</span>{/if}
@@ -720,11 +776,13 @@
           <IconButton icon="x" label={t('reader.close_help')} onclick={() => void closeSheets()} />
         </div>
         <ul class="keys">
-          <li>{t('reader.help_turn')}</li>
-          <li>{t('reader.help_bounds')}</li>
-          <li>{t('reader.help_help')}</li>
           <li>{t('reader.help_touch')}</li>
           <li>{t('reader.help_buttons')}</li>
+          <li>{t('reader.help_width')}</li>
+          <li>{t('reader.help_turn')}</li>
+          <li>{t('reader.help_bounds')}</li>
+          <li>{t('reader.help_leave')}</li>
+          <li>{t('reader.help_help')}</li>
         </ul>
       </div>
     {/if}
