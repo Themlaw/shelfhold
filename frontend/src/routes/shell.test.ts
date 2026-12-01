@@ -61,8 +61,9 @@ describe('table of contents by role (EF-UX-005)', () => {
     expect(contents()).toEqual([
       'Accueil',
       'Bibliothèque',
-      'Sélections',
+      'Sélections enregistrées',
       'Collections',
+      'Mes favoris et séries suivies',
       'Chercher',
       'Mes demandes',
       'Copies hors ligne',
@@ -82,8 +83,9 @@ describe('table of contents by role (EF-UX-005)', () => {
     expect(contents()).toEqual([
       'Accueil',
       'Bibliothèque',
-      'Sélections',
+      'Sélections enregistrées',
       'Collections',
+      'Mes favoris et séries suivies',
       'Chercher',
       'Mes demandes',
       'Copies hors ligne',
@@ -106,7 +108,7 @@ describe('table of contents by role (EF-UX-005)', () => {
   // req: EF-UX-005
   it('a child reads and asks: no selections, collections, devices nor account pages', () => {
     shell(MEMBER, { name: 'Louise', role: 'child' });
-    expect(contents()).toEqual(['Accueil', 'Bibliothèque', 'Chercher', 'Mes demandes', 'Copies hors ligne']);
+    expect(contents()).toEqual(['Accueil', 'Bibliothèque', 'Mes favoris et séries suivies', 'Chercher', 'Mes demandes', 'Copies hors ligne']);
   });
 
   // req: EF-UX-005
@@ -114,7 +116,7 @@ describe('table of contents by role (EF-UX-005)', () => {
     window.history.replaceState(null, '', '/bibliotheque/selections');
     shell(MEMBER, { name: 'Antoine', role: 'member' });
     const toc = screen.getByRole('navigation', { name: 'Navigation principale' });
-    expect(within(toc).getByRole('link', { name: 'Sélections' })).toHaveAttribute('aria-current', 'page');
+    expect(within(toc).getByRole('link', { name: 'Sélections enregistrées' })).toHaveAttribute('aria-current', 'page');
     expect(within(toc).getByRole('link', { name: 'Bibliothèque' })).not.toHaveAttribute('aria-current');
     const bar = screen.getByRole('navigation', { name: 'Navigation principale (mobile)' });
     expect(within(bar).getAllByRole('link').map((a) => a.textContent?.trim())).toEqual([
@@ -142,6 +144,19 @@ describe('table of contents by role (EF-UX-005)', () => {
     expect(screen.getByRole('link', { name: 'Aller au contenu' })).toHaveAttribute('href', '#contenu');
     expect(document.getElementById('contenu')).toContainElement(screen.getByRole('heading', { level: 1 }));
     expect(screen.getAllByRole('main')).toHaveLength(1);
+  });
+
+  // req: ENF-A11Y-001
+  it('the skip link gives the focus to the screen and outlines it; a second link goes to the tab bar', async () => {
+    shell(MEMBER, { name: 'Antoine', role: 'member' });
+    const screenArea = document.getElementById('contenu')!;
+    await userEvent.click(screen.getByRole('link', { name: 'Aller au contenu' }));
+    expect(screenArea).toHaveFocus();
+    expect(screenArea).toHaveAttribute('data-landed', 'true'); // the outline of the style
+    screenArea.blur();
+    await vi.waitFor(() => expect(screenArea).toHaveAttribute('data-landed', 'false'));
+    await userEvent.click(screen.getByRole('link', { name: 'Aller au menu' }));
+    expect(document.activeElement?.closest('#menu-bas')).not.toBeNull();
   });
 });
 

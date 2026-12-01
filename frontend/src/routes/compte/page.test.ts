@@ -55,6 +55,22 @@ describe('Compte et sécurité', () => {
   });
 
   // req: EF-USR-021
+  it('tells two browsers of the same name apart: this device, the last activity and the day it was opened', async () => {
+    as('member');
+    server.use(http.get(`${BASE}/api/v1/household`, () => HttpResponse.json({ admins: ['Camille'], children: [] })));
+    render(Page);
+    const list = await screen.findByTestId('sessions');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('Cet appareil')).toBeInTheDocument();
+    expect(within(rows[1]!).queryByText('Cet appareil')).toBeNull();
+    for (const row of rows) {
+      expect(row).toHaveTextContent(/Dernière activité : /);
+      expect(row).toHaveTextContent(/ouverte le /);
+    }
+  });
+
+  // req: EF-USR-021
   it('offers an adult the password change, and counts the other sessions in the plural', async () => {
     as('member', 3);
     server.use(http.get(`${BASE}/api/v1/household`, () => HttpResponse.json({ admins: ['Camille'], children: [] })));
@@ -81,9 +97,11 @@ describe('Compte et sécurité', () => {
     render(Page);
     const house = await screen.findByRole('region', { name: 'Les enfants de la maison' });
     expect(within(house).getByText('Camille règle ce que voient les enfants.')).toBeInTheDocument();
-    expect(within(house).getByText('Ne voit aucun livre pour l’instant, plafond : Tous publics')).toBeInTheDocument();
-    expect(within(house).getByText('Voit 12 livres, plafond : 13+')).toBeInTheDocument();
-    expect(within(house).getByText(/seule l’administration le peut/)).toBeInTheDocument();
+    expect(within(house).getByText(/Ne voit aucun livre pour l’instant\. Âge conseillé autorisé : Tous publics\./)).toBeInTheDocument();
+    expect(within(house).getByText(/Voit 12 livres\. Âge conseillé autorisé : 13\+\./)).toBeInTheDocument();
+    // no jargon, and the person to ask is named
+    expect(house).not.toHaveTextContent(/plafond/i);
+    expect(within(house).getByText(/adressez-vous à Camille, qui administre la bibliothèque/)).toBeInTheDocument();
     // nothing to change here: no field, no button
     expect(within(house).queryAllByRole('button')).toHaveLength(0);
   });

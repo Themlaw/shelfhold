@@ -6,8 +6,7 @@
   // leaves the profile's view (the server says so at the next connection).
   import { t } from '#lib/i18n/index.ts';
   import { keepCopy, OfflineKeepError } from '#lib/offline/keep.ts';
-  import { offlineApi, offlineStore } from '#lib/offline/runtime.ts';
-  import { csrfToken } from '#lib/passkeys.ts';
+  import { adoptSignedInProfile, offlineApi, offlineStore } from '#lib/offline/runtime.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
   import IconButton from '#lib/ui/atoms/IconButton.svelte';
@@ -26,9 +25,8 @@
     if (!carrierId) return null;
     try {
       const store = offlineStore();
-      const profile = await store.activeProfile();
-      const token = csrfToken();
-      if (token && (await store.sessionMatches(token)) === false) return null; // another profile's session
+      // the reader opens on its own, before the application ran: the profile signed in is adopted here
+      const profile = await adoptSignedInProfile(store);
       return profile ? { profile, kept: (await store.find(profile, carrierType, carrierId)) !== undefined } : null;
     } catch {
       return null; // no storage in this browser: nothing can be kept
@@ -44,7 +42,7 @@
   });
 
   async function keep(): Promise<void> {
-    if (!carrierId) return;
+    if (!carrierId || state === 'keeping') return;
     state = 'keeping';
     const found = await current();
     if (!found) {
@@ -83,7 +81,6 @@
     <IconButton
       icon="download"
       label={state === 'keeping' ? t('offline.keeping') : t('offline.keep')}
-      disabled={state === 'keeping'}
       onclick={keep}
     />
   {:else}

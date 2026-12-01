@@ -6,26 +6,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { client } from '#lib/api/client.gen.ts';
 import { setUiLanguage } from '#lib/i18n/index.ts';
 import Page from './+page.svelte';
+import { address } from './address.svelte.ts';
 
 // The Search screen (EF-UX-006, EF-UX-011, EF-USR-014). The admin sees what the sources found,
 // where it looked, and the verbs « Ajouter à ma bibliothèque » and « Demander »; the child sees a
 // title and « Demander », nothing else. The screen decides nothing: the shape of the answer says
 // which one it is, and it makes no call the person's role has no use for (an unhandled call fails).
-// the address of the page: the router is not there under jsdom
-const address = vi.hoisted(() => ({
-  url: new URL('http://shelfhold.test/chercher'),
-  data: {} as Record<string, unknown>
-}));
-vi.mock('$app/state', () => ({
-  page: {
-    get url() {
-      return address.url;
-    },
-    get data() {
-      return address.data;
-    }
-  }
-}));
+// the address of the page: the router is not there under jsdom (reactive, as the router's is)
+vi.mock('$app/state', async () => ({ page: (await import('./address.svelte.ts')).address }));
 const BASE = 'http://shelfhold.test';
 const API = `${BASE}/api/v1`;
 const KAVITA = 'http://kavita.test:5000/series/7';
@@ -192,7 +180,9 @@ describe('Search screen, administrator', () => {
       csrf: 'tok123'
     });
     expect(await screen.findByRole('status')).toHaveTextContent('Demande envoyée');
-    expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull(); // not twice
+    expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull(); // not twice: the button says « Demandé »
+    expect(screen.getByRole('button', { name: 'Demandé' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('link', { name: 'Suivre mes demandes' })).toHaveAttribute('href', '/mes-demandes');
     expect(screen.queryByRole('link', { name: 'Ouvrir dans Kavita' })).toBeNull();
   });
 
@@ -499,6 +489,21 @@ describe('Search screen, administrator', () => {
       address.url = new URL('http://shelfhold.test/chercher');
     }
   });
+
+  // req: EF-UX-011
+  it('searches again when the address changes while the screen is open (the search of the header)', async () => {
+    answerSearch(() => HttpResponse.json(federated()));
+    render(Page);
+    expect(searches).toHaveLength(0);
+    try {
+      address.url = new URL('http://shelfhold.test/chercher?q=dune');
+      await waitFor(() => expect(searches).toHaveLength(1));
+      expect(searches[0]!.searchParams.get('q')).toBe('dune');
+      expect(screen.getByRole('searchbox', { name: 'Votre recherche' })).toHaveValue('dune');
+    } finally {
+      address.url = new URL('http://shelfhold.test/chercher');
+    }
+  });
 });
 
 describe('Search screen, child', () => {
@@ -539,6 +544,7 @@ describe('Search screen, child', () => {
     expect(posted[0]).toEqual({ body: { request_ref: 'REF1' }, csrf: 'tok123' });
     expect(await within(items[0]!).findByRole('status')).toHaveTextContent('Demande envoyée');
     expect(within(items[0]!).queryByRole('button', { name: 'Demander' })).toBeNull();
+    expect(within(items[0]!).getByRole('button', { name: 'Demandé' })).toHaveAttribute('aria-disabled', 'true');
     expect(within(items[1]!).getByRole('button', { name: 'Demander' })).toBeEnabled();
     expect(searches[0]!.searchParams.get('scope')).toBe('all');
   });

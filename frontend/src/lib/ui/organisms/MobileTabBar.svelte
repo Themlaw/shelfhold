@@ -18,7 +18,8 @@
     moreLabel,
     moreOpen = false,
     onmore,
-    comfortable = false
+    comfortable = false,
+    id
   }: {
     entries: readonly TabBarEntry[];
     current?: string | null;
@@ -27,10 +28,11 @@
     moreOpen?: boolean;
     onmore?: () => void;
     comfortable?: boolean;
+    id?: string;
   } = $props();
 </script>
 
-<nav class="tabbar" class:tabbar--comfortable={comfortable} aria-label={label}>
+<nav {id} class="tabbar" class:tabbar--comfortable={comfortable} aria-label={label}>
   {#each entries as entry (entry.href)}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
     <a class="tabbar__item" href={entry.href} aria-current={entry.href === current ? 'page' : undefined}>

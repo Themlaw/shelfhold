@@ -35,6 +35,19 @@ afterAll(() => server.close());
 
 describe('Écran des trackers', () => {
   // req: EF-INT-010
+  it('gives an example for the free-text service field', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'u1', role: 'member', username: 'm', nav: [] })),
+      http.get(`${BASE}/api/v1/profiles/u1/trackers`, () => HttpResponse.json({ items: [] }))
+    );
+    render(Page);
+    const field = await screen.findByLabelText('Service');
+    expect(field).toHaveAttribute('placeholder', 'anilist');
+    expect(field.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.body).toHaveTextContent('Exemple : anilist');
+  });
+
+  // req: EF-INT-010
   it('links a tracker for the profile', async () => {
     server.use(
       http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'u1', role: 'member', username: 'm', nav: [] })),

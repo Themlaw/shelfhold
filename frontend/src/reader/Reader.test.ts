@@ -286,7 +286,10 @@ describe('the reader of images', () => {
     expect(publicationQuery).toBe('?scope=excerpt');
     expect(screen.getByText('Extrait')).toBeInTheDocument();
     await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
-    expect(await screen.findByText('Fin de l’extrait')).toBeInTheDocument();
+    const end = await screen.findByText('Fin de l’extrait');
+    expect(end).toBeInTheDocument();
+    // beside the folio, in the row of the buttons: a line above them pushed them off the screen at 200 %
+    expect(end.closest('.foot__row')).not.toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(puts).toEqual([]);
     expect(asked.every((name) => /^p[123]\.jpg$/.test(name))).toBe(true);
@@ -624,6 +627,19 @@ describe('the reader of images', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('heading', { name: 'Aide du lecteur' })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Aide du lecteur' })).toHaveFocus());
+  });
+
+  // req: EF-LEC-011
+  it('the help speaks of touch and mouse, names the top buttons, and no longer says « revenir aux commandes »', async () => {
+    server.use(...serve(publication()));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('?');
+    const dialog = await screen.findByRole('dialog', { name: 'Aide du lecteur' });
+    expect(dialog).toHaveTextContent(/toucher ou à la souris/);
+    expect(dialog).toHaveTextContent(/Boutons du haut/);
+    expect(dialog).not.toHaveTextContent(/revenir aux commandes/);
   });
 
   // req: EF-LEC-011

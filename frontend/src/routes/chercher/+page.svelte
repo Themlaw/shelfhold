@@ -5,12 +5,13 @@
   // which one it is, and it makes no call the person's role has no use for (an unhandled call fails).
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import { create as createRequest, search as apiSearch } from '#lib/api/index.ts';
   import type { EditionOut, FamilyItemOut, FamilyOut, FederatedOut, RequestOut, SearchHitOut, SearchedInOut, WorkOut } from '#lib/api/types.gen.ts';
   import AddSheet from '#lib/components/AddSheet.svelte';
   import SearchedIn from '#lib/components/SearchedIn.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { placeHref } from '#lib/nav.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, requestProblem, type ProblemView } from '#lib/problems.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
@@ -94,6 +95,7 @@
   async function doSearch(append: boolean) {
     const q = query.trim();
     if (!q) return;
+    if (!append) searched = q;
     if (!append) {
       groups = [];
       familyItems = [];
@@ -172,6 +174,7 @@
   }
 
   async function requestFreeText() {
+    if (requested) return;
     const { data, error } = await createRequest({
       headers: { 'X-CSRF-Token': csrfToken() },
       body: { target_kind: 'free_text', target_value: query.trim() },
@@ -223,12 +226,18 @@
     }
   }
 
-  onMount(() => {
-    const typed = page.url.searchParams.get('q')?.trim();
-    if (typed) {
-      query = typed;
-      void doSearch(false);
-    }
+  // The address asks for a search: when the screen opens on it, and again when the search of the
+  // header sends the reader here while this screen is already open (the screen is then not opened
+  // anew: without this the field stayed empty and nothing was searched).
+  let searched = '';
+  $effect(() => {
+    const typed = page.url.searchParams.get('q')?.trim() ?? '';
+    untrack(() => {
+      if (typed && typed !== searched) {
+        query = typed;
+        void doSearch(false);
+      }
+    });
   });
 
   function editionKey(edition: EditionOut): string {
@@ -297,9 +306,11 @@
       {#each familyItems as item (item.request_ref)}
         <article class="entry" data-testid="family-result">
           <p class="entry__title">{item.title}</p>
-          {#if !familyStatus[item.request_ref]}
-            <Button size="sm" onclick={() => requestFamily(item)}>{t('search.request')}</Button>
-          {:else}
+          <!-- the button stays (and keeps the focus) and says « Demandé »: never offered twice -->
+          <Button size="sm" disabled={!!familyStatus[item.request_ref]} onclick={() => requestFamily(item)}>
+            {familyStatus[item.request_ref] ? t('search.requested_short') : t('search.request')}
+          </Button>
+          {#if familyStatus[item.request_ref]}
             <p class="done" role="status"><Icon name="check" size="sm" /> {familyStatus[item.request_ref]}</p>
           {/if}
         </article>
@@ -337,19 +348,26 @@
     {/if}
 
     {#if status === 'empty' && groups.length === 0 && !isFamilyView}
+      {#if requested}
+        <!-- above the empty state, where the eye already is: not under the fold -->
+        <Alert tone="success" title={t('search.requested')} live="polite">
+          {t('search.requested_body')}
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+          <a href={placeHref('requests')}>{t('search.requested_link')}</a>
+        </Alert>
+      {/if}
       <EmptyState variant="filtered" title={t('search.empty')} query={query} onclear={clear}>
         {#snippet actions()}
-          {#if action === 'request' && !requested}
-            <Button variant="primary" onclick={requestFreeText}>{t('search.request')}</Button>
+          {#if action === 'request'}
+            <Button variant="primary" disabled={requested} onclick={requestFreeText}>
+              {requested ? t('search.requested_short') : t('search.request')}
+            </Button>
           {/if}
           {#if openUrl}
             <Button href={openUrl} rel="noopener noreferrer" target="_blank" iconEnd="external">{t('search.open_kavita')}</Button>
           {/if}
         {/snippet}
       </EmptyState>
-      {#if requested}
-        <Alert tone="success" title={t('search.requested')} live="polite" />
-      {/if}
     {/if}
 
     {#if status === 'empty' && isFamilyView && familyItems.length === 0 && local.length === 0}

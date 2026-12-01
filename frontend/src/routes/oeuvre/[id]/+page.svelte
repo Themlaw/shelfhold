@@ -5,7 +5,7 @@
   // above a child's ceiling is not here, exactly as one that does not exist); the screen shows
   // nothing it was not given. The administrator keeps a door to the administration sheet.
   import { page } from '$app/state';
-  import { editionSheet, me as loadMe, readerEditionProgress, workSheet } from '#lib/api/index.ts';
+  import { editionSheet, editionUnits, me as loadMe, readerEditionProgress, workSheet } from '#lib/api/index.ts';
   import type { EditionProgressOut, SheetOut, WorkSheetOut } from '#lib/api/types.gen.ts';
   import FollowControl from '#lib/components/FollowControl.svelte';
   import ShelfPicker from '#lib/components/ShelfPicker.svelte';
@@ -26,6 +26,7 @@
   let problem = $state<ProblemView | null>(null);
   let role = $state<string | null>(null);
   let progress = $state<EditionProgressOut | null>(null); // the chapter under way, when there is one
+  let next = $state<{ unit_id: string; number: string } | null>(null); // the chapter after the last one read
   let readScope = $state<'full' | 'excerpt' | null>(null);
   let settled = $state(false);
   let followSheet = $state<SheetOut | null>(null); // the administrator's view of what follows this book
@@ -42,6 +43,7 @@
     sheet = null;
     problem = null;
     progress = null;
+    next = null;
     const [got, mineRole] = await Promise.all([
       workSheet({ path: { work_id: id } }),
       loadMe().catch(() => ({ data: undefined }))
@@ -62,7 +64,14 @@
     if (!editionId) return;
     try {
       const { data } = await readerEditionProgress({ path: { edition_id: editionId } });
-      if (mine === ticket) progress = data?.progress?.state === 'in_progress' ? data.progress : null;
+      if (mine !== ticket) return;
+      progress = data?.progress?.state === 'in_progress' ? data.progress : null;
+      // the last chapter touched is finished: « Continuer » goes to the first one not read yet
+      if (data?.progress?.state === 'read') {
+        const { data: units } = await editionUnits({ path: { edition_id: editionId }, query: { limit: 50, offset: 0 } });
+        const following = units?.items.find((unit) => unit.track === 'main' && unit.readable && unit.read_state !== 'read');
+        if (mine === ticket && following) next = { unit_id: following.id, number: following.number };
+      }
     } catch {
       /* « Reprendre » is a help: the book stays readable without it */
     }
@@ -144,7 +153,7 @@
         {/if}
         <p class="work__meta"><Badge>{t(`library.kind_${coverKind(sheet.kind)}` as MessageKey)}</Badge></p>
         <div class="btn-row work__actions">
-          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} progress={progress ?? undefined} bind:scope={readScope} bind:settled />
+          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} progress={progress ?? undefined} {next} bind:scope={readScope} bind:settled />
           {#if admin && sheet.edition_id}
             <Button href="/serie/{sheet.edition_id}" variant="secondary" size="lg" icon="gear">{t('work.admin_sheet')}</Button>
           {/if}

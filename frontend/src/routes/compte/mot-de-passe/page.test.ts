@@ -39,6 +39,16 @@ async function fill(current: string, next: string, confirm: string = next) {
 
 describe('Changer de mot de passe', () => {
   // req: EF-USR-021
+  it('is headed by the name of the menu entry it belongs to, with the way back, never « Réglages »', async () => {
+    render(Page);
+    await screen.findByLabelText(/^Mot de passe actuel/);
+    const trail = screen.getByRole('navigation', { name: 'Compte et sécurité' });
+    expect(trail).toHaveTextContent('Compte et sécurité');
+    expect(trail.querySelector('a')).toHaveAttribute('href', '/compte');
+    expect(document.body).not.toHaveTextContent('Réglages');
+  });
+
+  // req: EF-USR-021
   it('sends both passwords with the CSRF token and tells what stays valid', async () => {
     let body: unknown;
     let csrf: string | null = null;

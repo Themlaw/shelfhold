@@ -222,8 +222,8 @@
     <section class="section" aria-labelledby="link">
       <div class="section-head"><h2 id="link">{t('trackers.link')}</h2></div>
       <form class="new" onsubmit={(e) => { e.preventDefault(); void doLink(); }}>
-        <Field label={t('trackers.plugin_key')}>
-          {#snippet children(control)}<Input {...control} bind:value={pluginKey} autocomplete="off" />{/snippet}
+        <Field label={t('trackers.plugin_key')} hint={t('trackers.plugin_key_hint')}>
+          {#snippet children(control)}<Input {...control} bind:value={pluginKey} placeholder={t('trackers.plugin_key_example')} autocomplete="off" />{/snippet}
         </Field>
         <Field label={t('trackers.token')} hint={t('trackers.link_help')}>
           {#snippet children(control)}<Input {...control} type="password" bind:value={token} autocomplete="off" />{/snippet}

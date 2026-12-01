@@ -16,6 +16,7 @@
   let {
     unitId,
     progress,
+    next = null,
     from,
     resume = false,
     scope = $bindable(null),
@@ -23,6 +24,8 @@
   }: {
     unitId: string | null;
     progress?: EditionProgressOut | null;
+    /** the chapter after the last one read, when the reading stands between two chapters */
+    next?: { unit_id: string; number: string } | null;
     from?: string;
     resume?: boolean;
     scope?: 'full' | 'excerpt' | null;
@@ -31,7 +34,7 @@
   } = $props();
 
   const resuming = $derived(progress?.state === 'in_progress' ? progress : null);
-  const target = $derived(resuming?.unit_id ?? unitId);
+  const target = $derived(resuming?.unit_id ?? next?.unit_id ?? unitId);
   const address = $derived.by(() => {
     const query = new SvelteURLSearchParams();
     if (scope === 'excerpt') query.set('scope', 'excerpt');
@@ -73,6 +76,8 @@
       {t('reader.read_excerpt')}
     {:else if resuming}
       {t('sheet.resume', { number: resuming.number })}
+    {:else if next}
+      {t('sheet.continue', { number: next.number })}
     {:else if resume}
       {t('work.resume')}
     {:else if progress !== undefined}

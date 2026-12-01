@@ -37,6 +37,14 @@
   } = $props();
 
   let open = $state(false);
+
+  /** A menu of choices opens on the one that is ticked (the first item otherwise). */
+  function focusChosen(event: Event): void {
+    const chosen = document.querySelector<HTMLElement>('.menu [role="menuitemradio"][aria-checked="true"]');
+    if (!chosen) return;
+    event.preventDefault();
+    chosen.focus();
+  }
 </script>
 
 <DropdownMenu.Root bind:open>
@@ -47,7 +55,7 @@
   </DropdownMenu.Trigger>
   <DropdownMenu.Portal>
     <!-- the header's double rule hangs a few pixels under the bar (more at 200 %): the menu starts below it -->
-    <DropdownMenu.Content {align} sideOffset={14} collisionPadding={8}>
+    <DropdownMenu.Content {align} sideOffset={14} collisionPadding={8} onOpenAutoFocus={focusChosen}>
       {#snippet child({ wrapperProps, props, open: shown })}
         {#if shown}
           <div {...wrapperProps} class="menu-layer">

@@ -9,7 +9,11 @@ import { memoryEnv } from '#lib/offline/testing.ts';
 import OfflineButton from './OfflineButton.svelte';
 
 const held = vi.hoisted(() => ({ store: null as unknown as OfflineStore, api: null as unknown as KeepApi }));
-vi.mock('#lib/offline/runtime.ts', () => ({ offlineStore: () => held.store, offlineApi: () => held.api }));
+vi.mock('#lib/offline/runtime.ts', async (importActual) => ({
+  ...(await importActual<typeof import('#lib/offline/runtime.ts')>()),
+  offlineStore: () => held.store,
+  offlineApi: () => held.api
+}));
 
 const ALICE = '01JALICE00000000000000000A';
 const publication = (scope: 'full' | 'excerpt' = 'full'): PublicationOut => ({

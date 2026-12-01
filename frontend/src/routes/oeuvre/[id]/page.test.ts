@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
+import { notices } from '#lib/ui/toast.svelte.ts';
 import Page from './+page.svelte';
 
 vi.mock('$app/state', () => ({ page: { params: { id: 'W1' }, data: {} as Record<string, unknown> } }));
@@ -111,6 +112,22 @@ describe('Sheet of a book', () => {
     render(Page);
     expect(await screen.findByRole('link', { name: 'Reprendre au chapitre 4' })).toHaveAttribute('href', '/lire/unit/U1?from=W1');
     expect(askedProgress).toBe(1);
+  });
+
+  // req: EF-USR-015
+  it('between two chapters (the last one touched is finished), offers to continue at the next one not read', async () => {
+    serve('member', sheet(), [unit('U1', true, 'read'), unit('U2', true)]);
+    server.use(
+      http.get(`${BASE}/api/reader/editions/E1/progress`, () =>
+        HttpResponse.json({
+          edition_id: 'E1',
+          progress: { unit_id: 'U1', number: '1', unit_title: null, state: 'read', percent: 1, device: null, last_read_at: '2026-11-30T10:00:00Z', read_count: 1 }
+        })
+      ),
+      http.get(`${BASE}/api/reader/unit/U2/publication`, () => HttpResponse.json(publication))
+    );
+    render(Page);
+    expect(await screen.findByRole('link', { name: 'Continuer au chapitre 2' })).toHaveAttribute('href', '/lire/unit/U2?from=W1');
   });
 
   // req: EF-USR-015
@@ -237,6 +254,20 @@ describe('Sheet of a book', () => {
     await user.click(screen.getByRole('button', { name: 'Retirer des favoris' }));
     expect(await screen.findByRole('button', { name: 'Ajouter aux favoris' })).toBeInTheDocument();
     expect(stored.at(-1)).toEqual({ favorite: false });
+  });
+
+  // req: EF-USR-007
+  it('explains « Suivre » in a sentence, and answers each click with a notice that points to the favourites page', async () => {
+    serve('member', sheet());
+    const user = userEvent.setup();
+    render(Page);
+    expect(await screen.findByText(/Suivre une série la garde sous la main dans « Mes favoris et séries suivies »/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Suivre cette série' }));
+    await screen.findByRole('button', { name: 'Ne plus suivre cette série' });
+    expect(notices.current).toMatchObject({ title: 'Série suivie', action: { label: 'Voir mes favoris', href: '/favoris' } });
+    await user.click(screen.getByRole('button', { name: 'Ajouter aux favoris' }));
+    await screen.findByRole('button', { name: 'Retirer des favoris' });
+    expect(notices.current?.title).toBe('Ajouté à vos favoris');
   });
 
   // req: EF-USR-007

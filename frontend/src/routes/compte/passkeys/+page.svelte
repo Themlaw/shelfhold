@@ -139,7 +139,12 @@
 </svelte:head>
 
 <main class="page page--form">
-  <div class="running-head"><span>{t('nav.settings')}</span></div>
+  <div class="running-head">
+    <nav aria-label={t('nav.account')}>
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+      <a href="/compte">{t('nav.account')}</a><span class="crumb-sep" aria-hidden="true">›</span><span aria-current="page">{t('passkeys.title')}</span>
+    </nav>
+  </div>
   <div class="page-head">
     <div class="page-head__text">
       <h1 class="page-title">{t('passkeys.title')}</h1>
@@ -230,6 +235,14 @@
 {/if}
 
 <style>
+  .running-head a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target);
+  }
+  .crumb-sep {
+    margin-inline: var(--space-2);
+  }
   .key {
     display: flex;
     flex-wrap: wrap;

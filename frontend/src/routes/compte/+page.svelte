@@ -29,6 +29,8 @@
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
   const child = $derived(role === 'child');
   const admin = $derived(role === 'admin');
+  // a username is written as a name, wherever it is read
+  const named = (name: string) => name.charAt(0).toLocaleUpperCase() + name.slice(1);
   const others = $derived((sessions ?? []).filter((s) => !s.current));
 
   async function load(): Promise<void> {
@@ -110,7 +112,7 @@
       <section class="section" aria-labelledby="acc-house">
         <div class="section-head"><h2 id="acc-house">{t('account.house')}</h2></div>
         {#if house.admins.length > 0}
-          <p>{t('account.house_admins', { names: house.admins.join(', '), count: house.admins.length })}</p>
+          <p>{t('account.house_admins', { names: house.admins.map(named).join(', '), count: house.admins.length })}</p>
         {/if}
         {#if house.children.length === 0}
           <p class="hint">{t('account.house_no_child')}</p>
@@ -121,17 +123,21 @@
                 <div>
                   <strong>{kid.username}</strong>
                   <p class="hint">
-                    {t('account.house_child', {
-                      age: kid.max_age_rating === null ? '' : t(kid.max_age_rating >= 99 ? 'age.x' : (`age.${kid.max_age_rating}` as MessageKey)),
-                      works: kid.works
-                    })}
+                    {t('account.house_child', { works: kid.works })}
+                    {#if kid.max_age_rating !== null}
+                      {t('account.house_child_age', { age: t(kid.max_age_rating >= 99 ? 'age.x' : (`age.${kid.max_age_rating}` as MessageKey)) })}
+                    {/if}
                   </p>
                 </div>
               </li>
             {/each}
           </ul>
         {/if}
-        <p class="hint">{t('account.house_help')}</p>
+        <p class="hint">
+          {house.admins.length > 0
+            ? t('account.house_help_named', { names: house.admins.map(named).join(', '), count: house.admins.length })
+            : t('account.house_help')}
+        </p>
       </section>
     {/if}
 
@@ -154,6 +160,7 @@
                 {#if session.current}<Badge tone="accent">{t('account.this_one')}</Badge>{/if}
                 <p class="hint">
                   {t('account.seen', { when: formatDateTime(session.last_seen_at) })}
+                  · {t('account.opened', { when: formatDateTime(session.created_at) })}
                   {#if session.ip && !child}· {session.ip}{/if}
                 </p>
               </div>
