@@ -72,7 +72,7 @@ describe('TrustCard', () => {
   it('says honestly that there is no card, and makes up no level', () => {
     render(TrustCard, { trust: null } as never);
     expect(screen.queryByRole('list')).toBeNull();
-    expect(screen.getByText('Fiche de confiance indisponible')).toBeInTheDocument();
+    expect(screen.getByText('Aucune information sur la fiabilité de cette source')).toBeInTheDocument();
     expect(screen.queryByText(/Officiel|Communauté/)).toBeNull();
   });
 

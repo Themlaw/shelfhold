@@ -61,7 +61,9 @@
   const held = $derived(isFamilyView ? local : hits);
 
   function sourceNameOf(key: string): string {
-    const name = searchedIn.find((s) => s.source_key === key)?.name ?? key;
+    // a series of a connected service carries `service:upstream source`: the service names it
+    const known = searchedIn.find((s) => s.source_key === key) ?? searchedIn.find((s) => s.source_key === key.split(':')[0]);
+    const name = known?.name ?? key.split(':')[0] ?? key;
     // a connected service names itself in English ("Suwayomi (connected service)"): the person reads the name
     return name.replace(/\s*\(connected service\)\s*$/i, '');
   }

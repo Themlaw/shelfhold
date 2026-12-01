@@ -56,6 +56,9 @@ class Stats:
     units_exported: int
     median_detection_to_visible_s: int | None
     arrivals_pending: int  # written, not yet seen in the destination's index
+    # how long the oldest of them has waited, in seconds: a wait that never ends means the reader
+    # does not see the folder the files are written in
+    oldest_arrival_wait_s: int | None
     guards_triggered: dict[str, int]
     # M3: who asked for what, and the share that came back (EF-INT-025); never a requester that
     # is no profile (an operation of the administrator has none)
@@ -155,6 +158,11 @@ def compute_stats(engine: Engine, *, now: datetime, since_days: int) -> Stats:
         pending = connection.execute(
             sa.select(sa.func.count()).where(record.c.state.in_(AWAITED_STATES))
         ).scalar_one()
+        oldest = connection.execute(
+            sa.select(sa.func.min(record.c.exported_at)).where(record.c.state.in_(AWAITED_STATES))
+        ).scalar_one()
+        if oldest is not None and oldest.tzinfo is None:
+            oldest = oldest.replace(tzinfo=now.tzinfo)
         return Stats(
             since_days=since_days,
             human_interventions={
@@ -164,6 +172,9 @@ def compute_stats(engine: Engine, *, now: datetime, since_days: int) -> Stats:
             units_exported=int(exported),
             median_detection_to_visible_s=median,
             arrivals_pending=int(pending),
+            oldest_arrival_wait_s=(
+                None if oldest is None else max(0, round((now - oldest).total_seconds()))
+            ),
             guards_triggered={
                 "sentinel": _events(connection, SENTINEL_EVENTS, since),
                 "foreign_writer": _events(connection, FOREIGN_WRITER_EVENTS, since),

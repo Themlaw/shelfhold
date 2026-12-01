@@ -5,6 +5,7 @@
   import type { ToRateItem, BulkRatePreviewOut, JobStatusOut } from '#lib/api/types.gen.ts';
   import AgePicker from '#lib/components/AgePicker.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import { formatDateTime } from '#lib/i18n/format.ts';
   import { t } from '#lib/i18n/index.ts';
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
@@ -265,7 +266,7 @@
         {#if preview.skipped > 0}
           <p>{t('toRate.bulk.skipped', { count: preview.skipped })}</p>
         {/if}
-        <p class="muted">{t('toRate.bulk.expires_at', { value: preview.expires_at })}</p>
+        <p class="muted">{t('toRate.bulk.expires_at', { value: formatDateTime(preview.expires_at) })}</p>
       </Alert>
       <div class="btn-row">
         <Button variant="primary" disabled={busy} loading={busy} onclick={applyPreview}>

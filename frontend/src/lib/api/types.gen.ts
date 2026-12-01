@@ -8322,6 +8322,10 @@ export type StatsOut = {
      */
     median_detection_to_visible_s: number | null;
     /**
+     * Oldest Arrival Wait S
+     */
+    oldest_arrival_wait_s?: number | null;
+    /**
      * Requests By Profile
      */
     requests_by_profile: Array<ProfileRequests>;

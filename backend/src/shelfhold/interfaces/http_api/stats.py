@@ -49,6 +49,7 @@ class StatsOut(BaseModel):
     units_exported: int
     median_detection_to_visible_s: int | None
     arrivals_pending: int
+    oldest_arrival_wait_s: int | None = None
     guards_triggered: GuardsTriggered
     requests_by_profile: list[ProfileRequests]
 

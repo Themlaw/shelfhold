@@ -216,7 +216,7 @@ class _Walk:
                 work.ids.add(found)
         work.editions.append(
             FederatedEdition(
-                source.key,
+                ref.source_key or source.key,  # the series' own key (`suwayomi:7001`)
                 ref.remote_id,
                 ref.title[:MAX_TITLE_CHARS],
                 source.format,

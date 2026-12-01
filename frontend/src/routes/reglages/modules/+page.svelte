@@ -394,6 +394,11 @@
       </p>
     </section>
 
+    <nav class="jump" aria-label={t('modules.jump')}>
+      <a href="#indexes">{t('modules.indexes')}</a>
+      <a href="#installed">{t('modules.installed')}</a>
+    </nav>
+
     <section class="section" aria-labelledby="indexes">
       <div class="section-head"><h2 id="indexes">{t('modules.indexes')}</h2></div>
       {#if repos.length === 0}
@@ -459,7 +464,7 @@
           <p>{repos.length === 0 ? t('modules.no_plugins_need_index') : t('modules.no_plugins_body')}</p>
           {#snippet actions()}
             {#if repos.length === 0}
-              <Button variant="primary" icon="plus" onclick={() => (addOpen = true)}>{t('modules.add_index_open')}</Button>
+              <Button href="#indexes" variant="secondary">{t('modules.go_indexes')}</Button>
             {:else}
               <Button variant="primary" icon="download" onclick={() => (installOpen = true)}>{t('modules.install_open')}</Button>
             {/if}
@@ -633,6 +638,17 @@
 />
 
 <style>
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+  .jump a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
   .cards {
     list-style: none;
     margin: 0 0 var(--space-5);

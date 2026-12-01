@@ -52,6 +52,7 @@ from shelfhold_sdk.source import (
     ContentRemoved,
     RateLimited,
     SourceChanged,
+    SourceError,
     SourceManifest,
     SubSource,
     TemporarilyUnavailable,
@@ -471,6 +472,9 @@ class SuwayomiService:
 
         A miss in the cache is checked once against the server: the cache never hides a manga.
         """
+        if not ref.source_key.partition(":")[2]:
+            # `suwayomi` alone names no upstream source: the series is unknown, not removed
+            raise SourceError(f"invalid source key {ref.source_key!r}: expected `{KEY}:<id>`")
         for fresh in (False, True):
             for node in await self._all_mangas(f, fresh=fresh):
                 same = f"{KEY}:{node['sourceId']}" == ref.source_key

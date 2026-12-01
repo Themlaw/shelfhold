@@ -86,12 +86,31 @@ describe('Reader sheet', () => {
   it('counts what was sent, and says to link a shelf when none is', async () => {
     serve([target()], [], { units_exported: 3, arrivals_pending: 1, human_interventions: {} });
     const first = render(Page);
-    expect(await screen.findByText(/3 fichiers envoyés vers vos lecteurs ; 1 attend son tour/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 fichiers déposés dans le dossier de votre lecteur ; 1 n'est pas encore visible dans le lecteur/)).toBeInTheDocument();
     first.unmount();
     serve([target({ shelves: [] })], [], { units_exported: 0, arrivals_pending: 0, human_interventions: {} });
     render(Page);
     expect(await screen.findByText(/Aucune étagère n'est liée à Kavita/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lier une étagère' })).toHaveAttribute('href', '#shelf-h');
+  });
+
+  // req: EF-UX-001
+  it('says which folders to compare when the reader has not seen the files for over an hour', async () => {
+    const roots = [{ local: '/library/Manga', remote: '/manga/Manga' }];
+    serve([target({ roots })], [], {
+      units_exported: 8, arrivals_pending: 8, oldest_arrival_wait_s: 7200, human_interventions: {}
+    });
+    const first = render(Page);
+    expect(await screen.findByText('Kavita ne voit pas encore ces fichiers')).toBeInTheDocument();
+    expect(screen.getByText(/dossier « \/manga\/Manga » côté Kavita correspond au dossier « \/library\/Manga »/)).toBeInTheDocument();
+    first.unmount();
+    // a short wait is a scan in progress, not a wrong folder: nothing is said
+    serve([target({ roots })], [], {
+      units_exported: 8, arrivals_pending: 8, oldest_arrival_wait_s: 120, human_interventions: {}
+    });
+    render(Page);
+    expect(await screen.findByText(/8 fichiers déposés/)).toBeInTheDocument();
+    expect(screen.queryByText('Kavita ne voit pas encore ces fichiers')).not.toBeInTheDocument();
   });
 
   // req: EF-UX-001

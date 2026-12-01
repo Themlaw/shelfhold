@@ -158,6 +158,7 @@ def test_stats_median_delay_detection_to_kavita_resolved(
         assert stats["median_detection_to_visible_s"] == 1800
         assert stats["units_exported"] == len(rel_paths)
         assert stats["arrivals_pending"] == 0  # all of them were seen
+        assert stats["oldest_arrival_wait_s"] is None
         assert bench.clock.now() - detected == timedelta(seconds=1800)
 
 
@@ -177,6 +178,9 @@ def test_stats_no_visibility_before_the_polling_found_the_file(
         assert stats["median_detection_to_visible_s"] is None
         assert stats["units_exported"] > 0
         assert stats["arrivals_pending"] == stats["units_exported"]  # written, still waiting
+        # the oldest has waited since its write, three hours less ten minutes ago
+        assert isinstance(stats["oldest_arrival_wait_s"], int)
+        assert 10_000 <= stats["oldest_arrival_wait_s"] < 10_800
 
 
 @pytest.mark.req("EF-INT-025")

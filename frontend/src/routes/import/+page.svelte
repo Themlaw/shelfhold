@@ -163,7 +163,7 @@
       {:else if total === 0}
         <EmptyState title={t('admin.import.empty')} headingLevel={3} art={false}>
           {t('admin.import.empty_next')}
-          {#snippet actions()}<Button icon="refresh" onclick={scanNow}>{t('admin.import.scan')}</Button>{/snippet}
+          {#snippet actions()}<Button variant="primary" icon="refresh" onclick={scanNow}>{t('admin.import.scan')}</Button>{/snippet}
         </EmptyState>
       {:else}
         <ul class="counts" role="list">
