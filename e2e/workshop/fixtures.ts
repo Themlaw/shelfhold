@@ -38,6 +38,11 @@ export async function expectNoBlockingViolations(page: Page): Promise<void> {
 export async function expectScreenAccessible(page: Page): Promise<void> {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
+    // a colour that is still easing (a focused or hovered control keeps its transition) is measured
+    // half-way between the two schemes: axe reads the page once every transition has ended
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))
+    );
     await expectNoBlockingViolations(page);
   }
 }
