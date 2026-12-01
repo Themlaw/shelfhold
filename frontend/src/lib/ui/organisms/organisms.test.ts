@@ -98,6 +98,14 @@ describe("AppHeader", () => {
   });
 
   // req: EF-UX-012
+  it("the button of « as the system » draws neither a document nor a sun: its icon is its own", () => {
+    render(AppHeader, { user: null, scheme: "auto" });
+    const button = screen.getByRole("button", { name: /Apparence/ });
+    expect(button.querySelector('[data-icon="contrast"]')).not.toBeNull();
+    expect(button.querySelector('[data-icon="device"]')).toBeNull();
+  });
+
+  // req: EF-UX-012
   it("the scheme menu opens with the focus on the ticked choice, not on the first", async () => {
     render(AppHeader, { user: null, scheme: "dark" });
     screen.getByRole("button", { name: /Apparence/ }).focus();
@@ -212,6 +220,30 @@ describe("Shelf and DataTable", () => {
     const shelf = screen.getByRole("list", { name: "Arrivé récemment" });
     expect(within(shelf).getAllByRole("listitem")).toHaveLength(1);
     expect(shelf).toHaveAttribute("aria-busy", "true");
+  });
+
+  // req: ENF-A11Y-002
+  it("a shelf is one stop of the Tab key; the arrow keys cross its covers", async () => {
+    render(Shelf, {
+      label: "Arrivé récemment",
+      children: html(
+        '<div role="listitem"><a class="volume__link" href="/a" aria-label="A"></a><a class="volume__link" href="/b" aria-label="B"></a><a class="volume__link" href="/c" aria-label="C"></a></div>',
+      ),
+    });
+    const [a, b, c] = ["A", "B", "C"].map((name) => screen.getByRole("link", { name }));
+    expect([a, b, c].map((link) => link!.tabIndex)).toEqual([0, -1, -1]);
+    await userEvent.tab();
+    expect(a).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(c).toHaveFocus();
+    expect([a, b, c].map((link) => link!.tabIndex)).toEqual([-1, -1, 0]);
+    await userEvent.keyboard("{ArrowRight}"); // nothing further: it stays
+    expect(c).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(a).toHaveFocus();
+    await userEvent.tab(); // leaves the shelf, not on to the next cover
+    expect(b).not.toHaveFocus();
+    expect(c).not.toHaveFocus();
   });
 
   // req: ENF-A11Y-004

@@ -34,6 +34,8 @@ const view = (over: Partial<PublicationView> = {}): PublicationView => ({
   ],
   package: `${TICKET}/OEBPS/content.opf`,
   seriesId: '01HZZZZZZZZZZZZZZZZZZZZZZW', // the Œuvre the manifest names since L13
+  editionId: 'E1',
+  workId: 'W1',
   ...over
 });
 
@@ -134,6 +136,12 @@ describe('the EPUB engine', () => {
     root.style.removeProperty('--color-ink');
     const bare = await opened();
     expect((bare.fake.renderer.setStyles.mock.calls[0] as [string])[0]).toBe('');
+  });
+
+  // req: EF-LEC-003
+  it('reads in one centred column, never in two that leave half of a wide screen empty', async () => {
+    const { fake } = await opened();
+    expect(fake.renderer.setAttribute).toHaveBeenCalledWith('max-column-count', '1');
   });
 
   // req: ENF-SEC-004

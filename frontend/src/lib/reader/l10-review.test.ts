@@ -23,6 +23,8 @@ function serverPublication(over: Partial<PublicationView> = {}, count = 10): Pub
     title: 'Une série',
     language: 'fr',
     seriesId: '01HZZZZZZZZZZZZZZZZZZZZZZW', // the Œuvre the manifest names since L13
+    editionId: 'E1',
+    workId: 'W1',
     spine: [],
     package: null,
     pages: Array.from({ length: count }, (_, i) => ({

@@ -368,6 +368,7 @@
   oidc = "Log in with an identity provider"
   oidc_named = "Log in with {provider}"
   forgot = "Forgot your password?"
+  required = "Fill in this field."
   show_password = "Show password"
   hide_password = "Hide password"
   oidc_error = "Sign-in through the identity provider did not work."

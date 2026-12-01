@@ -406,6 +406,24 @@ def test_login_page_skips_to_the_form_and_the_forgotten_password_says_what_to_do
     assert re.search(r"\.help \{[^}]*display: none", css) and ".help:target" in css
 
 
+@pytest.mark.req("ENF-A11Y-001")
+def test_login_page_puts_forgotten_password_after_the_field_and_says_empty_in_its_language(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    """The tab order follows the page: the password field, then the aid that is about it. The bubble
+    of an empty field is the page's sentence, not the one of the browser."""
+    with auth_env(monkeypatch, settings) as env:
+        fr = env.client.get("/login", headers={"Accept-Language": "fr"}).text
+        en = env.client.get("/login", headers={"Accept-Language": "en"}).text
+        script = env.client.get("/pages/login.js").text
+    for html in (fr, en):
+        assert html.index('id="password"') < html.index('href="#help"')
+        assert html.index('id="username"') < html.index('id="password"')
+    assert 'data-required="Renseignez ce champ."' in fr
+    assert 'data-required="Fill in this field."' in en
+    assert "setCustomValidity" in script and "dataset.required" in script
+
+
 @pytest.mark.req("ENF-PRIV-002")
 def test_login_page_neutral_no_og_tags(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
     with auth_env(monkeypatch, settings) as env:

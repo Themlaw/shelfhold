@@ -101,6 +101,15 @@ describe('SearchBar', () => {
   });
 
   // req: ENF-A11Y-002
+  it('can write its label above the field, once, instead of leaving it to assistive technology', () => {
+    render(SearchBar, { label: 'Rechercher dans la bibliothèque', showLabel: true, onsearch: vi.fn() });
+    const label = screen.getByText('Rechercher dans la bibliothèque');
+    expect(label).not.toHaveClass('visually-hidden');
+    expect(screen.getAllByText('Rechercher dans la bibliothèque')).toHaveLength(1);
+    expect(screen.getByRole('searchbox', { name: 'Rechercher dans la bibliothèque' })).toBeInTheDocument();
+  });
+
+  // req: ENF-A11Y-002
   it('without a handler, it is a GET form to its action', () => {
     render(SearchBar, { label: 'Chercher', action: '/chercher' });
     const form = screen.getByRole('search');

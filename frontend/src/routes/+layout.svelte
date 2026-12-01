@@ -17,7 +17,9 @@
   } from '#lib/themes/index.ts';
   import { detectLanguage, setUiLanguage, t } from '#lib/i18n/index.ts';
   import { currentPlace, roleOf, tabBarPlaces, tableOfContents } from '#lib/nav.ts';
+  import { land, landOnTitle, titleOf } from '#lib/focus.ts';
   import { csrfToken } from '#lib/passkeys.ts';
+  import { translateValidation } from '#lib/validation.ts';
   import { signOut } from '#lib/session.ts';
   import Dialog from '#lib/ui/molecules/Dialog.svelte';
   import Toast from '#lib/ui/molecules/Toast.svelte';
@@ -43,6 +45,7 @@
   });
   onMount(() => {
     if (import.meta.env.PROD) void registerServiceWorker(navigator, location.pathname);
+    return translateValidation();
   });
 
   // The offline copies belong to the profile signed in: another one's are wiped, what was read offline
@@ -117,9 +120,17 @@
 
   // The address shown, for the entry marked as current (the router does not reload the layout).
   let pathname = $state(typeof location === 'undefined' ? '/' : location.pathname);
+  let stopWaiting = () => {};
   afterNavigate((navigation) => {
     if (navigation?.to?.url) pathname = navigation.to.url.pathname;
     sheet = false;
+    // a new page: the focus goes to its title (not for the first load, nor for a change of the
+    // query of the same page, which must not take the focus from what is being typed)
+    stopWaiting();
+    const screen = document.getElementById('contenu');
+    if (screen && navigation?.type !== 'enter' && navigation?.from && navigation.to && navigation.from.url.pathname !== navigation.to.url.pathname) {
+      stopWaiting = landOnTitle(screen);
+    }
   });
   const current = $derived.by(() => {
     const places = groups.flatMap((group) => group.items);
@@ -129,15 +140,13 @@
 
   let sheet = $state(false);
 
-  // « Skip to content »: the target takes the focus and says so with an outline (a script-made focus
-  // is not always a « focus-visible » one), until the focus leaves it.
-  let landed = $state(false);
+  // « Skip to content »: the title of the screen takes the focus and says so with an outline (a
+  // script-made focus is not always a « focus-visible » one), until the focus leaves it.
   function skipToContent(event: MouseEvent): void {
-    const target = document.getElementById('contenu');
-    if (!target) return;
+    const screen = document.getElementById('contenu');
+    if (!screen) return;
     event.preventDefault();
-    landed = true;
-    target.focus();
+    land(titleOf(screen), true);
   }
 
   // On a narrow screen the tab bar comes last in the order of the page: a second link goes to it.
@@ -168,7 +177,7 @@
       </div>
     </aside>
   {/if}
-  <div class="app__screen" id="contenu" tabindex="-1" data-landed={landed} onfocusout={() => (landed = false)}>{@render children()}</div>
+  <div class="app__screen" id="contenu" tabindex="-1">{@render children()}</div>
   <Colophon sourceUrl={data.sourceUrl} liteHref={role === 'child' ? null : '/lite'} />
 </div>
 {#if tabs.length > 0}
@@ -217,10 +226,6 @@
     .skip--menu {
       display: none;
     }
-  }
-  .app__screen[data-landed='true'] {
-    outline: 2px solid var(--color-focus);
-    outline-offset: -2px;
   }
   .app {
     display: grid;
@@ -285,7 +290,7 @@
     min-width: 0;
     padding: var(--space-6) var(--space-7) var(--space-8);
   }
-  .app__screen:focus {
+  .app__screen:focus:not([data-landed='true']) {
     outline: none;
   }
   .app > :global(.colophon) {

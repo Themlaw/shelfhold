@@ -439,14 +439,15 @@ h1 {
 }
 
 /* -- sign-in: the aid beside the label, the eye, the refusal under the field ------------------- */
-.field__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
+/* the aid comes after the field in the tab order (it is about the field, not before it) and is
+   drawn on the line of the label */
+.field--aided {
+  position: relative;
 }
 .field__aid {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
   display: inline-block;
   padding-block: var(--space-2);
   margin-block: calc(-1 * var(--space-2));

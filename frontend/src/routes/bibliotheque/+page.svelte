@@ -199,6 +199,7 @@
       <SearchBar
         bind:value={draft}
         label={t('library.search')}
+        showLabel
         placeholder={t('library.search_placeholder')}
         onsearch={(typed) => change({ q: typed })}
       />

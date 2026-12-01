@@ -93,7 +93,6 @@ test('test_foliate_epub_reflow_and_fixed: both layouts are drawn, in a blob: doc
   await page.goto('/lire/unit/U1');
   await expect.poll(() => textOf(page)).toContain('Chapitre un');
   expect(frames(page).length).toBeGreaterThan(0);
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Page suivante' }).click();
   await expect.poll(() => page.locator('[role=status]').innerText()).not.toBe('');
 
