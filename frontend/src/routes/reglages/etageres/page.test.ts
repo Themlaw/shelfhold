@@ -585,6 +585,8 @@ describe("Étagères", () => {
       await screen.findByText("Aucune destination n'est reliée à une étagère."),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Renommer" })).toBeNull();
+    // no reader is connected: the age rule of the export is not told
+    expect(screen.queryByText(/Dans Kavita/)).toBeNull();
   });
 
   // req: EF-EXP-002, EF-USR-014
@@ -613,7 +615,11 @@ describe("Étagères", () => {
       http.get(`${BASE}/api/v1/destinations`, () =>
         HttpResponse.json({ items: [destination()] }),
       ),
-      http.get(`${BASE}/api/v1/targets`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/targets`, () =>
+        HttpResponse.json({
+          items: [{ id: "T1", name: "kavita", kind: "kavita", partitioning: "library" }],
+        }),
+      ),
       http.get(`${BASE}/api/v1/shelves/01JSHLF000000000000000000A/destinations`, () =>
         HttpResponse.json({ destinations: [] }),
       ),

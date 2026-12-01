@@ -5,6 +5,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
   import { listProfiles } from '#lib/api/index.ts';
+  import { readerName } from '#lib/admin/readers.ts';
   import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import ShelfSettings from '#lib/components/ShelfSettings.svelte';
   import ShelfWithdrawals from '#lib/components/ShelfWithdrawals.svelte';
@@ -76,6 +77,8 @@
   // each book by its own age (a child: by her ceiling). The age ceiling of the shelf is a rule of
   // the export to the reader (the family or the adult library of Kavita), not a rule of the screen.
   // `allowed_profiles` only narrows the CHILDREN: an adult (admin or member) sees every shelf.
+  // the age rule of a shelf is the one of the export to a reader: said only when one is connected
+  const kavita = $derived(targets.find((target) => target.kind === 'kavita'));
   let profiles = $state<{ id: string; name: string; role: string }[] | null>(null); // null: not read yet
   const childNames = (shelf: Shelf): string[] =>
     (profiles ?? [])
@@ -252,7 +255,9 @@
                   {:else}
                     {t('shelves.audience.adults_and', { names: childNames(shelf).join(', ') })}
                   {/if}
-                  <span class="muted">{t(family ? 'shelves.audience.reader_family' : 'shelves.audience.reader_adult')}</span>
+                  {#if kavita}
+                    <span class="muted">{t(family ? 'shelves.audience.reader_family' : 'shelves.audience.reader_adult', { reader: readerName(kavita.kind) })}</span>
+                  {/if}
                 </td>
               </tr>
             {/each}
