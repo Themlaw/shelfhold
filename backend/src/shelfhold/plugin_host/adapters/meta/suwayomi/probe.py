@@ -24,10 +24,6 @@ from shelfhold.plugin_host.errors import AuthExpired, AuthModeUnsupported
 
 FetcherFactory = Callable[[str], GuardedFetcher]
 
-# How long the screen waits for a server that does not answer at all: a wrong address must say so
-# within seconds, not after the retries of the fetcher.
-PROBE_TIMEOUT_S = 8.0
-
 
 class HttpSuwayomiProbe:
     def __init__(self, fetchers: FetcherFactory) -> None:
@@ -44,12 +40,11 @@ class HttpSuwayomiProbe:
             fetcher = self._fetchers(url)
             self.roles_verified = True
             self.blocking_filters = []
-            return asyncio.run(
-                asyncio.wait_for(self._mode(fetcher, url, username, password), PROBE_TIMEOUT_S)
-            )
+            # no deadline of its own: the caller gives the whole look ONE (name, connection, answer)
+            return asyncio.run(self._mode(fetcher, url, username, password))
         except DnsResolutionError:
             raise socket.gaierror("the name does not resolve") from None
-        except (FetchError, TimeoutError):
+        except FetchError:
             raise ConnectionError("unreachable") from None  # the port's way to say so
 
     def disable_update_filters(

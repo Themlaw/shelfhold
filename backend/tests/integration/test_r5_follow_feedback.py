@@ -64,12 +64,18 @@ def test_the_search_knows_the_series_a_follow_request_holds(settings: Settings) 
                     id=new_ulid(), source_key="suwayomi:1", remote_id="/alpha", state="followed"
                 )
             )
+            connection.execute(
+                sa.insert(acquisition.follow_request).values(
+                    id=new_ulid(), source_key="suwayomi:1", remote_id="/gone", state="unfollowed"
+                )
+            )  # a series that was followed and left: it can be followed again
         held = FederatedEdition("suwayomi:1", "/alpha", "Alpha", "images")
         free = FederatedEdition("suwayomi:1", "/beta", "Beta", "images")
+        gone = FederatedEdition("suwayomi:1", "/gone", "Gone", "images")
         page = SimpleNamespace(
             items=[
                 FederatedGroup(
-                    group_id="g1", title="Alpha", editions=(held, free), external_ids=(),
+                    group_id="g1", title="Alpha", editions=(held, free, gone), external_ids=(),
                 )
             ]
         )  # fmt: skip
@@ -86,13 +92,13 @@ def test_a_resolver_that_never_answers_ends_the_test_within_the_one_deadline(
 ) -> None:
     """The test of a Suwayomi address on a name that does not resolve: the name is looked up by the
     check of the address and by the opening of the fetcher, both of which wait for the resolver.
-    The whole test is under one deadline and says the address was not found (never a 502 after
-    twenty seconds)."""
+    The whole test is under one deadline and says nothing answered (never a 502 after twenty
+    seconds); the look that outlives it writes nothing into the shared probe."""
     import threading
     import time
 
     from shelfhold.headless import admin as admin_module
-    from shelfhold.headless.errors import SourceAddressNotFound
+    from shelfhold.headless.errors import SourceTimeout
     from tests.headless_env import FakeSuwayomiProbe, headless
 
     release = threading.Event()
@@ -100,15 +106,21 @@ def test_a_resolver_that_never_answers_ends_the_test_within_the_one_deadline(
     class SlowProbe(FakeSuwayomiProbe):
         def auth_mode(self, *, url: str, username: str | None, password: str | None) -> str:
             release.wait(30)  # the resolver of the fetcher, which nobody can interrupt
+            self.roles_verified = False  # a late write: it must not reach the shared probe
+            self.blocking_filters = ["late"]
             return "none"
 
     monkeypatch.setattr(admin_module, "SUWAYOMI_TEST_DEADLINE_S", 0.4)
     try:
-        with headless(settings, suwayomi=SlowProbe()) as env:
+        shared = SlowProbe()
+        with headless(settings, suwayomi=shared) as env:
             started = time.monotonic()
-            with pytest.raises(SourceAddressNotFound):
+            with pytest.raises(SourceTimeout):
                 env.admin.source_test_suwayomi(url="http://suwayomi.lan:4567", secret=None)
             assert time.monotonic() - started < 5
+            release.set()
+            time.sleep(0.3)  # the abandoned look ends now, on its own copy
+            assert shared.roles_verified is True and shared.blocking_filters == []
     finally:
         release.set()
 
@@ -122,7 +134,7 @@ def test_a_slow_resolver_of_the_address_check_is_under_the_same_deadline(
 
     from shelfhold.headless import admin as admin_module
     from shelfhold.headless import urls
-    from shelfhold.headless.errors import SourceAddressNotFound
+    from shelfhold.headless.errors import SourceTimeout
     from tests.headless_env import headless
 
     release = threading.Event()
@@ -131,7 +143,7 @@ def test_a_slow_resolver_of_the_address_check_is_under_the_same_deadline(
     try:
         with headless(settings) as env:
             started = time.monotonic()
-            with pytest.raises(SourceAddressNotFound):
+            with pytest.raises(SourceTimeout):
                 env.admin.source_test_suwayomi(url="http://suwayomi.lan:4567", secret=None)
             assert time.monotonic() - started < 5
     finally:
@@ -151,3 +163,20 @@ def test_a_name_that_does_not_resolve_is_an_address_not_found() -> None:
     probe = HttpSuwayomiProbe(refuse)
     with pytest.raises(socket.gaierror):
         probe.auth_mode(url="http://nowhere:4567", username=None, password=None)
+
+
+@pytest.mark.req("EF-SRC-031")
+def test_a_name_that_does_not_resolve_says_the_address_was_not_found(
+    settings: Settings,
+) -> None:
+    import socket
+
+    from shelfhold.headless.errors import SourceAddressNotFound
+    from tests.headless_env import FakeSuwayomiProbe, headless
+
+    class NoSuchName(FakeSuwayomiProbe):
+        def auth_mode(self, *, url: str, username: str | None, password: str | None) -> str:
+            raise socket.gaierror("the name does not resolve")
+
+    with headless(settings, suwayomi=NoSuchName()) as env, pytest.raises(SourceAddressNotFound):
+        env.admin.source_test_suwayomi(url="http://suwayomi.lan:4567", secret=None)

@@ -16,6 +16,7 @@ CODES: tuple[ErrorCode, ...] = (
     ErrorCode("shelf.conflict", 409, "admin"),
     ErrorCode("source.unreachable", 502, "admin"),
     ErrorCode("source.address_not_found", 502, "admin"),
+    ErrorCode("source.timeout", 502, "admin"),
 )
 
 
@@ -115,9 +116,15 @@ class SourceUnreachable(HeadlessError):
 
 
 class SourceAddressNotFound(HeadlessError):
-    """The name of the address does not resolve, or nothing answered within the one deadline."""
+    """The name of the address does not resolve."""
 
     code = "source.address_not_found"
+
+
+class SourceTimeout(HeadlessError):
+    """Nothing answered within the one deadline of the test of an address."""
+
+    code = "source.timeout"
 
 
 class DestinationNotWritable(HeadlessError):

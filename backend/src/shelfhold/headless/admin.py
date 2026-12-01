@@ -8,6 +8,7 @@ asks for SQL, and no secret is written anywhere but sealed: not in a log, a plan
 
 from __future__ import annotations
 
+import copy
 import hmac
 import json
 import os
@@ -74,6 +75,7 @@ from shelfhold.headless.errors import (
     ShelfConflict,
     SourceAddressNotFound,
     SourceAuthModeUnsupported,
+    SourceTimeout,
     SourceUnreachable,
     SourceUpdateFiltersBlocking,
     TargetConflict,
@@ -1034,16 +1036,23 @@ class HeadlessAdmin:
                     "the log scrubber cannot mask a shorter secret"
                 )
 
-        def look() -> tuple[str, str]:
+        # one probe per call: a look that outlives its deadline finishes on its own copy and can
+        # write nothing into the shared one (the next call would read it)
+        probe = copy.copy(self._suwayomi)
+
+        def look() -> tuple[str, str, bool, list[str]]:
             address = _suwayomi_address(url)  # resolves a local name: inside the deadline too
-            return address, self._suwayomi.auth_mode(
-                url=address, username=username, password=password
-            )
+            seen = probe.auth_mode(url=address, username=username, password=password)
+            return address, seen, probe.roles_verified, list(probe.blocking_filters)
 
         try:
-            clean_url, mode = run_within(SUWAYOMI_TEST_DEADLINE_S, look)
-        except (TimeoutError, socket.gaierror):
+            clean_url, mode, verified, blocking = run_within(SUWAYOMI_TEST_DEADLINE_S, look)
+            self._suwayomi.roles_verified = verified
+            self._suwayomi.blocking_filters = blocking
+        except socket.gaierror:
             raise SourceAddressNotFound("the address of Suwayomi cannot be found") from None
+        except TimeoutError:
+            raise SourceTimeout("Suwayomi did not answer in time") from None
         except ConnectionError:
             raise SourceUnreachable("Suwayomi cannot be reached at this address") from None
         except PermissionError:  # `ui_login`: the server refuses the account (nothing is stored)

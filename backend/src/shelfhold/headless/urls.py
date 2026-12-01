@@ -9,6 +9,8 @@ import threading
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
+import structlog
+
 from shelfhold.infrastructure.fetcher.guard import embedded_v4
 from shelfhold.infrastructure.fetcher.resolver import resolve_host
 
@@ -33,12 +35,15 @@ def run_within[T](seconds: float, work: Callable[[], T]) -> T:
     raises is raised here."""
     done: list[T] = []
     failed: list[BaseException] = []
+    abandoned = threading.Event()
 
     def run() -> None:
         try:
             done.append(work())
         except BaseException as error:  # handed to the caller as it is
             failed.append(error)
+            if abandoned.is_set():  # nobody is waiting any more: the trace is all that is left
+                _log.debug("headless.deadline_late_failure", error=type(error).__name__)
 
     worker = threading.Thread(target=run, name="deadline-worker", daemon=True)
     worker.start()
@@ -46,6 +51,7 @@ def run_within[T](seconds: float, work: Callable[[], T]) -> T:
     if failed:
         raise failed[0]
     if not done:
+        abandoned.set()
         raise TimeoutError(f"no answer within {seconds:g} s")
     return done[0]
 
@@ -70,6 +76,8 @@ def absolute_url(public_url: str | None, path: str) -> str:
         raise PublicUrlMissing
     return validate_public_url(public_url) + "/" + path.lstrip("/")
 
+
+_log = structlog.get_logger()
 
 _LAN_SUFFIXES = (".local", ".lan", ".internal", ".home.arpa", ".localdomain")
 
