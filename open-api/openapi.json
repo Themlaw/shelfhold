@@ -35305,7 +35305,7 @@
     },
     "/api/v1/shelves/{shelf_id}/destinations": {
       "get": {
-        "description": "The bindings of a shelf, with their tree and role; with `edition_id`, the Units of that\nEdition each binding holds (`present_in`, per binding: a tree is one copy, its indexers\nsay what its primary says).",
+        "description": "The bindings of a shelf, with their tree and role; with `edition_id`, the Units of that\nEdition each binding holds (`present_in`, per binding: a tree is one copy, its indexers\nsay what its primary says). A read: the administrator's session is enough, a fresh one is\nasked only of the write above (the shelves screen reads it on every display).",
         "operationId": "list_destinations",
         "parameters": [
           {
