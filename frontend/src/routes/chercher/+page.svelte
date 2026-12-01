@@ -61,12 +61,15 @@
   const held = $derived(isFamilyView ? local : hits);
 
   function sourceNameOf(key: string): string {
-    return searchedIn.find((s) => s.source_key === key)?.name ?? key;
+    const name = searchedIn.find((s) => s.source_key === key)?.name ?? key;
+    // a connected service names itself in English ("Suwayomi (connected service)"): the person reads the name
+    return name.replace(/\s*\(connected service\)\s*$/i, '');
   }
 
   function formatLabel(format: string): string {
     if (format === 'text') return t('format.text');
     if (format === 'images') return t('format.images');
+    if (format === 'file') return t('format.file');
     return format;
   }
 
@@ -323,7 +326,10 @@
           <ul class="entries">
             {#each group.editions as edition (edition.source_key + edition.remote_id)}
               <li class="edition">
-                <span class="edition__source">{sourceNameOf(edition.source_key)}</span>
+                <span class="edition__source">
+                  <span class="edition__title">{edition.title}</span>
+                  <span class="edition__via">{t('search.via', { source: sourceNameOf(edition.source_key) })}</span>
+                </span>
                 <span class="edition__format"><Badge>{formatLabel(edition.format)}</Badge></span>
                 {#if added.has(editionKey(edition))}
                   <span class="edition__done"><Badge tone="success">{t('search.added')}</Badge></span>
@@ -446,10 +452,17 @@
     padding: var(--space-3) 0;
   }
   .edition__source {
+    display: grid;
     flex: 1 1 10rem;
     min-width: 0;
-    font-weight: 600;
     overflow-wrap: anywhere;
+  }
+  .edition__title {
+    font-weight: 600;
+  }
+  .edition__via {
+    color: var(--color-muted);
+    font-size: var(--step--1);
   }
   .edition > :global(.btn) {
     margin-left: auto;

@@ -123,6 +123,12 @@ class ShelfAlreadyBoundError(BindingError):
     code = "shelf.destination_exists"
 
 
+class ShelfNameTakenError(BindingError):
+    """A shelf is made under a name another shelf already has."""
+
+    code = "shelf.name_taken"
+
+
 class PullNeedsReadableCopyError(BindingError):
     """A `pull` destination serves bytes the core must still be able to read."""
 

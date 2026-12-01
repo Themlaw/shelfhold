@@ -41,6 +41,7 @@ CODES: tuple[ErrorCode, ...] = (
     # M4 L04: a plan or a call a destination returned that the host will not run (EF-EXP-001)
     ErrorCode("export.plan_refused", 422, "admin"),
     ErrorCode("shelf.destination_exists", 409, "admin"),
+    ErrorCode("shelf.name_taken", 409, "user"),
     ErrorCode("target.pull_needs_readable_copy", 409, "admin"),
     ErrorCode("export.watermarked_external_egress", 409, "user"),
     ErrorCode("export.series_name_collision", 409, "admin"),

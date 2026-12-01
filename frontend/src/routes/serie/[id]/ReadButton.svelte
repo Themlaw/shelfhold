@@ -4,7 +4,7 @@
   // read or nothing the profile may see. The server decides which; asking for the manifest only
   // tells it, and writes nothing.
   import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { readerPublication } from '#lib/api/index.ts';
+  import { readerAccess } from '#lib/api/index.ts';
   import type { EditionProgressOut } from '#lib/api/types.gen.ts';
   import { t } from '#lib/i18n/index.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -50,7 +50,7 @@
     settled = false;
     if (!id) return;
     let stale = false;
-    void readerPublication({ path: { carrier_type: 'unit', carrier_id: id } }).then(
+    void readerAccess({ path: { carrier_type: 'unit', carrier_id: id } }).then(
       ({ data, error }) => {
         if (stale) return;
         scope = error === undefined && data ? data.scope : null;

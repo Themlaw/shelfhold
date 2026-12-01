@@ -4,13 +4,15 @@
   // book may be marked at all: one it may not see is the same answer as one that does not exist, so
   // nothing is shown while the marks have not been read.
   import { getState, putState } from '#lib/api/index.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import { notify } from '#lib/ui/toast.svelte.ts';
   import Alert from '#lib/ui/molecules/Alert.svelte';
 
-  let { workId, child = false }: { workId: string; child?: boolean } = $props();
+  // `single`: a lone book (one EPUB or PDF) is kept, not followed as a series: the words say so
+  let { workId, child = false, single = false }: { workId: string; child?: boolean; single?: boolean } = $props();
+  const word = (key: string): MessageKey => (single ? `${key}_book` : key) as MessageKey;
 
   type Marks = { favorite: boolean; followed: boolean };
   let marks = $state<Marks | null>(null);
@@ -45,7 +47,7 @@
       else {
         marks = { favorite: data.favorite, followed: data.followed };
         // the button changed its words; the notice says it aloud too, and where the mark went
-        const done = which === 'favorite' ? (marks.favorite ? 'work.favorite_done' : 'work.favorite_gone') : marks.followed ? 'work.follow_done' : 'work.follow_gone';
+        const done = which === 'favorite' ? (marks.favorite ? 'work.favorite_done' : 'work.favorite_gone') : marks.followed ? word('work.follow_done') : word('work.follow_gone');
         notify({ title: t(done), action: { label: t('work.marks_see'), href: '/favoris' } });
       }
     } catch {
@@ -73,10 +75,10 @@
         loading={busy === 'followed'}
         onclick={() => void toggle('followed')}
       >
-        {marks.followed ? t('work.follow_remove') : t('work.follow_add')}
+        {marks.followed ? t(word('work.follow_remove')) : t(word('work.follow_add'))}
       </Button>
     </div>
-    <p class="marks__hint">{t('work.follow_hint')}</p>
+    <p class="marks__hint">{t(word('work.follow_hint'))}</p>
     {#if failed}
       <Alert tone="danger" title={child ? t('work.marks_failed_child') : t('work.marks_failed')} live="assertive" />
     {/if}

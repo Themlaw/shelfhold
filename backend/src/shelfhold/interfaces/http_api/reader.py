@@ -81,6 +81,10 @@ class EntryOut(BaseModel):
     media_type: str
 
 
+class ReadAccessOut(BaseModel):
+    scope: Literal["full", "excerpt"]  # what this profile may read of the book: all, or a sample
+
+
 class PublicationOut(BaseModel):
     carrier_type: Literal["content", "export_item"]
     carrier_id: str
@@ -467,6 +471,32 @@ def build_reader_router(
             items=[_item(e) for e in entries],
             open_urls=handed,
         )
+
+    @router.get(
+        "/{carrier_type}/{carrier_id}/access",
+        operation_id="reader_access",
+        response_model=ReadAccessOut,
+        responses={404: {"description": "not-found"}, 409: {"description": "not-readable"}},
+    )
+    def access(
+        carrier_type: str, carrier_id: str, response: Response, principal: Session
+    ) -> ReadAccessOut:
+        """The verb of the sheet of a book (« Lire » or « Lire un extrait »), without opening the
+        file or making a ticket: the manifest is asked for when the reader opens."""
+        if principal.session_id is None or principal.via_forward:
+            raise ProblemError("credential_not_allowed")
+        if not is_ulid(carrier_id):
+            raise ProblemError("not_found", headers=_ABSENT)
+        try:
+            scope = get_service().readable_scope(
+                user_id=principal.user_id, carrier_type=carrier_type, carrier_id=carrier_id
+            )
+        except UnknownCarrierError:
+            raise ProblemError("not_found", headers=_ABSENT) from None
+        except NoReadableCopyError:
+            raise ProblemError("no_readable_copy", headers=_ABSENT) from None
+        response.headers["Cache-Control"] = "no-store"
+        return ReadAccessOut(scope=scope)
 
     @router.get(
         "/{carrier_type}/{carrier_id}/publication",

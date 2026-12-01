@@ -67,6 +67,24 @@ def test_the_first_administrator_is_made_and_signed_in(fresh: AuthEnv) -> None:
     assert "user.created" in audit
 
 
+@pytest.mark.req("EF-UX-001", "EF-UX-007")
+def test_the_first_account_comes_with_the_shelves_a_new_instance_starts_with(
+    fresh: AuthEnv,
+) -> None:
+    """An import has a shelf to go to, and a child's "Famille" exists, whichever steps of the
+    setup list the administrator takes: nothing asks her to create them first."""
+    assert fresh.client.post(ROUTE, json=BODY).status_code == 201
+    names = {str(r[0]) for r in db_rows(fresh.settings, "SELECT name FROM shelf")}
+    assert {"Manga", "Comics et BD", "Livres", "Famille"} <= names
+    kinds = dict(
+        db_rows(
+            fresh.settings,
+            "SELECT key, default_shelf FROM work_kind WHERE default_shelf IS NOT NULL",
+        )
+    )
+    assert kinds.get("manga") == "Manga" and kinds.get("novel") == "Livres"
+
+
 @pytest.mark.req("EF-UX-001", "ENF-SEC-008")
 def test_a_wrong_secret_makes_nothing(fresh: AuthEnv) -> None:
     answer = fresh.client.post(ROUTE, json={**BODY, "setup_token": TOKEN[:-1] + "X"})

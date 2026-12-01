@@ -30,6 +30,7 @@
   let readScope = $state<'full' | 'excerpt' | null>(null);
   let settled = $state(false);
   let followSheet = $state<SheetOut | null>(null); // the administrator's view of what follows this book
+  let unitCount = $state<number | null>(null); // how many chapters the book has, once the list is read
   let ticket = 0;
 
   const workId = $derived(page.params.id ?? '');
@@ -44,6 +45,7 @@
     problem = null;
     progress = null;
     next = null;
+    unitCount = null;
     const [got, mineRole] = await Promise.all([
       workSheet({ path: { work_id: id } }),
       loadMe().catch(() => ({ data: undefined }))
@@ -159,16 +161,28 @@
           {/if}
         </div>
         {#if unreadable}
+          {@const adminSheet = sheet.edition_id}
           <div class="work__empty">
-            <Alert tone="warning" title={child ? t('work.unreadable_child') : t('work.unreadable')} live="polite">
-              {#if !child}{t('work.unreadable_hint')}{/if}
-            </Alert>
+            {#if admin}
+              <Alert tone="warning" title={t('work.unreadable')} live="polite">
+                {t('work.unreadable_admin')}
+                {#snippet actions()}
+                  {#if adminSheet}
+                    <Button href="/serie/{adminSheet}" size="sm" icon="gear">{t('work.unreadable_admin_action')}</Button>
+                  {/if}
+                {/snippet}
+              </Alert>
+            {:else}
+              <Alert tone="warning" title={child ? t('work.unreadable_child') : t('work.unreadable')} live="polite">
+                {#if !child}{t('work.unreadable_hint')}{/if}
+              </Alert>
+            {/if}
           </div>
         {/if}
         {#if sheet.summary}<p class="work__summary">{sheet.summary}</p>{/if}
       </div>
     </div>
-    <WorkMarks workId={sheet.work_id} {child} />
+    <WorkMarks workId={sheet.work_id} {child} single={coverKind(sheet.kind) === 'book' && unitCount !== null && unitCount <= 1} />
     {#if followSheet}
       <FollowControl bindings={followSheet.bindings} followed={followSheet.followed} onchanged={loadFollow} />
     {/if}
@@ -181,7 +195,7 @@
       />
     {/if}
     {#if sheet.edition_id}
-      <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} />
+      <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} single={coverKind(sheet.kind) === 'book'} bind:count={unitCount} />
     {/if}
   {/if}
 </main>

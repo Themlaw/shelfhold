@@ -322,11 +322,18 @@
   {/if}
 
   {#snippet footer()}
+    {#if estimateProblem}
+      <p class="why-off" role="status">{t('add.disabled_estimate')}</p>
+    {/if}
     <Button variant="primary" loading={busy} disabled={!canAdd || busy} onclick={add}>{t('add.submit')}</Button>
   {/snippet}
 </Dialog>
 
 <style>
+  .why-off {
+    margin: 0;
+    color: var(--color-muted);
+  }
   .who {
     display: grid;
     gap: var(--space-1);

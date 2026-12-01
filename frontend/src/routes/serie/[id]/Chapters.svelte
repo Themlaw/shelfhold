@@ -18,7 +18,14 @@
 
   // `workId`: the sheet the reader brings her back to when a chapter cannot be opened
   // `linked`: false when nothing of the book can be opened: the chapters are plain text (their progress stays)
-  let { editionId, workId, linked = true }: { editionId: string; workId?: string; linked?: boolean } = $props();
+  // `single`: a lone book (one EPUB or PDF) has no chapters to list: nothing is shown for one file or none
+  let {
+    editionId,
+    workId,
+    linked = true,
+    single = false,
+    count = $bindable<number | null>(null)
+  }: { editionId: string; workId?: string; linked?: boolean; single?: boolean; count?: number | null } = $props();
 
   let items = $state<EditionUnitOut[]>([]);
   let total = $state(0);
@@ -42,6 +49,7 @@
     problem = null;
     items = data.items;
     total = data.total;
+    count = data.total;
     page = target;
   }
 
@@ -54,6 +62,7 @@
   });
 </script>
 
+{#if !single || problem || total > 1}
 <section class="section" aria-labelledby="chapters-title">
   <div class="section-head">
     <h2 id="chapters-title">{t('chapters.title')}</h2>
@@ -91,3 +100,4 @@
     {/if}
   {/if}
 </section>
+{/if}

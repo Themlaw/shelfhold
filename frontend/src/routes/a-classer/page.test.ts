@@ -124,6 +124,8 @@ describe('À classer', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByText(/est classée : 16\+/)).toBeInTheDocument();
     expect(attempts).toBe(2);
+    // the next step is said: a child sees a book only once it is on a shelf
+    expect(screen.getByRole('link', { name: 'Tout ranger' })).toHaveAttribute('href', '/a-ranger');
   });
 
   // req: EF-USR-006

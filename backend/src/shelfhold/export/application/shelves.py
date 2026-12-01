@@ -45,6 +45,7 @@ from shelfhold.export.domain.bindings import (
     Egress,
     KomgaLayoutConflictError,
     KomgaPrimaryUnsupportedError,
+    ShelfNameTakenError,
     TargetKindTransportError,
     TreeOverlapError,
     UnpartitionedDestinationError,
@@ -188,6 +189,11 @@ class ShelfService:
         hold = is_family(max_age_rating) if hold_until_rated is None else hold_until_rated
         shelf_id = new_ulid()
         with write_transaction(self._engine) as connection:
+            taken = connection.execute(
+                sa.select(export.shelf.c.id).where(export.shelf.c.name == name)
+            ).first()
+            if taken is not None:
+                raise ShelfNameTakenError("a shelf already has this name")
             connection.execute(
                 sa.insert(export.shelf).values(
                     id=shelf_id, name=name, phrase=phrase, max_age_rating=max_age_rating,

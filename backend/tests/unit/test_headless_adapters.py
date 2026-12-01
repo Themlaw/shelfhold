@@ -144,6 +144,28 @@ def test_suwayomi_probe_reads_the_authentication_mode() -> None:
     )
 
 
+def test_suwayomi_probe_gives_up_on_a_server_that_never_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+    import time
+
+    from shelfhold.plugin_host.adapters.meta.suwayomi import probe as probe_module
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(30)  # a host that swallows the request
+        return httpx2.Response(200)
+
+    monkeypatch.setattr(probe_module, "PROBE_TIMEOUT_S", 0.3)
+    probe = HttpSuwayomiProbe(
+        lambda _u: _fetcher(httpx2.MockTransport(handler), "suwayomi.internal", 4567)
+    )
+    started = time.monotonic()
+    with pytest.raises(ConnectionError):
+        probe.auth_mode(url="http://suwayomi.internal:4567", username=None, password=None)
+    assert time.monotonic() - started < 5
+
+
 def test_kavita_exchange_dto_matches_the_frozen_openapi() -> None:
     from tests.kavita_env import OPENAPI_DIR
 

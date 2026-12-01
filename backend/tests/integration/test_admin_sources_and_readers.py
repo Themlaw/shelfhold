@@ -276,6 +276,8 @@ def test_the_servers_of_the_readers_screen_say_where_they_are_and_when_the_key_e
         kavita = items["kavita"]
         assert kavita["url"] == KAVITA_URL and kavita["account"] == "reader-admin"
         assert kavita["key_expires_at"] and kavita["shelves"] == [] and PASTED not in str(kavita)
+        # what the screen says when nothing leaves: how many books wait on the linked shelves
+        assert kavita["shelf_books"] == {} and kavita["unshelved_books"] == 0
         add_profile(api, "alice", "member")
         other = api.other_client("10.1.2.3")
         assert api.login("alice", PASSWORD, client=other).status_code == 200

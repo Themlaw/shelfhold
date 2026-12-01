@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import sqlalchemy as sa
 
 from shelfhold.export.application.target_health import TargetHealth
-from shelfhold.infrastructure.schema import export
+from shelfhold.infrastructure.schema import catalog, export
 
 if TYPE_CHECKING:
     from shelfhold.composition import Composition
@@ -44,6 +44,26 @@ class TargetListOps:
                 .order_by(shelf.c.name)
             ):
                 shelves.setdefault(link.target_id, []).append(link.name)
+            edition = catalog.edition
+            held = {
+                str(r.shelf_id): int(r.books)
+                for r in connection.execute(
+                    sa.select(edition.c.shelf_id, sa.func.count().label("books"))
+                    .where(edition.c.shelf_id.is_not(None))
+                    .group_by(edition.c.shelf_id)
+                )
+            }
+            names = {
+                str(r.name): str(r.id)
+                for r in connection.execute(sa.select(shelf.c.id, shelf.c.name))
+            }
+            unshelved = int(
+                connection.execute(
+                    sa.select(sa.func.count())
+                    .select_from(edition)
+                    .where(edition.c.shelf_id.is_(None))
+                ).scalar_one()
+            )
         found: dict[str, dict[str, Any]] = {}
         for row in rows:
             config = row.config if isinstance(row.config, dict) else {}
@@ -63,6 +83,8 @@ class TargetListOps:
                     if isinstance(e, dict)
                 ],
                 "shelves": shelves.get(row.id, []),
+                "shelf_books": {n: held.get(names.get(n, ""), 0) for n in shelves.get(row.id, [])},
+                "unshelved_books": unshelved,
             }
         return found
 

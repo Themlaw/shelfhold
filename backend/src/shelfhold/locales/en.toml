@@ -2106,6 +2106,11 @@
     action = "Only one destination per shelf for now; many will come with the next version."
     cause = "This version only accepts one destination per shelf, and this one already has one."
 
+  [errors."shelf.name_taken"]
+    title = "A shelf already has this name."
+    action = "Pick another name, or open the shelf that already exists."
+    cause = "Two shelves cannot share a name."
+
   [errors."target.tree_overlap"]
     title = "Two write destinations overlap."
     action = "Choose separate folders: two indexers do not yet share the same tree."
@@ -2661,7 +2666,7 @@
 
   [errors."source.unreachable"]
     title = "Suwayomi does not respond to this address."
-    action = "Check the address and that the server is running; nothing was recorded."
+    action = "No answer at this address. Check it is the one Shelfhold must reach from its own network (for example the name of the Suwayomi container) and that the server is running; nothing was recorded."
     cause = "The service does not respond to this address: wrong address, service stopped or network cut."
 
   [errors."deletion.blocked"]

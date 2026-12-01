@@ -235,6 +235,7 @@ OPEN = {
     # API-1: her progress on one Edition; a hidden Edition is the 404 of an absent one
     "GET /api/reader/editions/{edition_id}/progress": "continue_reading",
     "GET /api/reader/{carrier_type}/{carrier_id}/publication": "reader",
+    "GET /api/reader/{carrier_type}/{carrier_id}/access": "reader",
     # M5 L07: where the reader is, its history, and the choice between two places: hers only, on a
     # carrier she may see; the rest is the answer for an absent one (`test_m5_l07_positions.py`)
     "GET /api/reader/{carrier_type}/{carrier_id}/position": "reader",
@@ -500,7 +501,7 @@ CLOSED = (
     "PATCH /api/v1/sources/{key}/settings",
     "GET /api/v1/sources/{source_key}/filters",
     "GET /api/v1/sources/{source_key}/search",
-    "GET /api/v1/sources/{source_key}/series/{remote_id}/estimate",  # M3 L42
+    "GET /api/v1/sources/{source_key}/series/{remote_id:path}/estimate",  # M3 L42
     "GET /api/v1/stats",
     # M4 L29 (EF-INT-019, EF-INT-020): the administrator's alone, by session and by key; the
     # attacks (child, member, read-only key, IDOR) are in `test_m4_l29_activity_dashboard.py`
@@ -1495,6 +1496,8 @@ def _surface_reader(world: World) -> None:
     world.env.app.state.content_access.archives = fake  # type: ignore[attr-defined]
     absent = world.kid.get("/api/reader/content/01HZZZZZZZZZZZZZZZZZZZZZZZ/publication")
     assert absent.status_code == 404
+    absent_access = world.kid.get("/api/reader/content/01HZZZZZZZZZZZZZZZZZZZZZZZ/access")
+    assert absent_access.status_code == 404
     gone = "/api/reader/content/01HZZZZZZZZZZZZZZZZZZZZZZZ"
     absent_where = (world.kid.get(f"{gone}/position"), world.kid.get(f"{gone}/positions"))
     assert [a.status_code for a in absent_where] == [404, 404]
@@ -1520,6 +1523,12 @@ def _surface_reader(world: World) -> None:
             ("unit", unit),
             ("export_item", item),
         ):
+            verb = world.kid.get(f"/api/reader/{carrier_type}/{carrier_id}/access")
+            if key in ("ok", "mixed_rated"):  # the verb of the sheet, with no archive opened
+                assert verb.status_code == 200, (key, carrier_type)
+                assert verb.json()["scope"] in ("full", "excerpt") and "/content/" not in verb.text
+            else:
+                assert _shape(verb) == _shape(absent_access), (key, carrier_type)
             got = world.kid.get(f"/api/reader/{carrier_type}/{carrier_id}/publication")
             if key in ("ok", "mixed_rated") and carrier_type != "export_item":
                 assert got.status_code == 200, (key, carrier_type)

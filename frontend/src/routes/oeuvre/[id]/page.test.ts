@@ -52,7 +52,7 @@ const publication = {
   title: 'Le verger'
 };
 
-function serve(role: string, answer: Record<string, unknown>, units = [unit('U1', true)], resuming = false) {
+function serve(role: string, answer: Record<string, unknown>, units = [unit('U1', true), unit('U2', true)], resuming = false) {
   server.use(
     http.get(`${BASE}/api/v1/me`, () => HttpResponse.json({ id: 'U', nav: [], role })),
     http.get(`${BASE}/api/v1/works/W1`, () => HttpResponse.json(answer)),
@@ -73,7 +73,7 @@ function serve(role: string, answer: Record<string, unknown>, units = [unit('U1'
       stored.push(body);
       return HttpResponse.json({ work_id: 'W1', ...marks, read_at: null, stamp: null });
     }),
-    http.get(`${BASE}/api/reader/unit/U1/publication`, () => HttpResponse.json(publication))
+    http.get(`${BASE}/api/reader/unit/U1/access`, () => HttpResponse.json(publication))
   );
 }
 
@@ -124,7 +124,7 @@ describe('Sheet of a book', () => {
           progress: { unit_id: 'U1', number: '1', unit_title: null, state: 'read', percent: 1, device: null, last_read_at: '2026-11-30T10:00:00Z', read_count: 1 }
         })
       ),
-      http.get(`${BASE}/api/reader/unit/U2/publication`, () => HttpResponse.json(publication))
+      http.get(`${BASE}/api/reader/unit/U2/access`, () => HttpResponse.json(publication))
     );
     render(Page);
     expect(await screen.findByRole('link', { name: 'Continuer au chapitre 2' })).toHaveAttribute('href', '/lire/unit/U2?from=W1');
@@ -142,7 +142,7 @@ describe('Sheet of a book', () => {
   it('says so too when the server has a unit but the reader refuses to open it', async () => {
     serve('member', sheet());
     server.use(
-      http.get(`${BASE}/api/reader/unit/U1/publication`, () =>
+      http.get(`${BASE}/api/reader/unit/U1/access`, () =>
         HttpResponse.json({ type: '/api/v1/problems/no_readable_copy', title: 'x', status: 409, code: 'no_readable_copy' }, { status: 409 })
       )
     );
@@ -152,10 +152,30 @@ describe('Sheet of a book', () => {
   });
 
   // req: EF-USR-015
+  it('speaks of a lone book as a book: no chapters list, nothing said of a series', async () => {
+    serve('member', sheet(), [unit('U1', true)]);
+    render(Page);
+    expect(await screen.findByRole('link', { name: 'Lire' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Garder sous la main' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Chapitres' })).toBeNull();
+    expect(screen.queryByText('Chapitres')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suivre cette série' })).toBeNull();
+  });
+
+  // req: EF-USR-015
+  it('tells the administrator what to do when no file is readable, instead of sending her to herself', async () => {
+    serve('admin', sheet({ read_unit_id: null }), [unit('U1', false)]);
+    render(Page);
+    expect(await screen.findByText(/Aucun fichier n’est encore téléchargé/)).toBeInTheDocument();
+    expect(screen.queryByText(/Parlez-en à la personne qui administre/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche d’administration' })).toHaveAttribute('href', '/serie/E1');
+  });
+
+  // req: EF-USR-015
   it('lists the chapters as plain text, their progress kept, when nothing of the book can be opened', async () => {
-    serve('member', sheet(), [unit('U1', true, 'in_progress')], true);
+    serve('member', sheet({ kind: 'manga' }), [unit('U1', true, 'in_progress')], true);
     server.use(
-      http.get(`${BASE}/api/reader/unit/U1/publication`, () =>
+      http.get(`${BASE}/api/reader/unit/U1/access`, () =>
         HttpResponse.json({ type: '/api/v1/problems/no_readable_copy', title: 'x', status: 409, code: 'no_readable_copy' }, { status: 409 })
       )
     );

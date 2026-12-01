@@ -9897,6 +9897,23 @@
         "title": "RatedOut",
         "type": "object"
       },
+      "ReadAccessOut": {
+        "properties": {
+          "scope": {
+            "enum": [
+              "full",
+              "excerpt"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "title": "ReadAccessOut",
+        "type": "object"
+      },
       "ReadMarkOut": {
         "description": "One read mark as the screen that undoes them shows it: whose it is, and the Unit it\nmarks.",
         "properties": {
@@ -14475,6 +14492,14 @@
             "title": "Roots",
             "type": "array"
           },
+          "shelf_books": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Shelf Books",
+            "type": "object"
+          },
           "shelves": {
             "default": [],
             "items": {
@@ -14482,6 +14507,11 @@
             },
             "title": "Shelves",
             "type": "array"
+          },
+          "unshelved_books": {
+            "default": 0,
+            "title": "Unshelved Books",
+            "type": "integer"
           },
           "url": {
             "anyOf": [
@@ -18286,6 +18316,84 @@
           }
         },
         "summary": "Put Settings",
+        "tags": [
+          "reader"
+        ]
+      }
+    },
+    "/api/reader/{carrier_type}/{carrier_id}/access": {
+      "get": {
+        "description": "The verb of the sheet of a book (« Lire » or « Lire un extrait »), without opening the\nfile or making a ticket: the manifest is asked for when the reader opens.",
+        "operationId": "reader_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "carrier_type",
+            "required": true,
+            "schema": {
+              "title": "Carrier Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "carrier_id",
+            "required": true,
+            "schema": {
+              "title": "Carrier Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAccessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "404": {
+            "description": "not-found"
+          },
+          "409": {
+            "description": "not-readable"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Access",
         "tags": [
           "reader"
         ]
@@ -42778,6 +42886,10 @@
     },
     "/api/v1/problems/shelf.library-not-dedicated": {
       "code": "shelf.library_not_dedicated",
+      "status": 409
+    },
+    "/api/v1/problems/shelf.name-taken": {
+      "code": "shelf.name_taken",
       "status": 409
     },
     "/api/v1/problems/shelf.not-child-library": {
