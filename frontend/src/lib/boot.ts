@@ -25,3 +25,17 @@ export function hideBoot(): void {
   document.getElementById(STATIC_ID)?.remove();
   document.getElementById(ID)?.remove();
 }
+
+const ICON_ID = 'app-icon';
+
+/** The icon of the tab, once a session is confirmed (`/me` answered 200): before that, a visitor who
+ * is not signed in sees no logo, here as on the sign-in page of the server (ENF-PRIV-002). */
+export function showAppIcon(): void {
+  if (typeof document === 'undefined' || document.getElementById(ICON_ID)) return;
+  const link = document.createElement('link');
+  link.id = ICON_ID;
+  link.rel = 'icon';
+  link.type = 'image/svg+xml';
+  link.href = '/icons/icon.svg';
+  document.head.append(link);
+}

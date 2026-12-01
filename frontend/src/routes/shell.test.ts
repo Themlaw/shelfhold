@@ -165,6 +165,20 @@ describe('table of contents by role (EF-UX-005)', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  // req: ENF-PRIV-002
+  it('puts the logo in the tab only for someone signed in, never for a visitor', () => {
+    document.querySelectorAll('link[rel="icon"]').forEach((link) => link.remove());
+    const { unmount } = render(Layout, {
+      children: screenOf,
+      data: { sourceUrl: SOURCE, appearance: null, nav: [], language: 'fr', user: null, signedOut: true }
+    } as never);
+    expect(document.querySelector('link[rel="icon"]')).toBeNull();
+    expect(document.body.textContent).not.toContain('Shelfhold');
+    unmount();
+    shell(MEMBER, { name: 'Antoine', role: 'member' });
+    expect(document.querySelector('link[rel="icon"]')).toHaveAttribute('href', '/icons/icon.svg');
+  });
+
   // req: EF-UX-005
   it('nobody signed in: no navigation at all, a link to the sign-in page of the server', () => {
     shell([], null);

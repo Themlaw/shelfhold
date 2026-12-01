@@ -4,7 +4,7 @@
   // the colophon (the source link, ENF-LEG-012), and on a phone the tab bar with « More » that
   // opens the whole table. Nobody signed in: nothing is drawn, the visitor goes to the sign-in page of the server.
   import { onMount } from 'svelte';
-  import { hideBoot } from '#lib/boot.ts';
+  import { hideBoot, showAppIcon } from '#lib/boot.ts';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { patchPreferences } from '#lib/api/index.ts';
@@ -44,6 +44,8 @@
   // sent to the sign-in page: it stays until the page leaves)
   $effect(() => {
     if (!data.signedOut) hideBoot();
+    // the logo of the tab only once someone is signed in: a visitor sees none (ENF-PRIV-002)
+    if (data.user) showAppIcon();
   });
   onMount(() => {
     if (import.meta.env.PROD) void registerServiceWorker(navigator, location.pathname);
