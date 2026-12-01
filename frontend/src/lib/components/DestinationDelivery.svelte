@@ -4,7 +4,7 @@
   // next action: link a shelf when none is, or send now when books wait for the next pass.
   import { onDestroy, onMount } from 'svelte';
   import { healthPage, jobsRun } from '#lib/api/index.ts';
-  import { deliveryResult, FOLLOW_EVERY_MS, FOLLOW_TIMES, type DeliveryFacts, type DeliveryResult } from '#lib/admin/delivery.ts';
+  import { deliveryResult, FOLLOW_EVERY_MS, FOLLOW_TIMES, isStuck, type DeliveryFacts, type DeliveryResult } from '#lib/admin/delivery.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { formatNumber } from '#lib/i18n/format.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -20,7 +20,8 @@
     readerName,
     shelfHref,
     shelfBooks = {},
-    unshelved = 0
+    unshelved = 0,
+    roots = []
   }: {
     shelves: readonly string[];
     readerName: string;
@@ -29,10 +30,13 @@
     shelfBooks?: Record<string, number>;
     /** books on no shelf: they leave for no reader until they are shelved */
     unshelved?: number;
+    /** the folders: `local` is where Shelfhold writes, `remote` where the reader looks for them */
+    roots?: readonly { local: string; remote?: string | null }[];
   } = $props();
 
   let sent = $state<number | null>(null);
   let waiting = $state(0);
+  let waited = $state<number | null>(null);
   let busy = $state(false);
   let asked = $state(false);
   let held = $state(0);
@@ -47,6 +51,8 @@
       if (error !== undefined || data === undefined) return; // the block stays silent: nothing is claimed
       sent = Number(data.stats.units_exported) || 0;
       waiting = Number(data.stats.arrivals_pending) || 0;
+      const oldest = Number(data.stats.oldest_arrival_wait_s);
+      waited = Number.isFinite(oldest) ? oldest : null;
       held = Number(data.irreplaceable?.held_units) || 0;
     } catch {
       /* the same: the block stays silent */
@@ -98,6 +104,10 @@
   const emptyShelves = $derived(shelves.filter((name) => shelfBooks[name] === 0));
   const allEmpty = $derived(shelves.length > 0 && emptyShelves.length === shelves.length);
 
+  // files written long ago that the reader never saw: it does not look where they are put
+  const stuck = $derived(isStuck(waiting, waited));
+  const pair = $derived(roots.find((root) => root.remote && root.remote !== root.local) ?? roots[0]);
+
   const phase = $derived(shelves.length === 0 ? 'no_shelf' : (sent ?? 0) > 0 || waiting > 0 ? 'sent' : 'none_yet');
 </script>
 
@@ -123,6 +133,15 @@
       </Alert>
     {:else if phase === 'sent'}
       <p role="status">{t('readers.delivery.sent', { sent: formatNumber(sent ?? 0), waiting: formatNumber(waiting) })}</p>
+      {#if stuck}
+        <Alert tone="warning" title={t('readers.delivery.stuck', { reader: readerName })} live="polite">
+          <p>
+            {pair
+              ? t('readers.delivery.stuck_folders', { theirs: pair.remote || pair.local, ours: pair.local, reader: readerName })
+              : t('readers.delivery.stuck_next', { reader: readerName })}
+          </p>
+        </Alert>
+      {/if}
     {:else}
       <Alert tone="info" title={t('readers.delivery.none_yet')}>
         <p>{t('readers.delivery.none_yet_next', { reader: readerName })}</p>

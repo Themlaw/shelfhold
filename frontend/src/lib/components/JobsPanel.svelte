@@ -121,7 +121,7 @@
               {#if jobKindHelp(job.kind)}<span class="muted">{jobKindHelp(job.kind)}</span>{/if}
               <span class="muted">{t('jobs.periodic.when', { last: stamp(job.last_run_at), next: stamp(job.next_due_at) })}</span>
             </span>
-            <Button size="sm" icon="play" disabled={busy || !job.enabled} onclick={() => runNow(job.kind)}>
+            <Button size="sm" icon="play" disabled={busy || !job.enabled} aria-label={`${t('jobs.run')} : ${kindLabel(job.kind)}`} onclick={() => runNow(job.kind)}>
               {t('jobs.run')}
             </Button>
           </li>

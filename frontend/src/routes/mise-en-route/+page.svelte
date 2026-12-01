@@ -5,7 +5,7 @@
   // explanation, its button towards the screen that does it, and can be set aside ("Plus tard").
   // It replaces the fixed wizard that followed the account (EF-UX-001).
   import { onMount } from 'svelte';
-  import { clearStepChoice, gettingStarted, setStepChoice } from '#lib/api/index.ts';
+  import { clearStepChoice, gettingStarted, setStepChoice, toShelveList } from '#lib/api/index.ts';
   import type { GettingStartedOut } from '#lib/api/types.gen.ts';
   import QuickSetup from '#lib/components/QuickSetup.svelte';
   import { isSettled, stepViews, type StepId, type StepView } from '#lib/gettingStarted.ts';
@@ -28,8 +28,20 @@
   let open = $state<StepId | null>(null);
   let busy = $state<StepId | null>(null);
 
+  // the page that shelves every book is offered only when some book waits for a shelf
+  let toShelve = $state(0);
+  async function countToShelve(): Promise<void> {
+    try {
+      const { data } = await toShelveList({ throwOnError: false });
+      toShelve = data?.items.length ?? 0;
+    } catch {
+      toShelve = 0;
+    }
+  }
+
   async function load(): Promise<void> {
     problem = null;
+    void countToShelve();
     const { data, error } = await gettingStarted();
     if (error !== undefined || data === undefined) {
       problem = problemView(error);
@@ -121,7 +133,7 @@
                   {t(step.buttonKey)}
                 </Button>
               {/if}
-              {#if step.id === 'shelves' || step.id === 'profiles'}
+              {#if (step.id === 'shelves' || step.id === 'profiles') && toShelve > 0}
                 <Button href="/a-ranger" variant="secondary" size="sm">{t('setup.shelve_all')}</Button>
               {/if}
               {#if QUICK.includes(step.id) && step.state !== 'done'}

@@ -76,7 +76,7 @@ describe('SearchedIn', () => {
     const [first, second] = screen.getAllByTestId('searched-source');
     expect(within(first!).getByRole('list', { name: 'Niveau de confiance' })).toBeInTheDocument();
     expect(within(second!).queryByRole('list', { name: 'Niveau de confiance' })).toBeNull();
-    expect(within(second!).getByText('Fiche de confiance indisponible')).toBeInTheDocument();
+    expect(within(second!).getByText('Aucune information sur la fiabilité de cette source')).toBeInTheDocument();
   });
 
   // req: EF-UX-011

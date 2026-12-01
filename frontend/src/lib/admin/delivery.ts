@@ -26,3 +26,11 @@ export function deliveryResult(before: DeliveryFacts, after: DeliveryFacts, over
 
 export const FOLLOW_EVERY_MS = 5000;
 export const FOLLOW_TIMES = 18; // one minute and a half after the pass starts (it starts within a minute)
+
+/** Files written but never seen by the reader after this long: it is not a queue, it is a folder
+ * the reader does not see (a scan takes minutes, not an hour). */
+export const STUCK_AFTER_S = 3600;
+
+export function isStuck(waiting: number, oldestWaitS: number | null): boolean {
+  return waiting > 0 && oldestWaitS !== null && oldestWaitS >= STUCK_AFTER_S;
+}

@@ -78,7 +78,7 @@ describe('Import', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    expect(await screen.findByText("Le dossier d'import est vide.")).toBeTruthy();
+    expect(await screen.findByText("Le dossier n'a pas encore été scanné, ou rien n'y a été trouvé.")).toBeTruthy();
     const [first] = screen.getAllByRole('button', { name: 'Scanner maintenant' });
     await user.click(first as HTMLElement);
     expect(await screen.findByText(/Le scan est demandé/)).toBeTruthy();
@@ -138,7 +138,7 @@ describe('Import', () => {
     await user.click(screen.getAllByRole('button', { name: 'Actualiser' })[0] as HTMLElement); // 2nd read: still empty
     await user.click(screen.getAllByRole('button', { name: 'Scanner maintenant' })[0] as HTMLElement);
     expect(await screen.findByTestId('import-waiting')).toBeTruthy();
-    expect(screen.queryByText(/dossier d.import est vide/i)).toBeNull();
+    expect(screen.queryByText(/pas encore été scanné/i)).toBeNull();
     const stored = JSON.stringify({ type: 'unit.stored', visibility: 'household', payload: {}, occurred_at: 'x', title: null, title_masked: false });
     FakeSource.all[0]?.emit('unit.stored', stored); // 3rd read: the book is there
     expect(await screen.findByText('a.cbz')).toBeTruthy();

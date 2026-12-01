@@ -73,7 +73,7 @@ describe('Avancé', () => {
     expect(within(dead).getByText('3 essais')).toBeTruthy();
     await user.click(within(dead).getByRole('button', { name: 'Relancer' }));
     expect(await screen.findByText('Tâche relancée.')).toBeTruthy();
-    await user.click(within(screen.getByTestId('jobs-periodic')).getByRole('button', { name: 'Lancer maintenant' }));
+    await user.click(within(screen.getByTestId('jobs-periodic')).getByRole('button', { name: /^Lancer maintenant/ }));
     expect(await screen.findByText(/commence dans la minute/)).toBeTruthy();
     expect(asked).toEqual(['retry', 'run:integrity_rolling']);
   });

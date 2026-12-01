@@ -10,12 +10,14 @@
   import type { WizardStateOut } from '#lib/api/types.gen.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import SentenceShelf from '#lib/components/SentenceShelf.svelte';
-  import { t } from '#lib/i18n/index.ts';
+  import { countryOptions } from '#lib/adminAdvanced.ts';
+  import { t, uiLanguage } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import type { ProblemView } from '#lib/problems.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Checkbox from '#lib/ui/atoms/Checkbox.svelte';
   import Input from '#lib/ui/atoms/Input.svelte';
+  import Select from '#lib/ui/atoms/Select.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
@@ -166,11 +168,11 @@
       <p>{t('admin.wizard.fin.country', { country: facts.jurisdiction.country })}</p>
       <Field label={t('admin.wizard.fin.country_code')}>
         {#snippet children(control)}
-          <Input {...control} bind:value={country} maxlength={2} autocomplete="off" width="short" />
+          <Select {...control} bind:value={country} options={countryOptions(uiLanguage())} />
         {/snippet}
       </Field>
       <div class="btn-row">
-        <Button disabled={country.trim().length !== 2} loading={busy} onclick={confirmJurisdiction}>
+        <Button disabled={country === ''} loading={busy} onclick={confirmJurisdiction}>
           {t('admin.wizard.fin.confirm_jurisdiction')}
         </Button>
       </div>

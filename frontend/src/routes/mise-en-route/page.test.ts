@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor as waitUntil, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -16,14 +16,22 @@ const answer = (over: Record<string, string> = {}) => {
   const steps: Row[] = IDS.map((id) => ({ id, state: id === 'account' ? 'done' : (over[id] ?? 'todo') }));
   return { steps, remaining: steps.filter((s) => s.state === 'todo').length };
 };
+let toShelve = 0;
+const serveShelve = () =>
+  http.get(`${BASE}/api/v1/to-shelve`, () =>
+    HttpResponse.json({ items: Array.from({ length: toShelve }, (_, i) => ({ edition_id: `E${i}`, title: 'T', lang: 'fr', media: 'comic' })) })
+  );
 const serve = (body: unknown, status = 200) =>
   http.get(`${BASE}/api/v1/setup/steps`, () => HttpResponse.json(body as never, { status }));
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
+  server.use(serveShelve());
   client.setConfig({ baseUrl: BASE });
 });
 beforeEach(() => {
+  toShelve = 0;
+  server.use(serveShelve());
   setUiLanguage('fr');
   document.cookie = 'csrf=tok123';
 });
@@ -57,7 +65,14 @@ describe('Mise en route', () => {
     for (const [id, href] of Object.entries(where)) {
       expect(within(step(id)).getAllByRole('link')[0]).toHaveAttribute('href', href);
     }
-    // the way to the page that files every book at once, from the steps that lead to a child's library
+    // the way to the page that files every book at once, from the steps that lead to a child's library,
+    // only when some book waits for a shelf
+    expect(within(step('shelves')).queryByRole('link', { name: 'Tout ranger' })).toBeNull();
+    cleanup();
+    toShelve = 3;
+    render(Page);
+    await screen.findByText(/Il reste 6 étapes/);
+    await waitUntil(() => expect(within(step('shelves')).getByRole('link', { name: 'Tout ranger' })).toBeInTheDocument());
     expect(within(step('shelves')).getByRole('link', { name: 'Tout ranger' })).toHaveAttribute('href', '/a-ranger');
     expect(within(step('profiles')).getByRole('link', { name: 'Tout ranger' })).toHaveAttribute('href', '/a-ranger');
   });

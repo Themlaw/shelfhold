@@ -212,6 +212,7 @@
       shelves={target.shelves ?? []}
       shelfBooks={target.shelf_books ?? {}}
       unshelved={target.unshelved_books ?? 0}
+      roots={target.roots ?? []}
       readerName={readerName(target.kind)}
       shelfHref={target.kind === 'kavita' ? (linkable.length > 0 ? '#link-h' : '#shelf-h') : '/reglages/etageres'}
     />

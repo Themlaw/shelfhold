@@ -13979,6 +13979,17 @@
             ],
             "title": "Median Detection To Visible S"
           },
+          "oldest_arrival_wait_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Arrival Wait S"
+          },
           "requests_by_profile": {
             "items": {
               "$ref": "#/components/schemas/ProfileRequests"
