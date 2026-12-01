@@ -292,7 +292,7 @@ class NativeAcquirer:
         if self._connected is not None:
             link = self._connected(key)
             if link is not None:
-                return _Handle(link.service, link.guarded, None), sub or None
+                return _Handle(link.service, link.fetcher, None, guarded=link.guarded), sub or None
         return await self._open(self._record(source_key)), None
 
     # -- reading ------------------------------------------------------------------------------
