@@ -643,6 +643,12 @@
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
   }
+  .jump a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
   .cards {
     list-style: none;
     margin: 0 0 var(--space-5);
