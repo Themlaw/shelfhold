@@ -30,7 +30,10 @@ export async function expectNoBlockingViolations(page: Page): Promise<void> {
   const blocking = violations.filter((v) => BLOCKING.includes(v.impact ?? ''));
   expect(
     blocking.map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`),
-    'axe: serious and critical violations'
+    // the screen and what axe measured, so that a failure says where and why
+    `axe: serious and critical violations on ${page.url()}\n${blocking
+      .flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')}: ${n.any.map((c) => c.message).join('; ')}`))
+      .join('\n')}`
   ).toEqual([]);
 }
 
