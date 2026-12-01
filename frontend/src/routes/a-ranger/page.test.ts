@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -63,5 +63,31 @@ describe('À ranger', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Chargement des éditions à ranger');
     expect(await screen.findByText('Aucune édition à ranger.')).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  // req: EF-EXP-046, EF-USR-006
+  it('shelves every edition on the shelf its kind proposes, and keeps listed the one a shelf refuses', async () => {
+    const asked: unknown[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/to-shelve`, () =>
+        HttpResponse.json({
+          items: [
+            { edition_id: 'E1', work_id: 'W1', title: 'Petit Chat', lang: 'und', media: 'images' },
+            { edition_id: 'E2', work_id: 'W2', title: 'La Rivière', lang: 'und', media: 'text' }
+          ]
+        })
+      ),
+      http.get(`${BASE}/api/v1/shelves`, () => HttpResponse.json({ items: [] })),
+      http.post(`${BASE}/api/v1/editions/:id/shelf`, async ({ params, request }) => {
+        asked.push([params.id, await request.json()]);
+        return HttpResponse.json(params.id === 'E1' ? { filed: true, reason: null } : { filed: false, reason: 'unrated_edition' });
+      })
+    );
+    render(Page);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Tout ranger selon le type' }));
+    expect(await screen.findByText('1 édition rangée. 1 reste à ranger à la main.')).toBeInTheDocument();
+    expect(asked).toEqual([['E1', { shelf_id: null }], ['E2', { shelf_id: null }]]);
+    expect(screen.queryByText('Petit Chat')).toBeNull();
+    expect(screen.getByText('La Rivière')).toBeInTheDocument();
   });
 });

@@ -73,6 +73,30 @@
     if (!ok && action.problem?.code === 'not_filed') action.problem = null; // said on the row
   }
 
+  /** "Tout ranger selon le type": each edition on the shelf its kind proposes, one by one through
+   * the same admission; what a shelf refuses stays listed, and the count says so. */
+  async function fileAll(): Promise<void> {
+    const queue = [...items];
+    let done = 0;
+    await action.act(async () => {
+      for (const item of queue) {
+        const { data } = await fileEdition({
+          headers: headers(),
+          path: { edition_id: item.edition_id },
+          body: { shelf_id: null },
+          throwOnError: true
+        });
+        if ((data as { filed: boolean }).filed) {
+          done += 1;
+          items = items.filter((x) => x.edition_id !== item.edition_id);
+        } else {
+          hint[item.edition_id] = t('admin.toshelve.not_filed');
+        }
+      }
+      action.notice = t('admin.toshelve.filed_all', { done, left: queue.length - done });
+    });
+  }
+
   onMount(async () => {
     try {
       const { data } = await toShelveList({ throwOnError: true });
@@ -102,6 +126,9 @@
     crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: t('toShelve.title') }]}
   >
     {#snippet actions()}
+      {#if items.length > 0}
+        <Button variant="primary" disabled={action.busy} onclick={fileAll}>{t('admin.toshelve.file_all')}</Button>
+      {/if}
       <Button href="/a-ranger/meme-oeuvre">{t('toShelve.same_work')}</Button>
     {/snippet}
   </PageHead>

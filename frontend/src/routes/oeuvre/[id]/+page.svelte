@@ -8,6 +8,7 @@
   import { editionSheet, me as loadMe, readerEditionProgress, workSheet } from '#lib/api/index.ts';
   import type { EditionProgressOut, SheetOut, WorkSheetOut } from '#lib/api/types.gen.ts';
   import FollowControl from '#lib/components/FollowControl.svelte';
+  import ShelfPicker from '#lib/components/ShelfPicker.svelte';
   import WorkMarks from '#lib/components/WorkMarks.svelte';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -76,6 +77,17 @@
       followSheet = data ?? null;
     } catch {
       followSheet = null; // the follow section is a help: the book stays readable without it
+    }
+  }
+
+  /** After a filing: the sheet read again in place, so the shelf section stays where it is. */
+  async function refreshShelf(): Promise<void> {
+    if (!sheet?.edition_id) return;
+    try {
+      const { data } = await editionSheet({ path: { edition_id: sheet.edition_id } });
+      if (data) followSheet = data;
+    } catch {
+      /* the filing is done; the shelf shown is read again at the next visit */
     }
   }
 
@@ -150,6 +162,14 @@
     <WorkMarks workId={sheet.work_id} {child} />
     {#if followSheet}
       <FollowControl bindings={followSheet.bindings} followed={followSheet.followed} onchanged={loadFollow} />
+    {/if}
+    {#if admin && followSheet}
+      <ShelfPicker
+        editionId={followSheet.edition_id}
+        shelfId={followSheet.shelf_id}
+        shelfName={followSheet.shelf_name}
+        onchanged={refreshShelf}
+      />
     {/if}
     {#if sheet.edition_id}
       <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} />

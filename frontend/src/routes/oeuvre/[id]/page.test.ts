@@ -166,6 +166,51 @@ describe('Sheet of a book', () => {
     expect(await screen.findByRole('link', { name: 'Fiche d’administration' })).toHaveAttribute('href', '/serie/E1');
   });
 
+  // req: EF-EXP-046, EF-USR-006
+  it('tells the administrator that a book on no shelf reaches no child, and files it on the shelf its kind proposes', async () => {
+    let shelf: string | null = null;
+    const filed: unknown[] = [];
+    serve('admin', sheet());
+    server.use(
+      http.get(`${BASE}/api/v1/editions/E1/sheet`, () =>
+        HttpResponse.json({ edition_id: 'E1', work_id: 'W1', shelf_id: shelf, shelf_name: shelf ? 'Livres' : null, bindings: [], followed: false })
+      ),
+      http.get(`${BASE}/api/v1/shelves`, () => HttpResponse.json({ items: [{ id: 'S1', name: 'Livres', max_age_rating: 0 }] })),
+      http.post(`${BASE}/api/v1/editions/E1/shelf`, async ({ request }) => {
+        filed.push(await request.json());
+        shelf = 'S1';
+        return HttpResponse.json({ filed: true, reason: null });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    expect(await screen.findByText('Ce livre n’est rangé sur aucune étagère : aucun enfant ne le voit, même classé pour son âge.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Étagère de ce livre' }), 'Selon le type de série');
+    await user.click(screen.getByRole('button', { name: 'Ranger ici' }));
+    expect(await screen.findByText('Le livre est rangé.')).toBeInTheDocument();
+    expect(filed).toEqual([{ shelf_id: null }]);
+    expect(await screen.findByText('Rangé sur l’étagère « Livres ».')).toBeInTheDocument();
+  });
+
+  // req: EF-EXP-046, EF-BIB-055
+  it('says in a sentence why a shelf for children refuses a book nobody rated', async () => {
+    serve('admin', sheet());
+    server.use(
+      http.get(`${BASE}/api/v1/editions/E1/sheet`, () =>
+        HttpResponse.json({ edition_id: 'E1', work_id: 'W1', shelf_id: null, shelf_name: null, bindings: [], followed: false })
+      ),
+      http.get(`${BASE}/api/v1/shelves`, () => HttpResponse.json({ items: [{ id: 'S2', name: 'Famille', max_age_rating: 13 }] })),
+      http.post(`${BASE}/api/v1/editions/E1/shelf`, () => HttpResponse.json({ filed: false, reason: 'unrated_edition' }))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await screen.findByRole('option', { name: 'Famille' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Étagère de ce livre' }), 'Famille');
+    await user.click(screen.getByRole('button', { name: 'Ranger ici' }));
+    expect(await screen.findByText('Cette étagère est réservée aux enfants : classez d’abord ce livre dans « À classer ».')).toBeInTheDocument();
+    expect(screen.queryByText('Le livre est rangé.')).toBeNull();
+  });
+
   // req: EF-USR-015, ENF-SEC-010
   it('answers a book the profile may not see like one that does not exist', async () => {
     server.use(

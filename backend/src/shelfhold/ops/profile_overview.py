@@ -75,6 +75,7 @@ class ProfilesOverview:
     total_works: int
     steps: list[tuple[int, int]]  # (ceiling, works)
     unrated_works: int  # the Works no admin rated: hidden from every child until they are
+    unshelved_works: int  # rated, yet no Edition on a shelf: carried by nothing (D-P3)
     profiles: list[ProfileOverview]
 
 
@@ -117,6 +118,7 @@ def profiles_overview(
         total_works=count_visible_works(connection, scope_of("admin", None)),
         steps=steps,
         unrated_works=len(rateable(to_rate(connection))),
+        unshelved_works=_unshelved_works(connection),
         profiles=profiles,
     )
 
@@ -180,3 +182,21 @@ def _read_at(connection: sa.Connection, latest: Any) -> LastRead | None:
         at=latest.server_ts, work_id=str(work.work_id), edition_id=str(work.id),
         title=str(work.title),
     )  # fmt: skip
+
+
+def _unshelved_works(connection: sa.Connection) -> int:
+    """The rated Works with no Edition on a shelf: an Edition on no shelf is carried by nothing,
+    so no child sees them whatever her ceiling (ADR-0027, D-P3). "À ranger" is their way in."""
+    work, edition = catalog.work.c, catalog.edition.c
+    shelved = (
+        sa.select(sa.literal(1))
+        .where(edition.work_id == work.id, edition.shelf_id.is_not(None))
+        .exists()
+    )
+    return int(
+        connection.execute(
+            sa.select(sa.func.count())
+            .select_from(catalog.work)
+            .where(work.rated_at.is_not(None), work.is_adult.is_(False), ~shelved)
+        ).scalar_one()
+    )

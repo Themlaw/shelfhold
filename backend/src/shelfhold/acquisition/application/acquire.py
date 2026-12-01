@@ -615,7 +615,7 @@ class NativeAcquirer:
         )  # fmt: skip
         # the one door of the shelf and of the identifiers of a new Edition: a shelf below 18+
         # never takes it unrated, and the Work tombstones are asked again under the lock
-        shelf = shelf_id or _shelf(connection)
+        shelf = shelf_id or _shelf(connection, WORK_KIND)
         # the age the source declares is a suggestion on the Edition the book joins, so that the
         # one door of the shelf holds it "À classer" when it is above the Work's rating, or the
         # source is not known to be safe (EF-BIB-055); a suggestion is never a rating
@@ -960,11 +960,15 @@ def _refuse_tombstoned(screen: TombstoneScreen | None, ids: Sequence[ExternalId]
         raise AcquireRefused("acquire.work_tombstoned", "the work was deleted on purpose")
 
 
-def _shelf(connection: Connection) -> str | None:
+def _shelf(connection: Connection, kind: str | None = None) -> str | None:
     """The first shelf with an enabled destination and no age ceiling below 18+: where a request
-    is filed unless the admin names another."""
+    is filed unless the admin names another. With no such shelf (an instance read in Shelfhold
+    alone, no destination bound), the shelf the `kind` of the Work proposes
+    (`work_kind.default_shelf`): an Edition on no shelf is carried by nothing, and a child never
+    sees it however it is rated (ADR-0027, D-P3). The new-Edition door still decides: a shelf below
+    18+ never takes an Edition nobody rated."""
     shelf, destination = export.shelf, export.shelf_destination
-    return connection.execute(
+    found = connection.execute(
         sa.select(shelf.c.id)
         .join(destination, destination.c.shelf_id == shelf.c.id)
         .where(
@@ -973,4 +977,12 @@ def _shelf(connection: Connection) -> str | None:
         )
         .order_by(shelf.c.id)
         .limit(1)
+    ).scalar()
+    if found is not None or kind is None:
+        return found
+    kinds = catalog.work_kind
+    return connection.execute(
+        sa.select(shelf.c.id)
+        .select_from(kinds.join(shelf, shelf.c.name == kinds.c.default_shelf))
+        .where(kinds.c.key == kind)
     ).scalar()

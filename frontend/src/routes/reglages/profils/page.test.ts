@@ -252,6 +252,26 @@ describe('Profils', () => {
     expect(screen.getByRole('link', { name: 'Classer ces livres' }).getAttribute('href')).toBe('/a-classer');
   });
 
+  // req: EF-USR-006, EF-EXP-046
+  it('tells the admin how many rated books a child cannot see because they are on no shelf, with the way to shelve them', async () => {
+    overview = {
+      total_works: 17,
+      unrated_works: 0,
+      unshelved_works: 17,
+      steps: [{ ceiling: 0, works: 0 }],
+      profiles: [{ profile_id: 'p2', username: 'Lou', role: 'child', max_age_rating: 0, works: 0, last_read: null, devices: [] }]
+    };
+    list([profile('p1', 'admin', 'admin'), profile('p2', 'Lou', 'child', { max_age_rating: 0 })]);
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Lou' }));
+    expect(
+      await screen.findByText('17 livres classés sont cachés à Lou parce qu’ils ne sont rangés sur aucune étagère.')
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ranger ces livres' }).getAttribute('href')).toBe('/a-ranger');
+    expect(screen.queryByRole('link', { name: 'Classer ces livres' })).toBeNull();
+  });
+
   // req: EF-USR-015, EF-BIB-055
   it('says nothing of unrated books when there are none', async () => {
     overview = {
@@ -263,6 +283,7 @@ describe('Profils', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Lou' }));
     await screen.findByTestId('profile-editor');
     expect(screen.queryByRole('link', { name: 'Classer ces livres' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ranger ces livres' })).toBeNull();
   });
 
   // req: EF-USR-001

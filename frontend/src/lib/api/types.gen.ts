@@ -5477,6 +5477,10 @@ export type ProfilesOverviewOut = {
      * Unrated Works
      */
     unrated_works: number;
+    /**
+     * Unshelved Works
+     */
+    unshelved_works: number;
 };
 
 /**
