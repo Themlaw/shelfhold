@@ -2449,7 +2449,8 @@ export const setProfiles = <ThrowOnError extends boolean = false>(options: Optio
  *
  * The bindings of a shelf, with their tree and role; with `edition_id`, the Units of that
  * Edition each binding holds (`present_in`, per binding: a tree is one copy, its indexers
- * say what its primary says).
+ * say what its primary says). A read: the administrator's session is enough, a fresh one is
+ * asked only of the write above (the shelves screen reads it on every display).
  */
 export const listDestinations2 = <ThrowOnError extends boolean = false>(options: Options<ListDestinations2Data, ThrowOnError>): RequestResult<ListDestinations2Responses, ListDestinations2Errors, ThrowOnError> => (options.client ?? client).get<ListDestinations2Responses, ListDestinations2Errors, ThrowOnError>({ url: '/api/v1/shelves/{shelf_id}/destinations', ...options });
 

@@ -19,7 +19,7 @@ import concurrent.futures
 import contextlib
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -330,7 +330,9 @@ def source_state(health: Mapping[str, Any]) -> tuple[str, str | None, str | None
     return "ok", None, None
 
 
-def _sources(connection: Connection) -> list[dict[str, object]]:
+def _sources(connection: Connection, switched_off: Collection[str] = ()) -> list[dict[str, object]]:
+    """A source the instance holds a row for but that is switched off is neither well nor down:
+    it is `off`, and nothing is said of its health."""
     config = acquisition.source_config
     rows = connection.execute(
         sa.select(config.c.plugin_id, config.c.health).order_by(config.c.plugin_id)
@@ -339,6 +341,8 @@ def _sources(connection: Connection) -> list[dict[str, object]]:
     for row in rows:
         health = row.health if isinstance(row.health, dict) else {}
         state, code, since = source_state(health)
+        if row.plugin_id in switched_off:
+            state, code, since = "off", None, None
         entry: dict[str, object] = {"plugin_id": row.plugin_id, "state": state, "code": code}
         entry["since"] = since
         entry["action"] = asdict(action_of(typed_for_code(code))) if code else None
@@ -368,7 +372,8 @@ def _irreplaceable(connection: Connection, now: datetime) -> dict[str, object]:
     from shelfhold.infrastructure.schema import catalog
 
     count = bare = single = 0
-    for unit_id in connection.execute(sa.select(catalog.unit.c.id)).scalars().all():
+    unit_ids = connection.execute(sa.select(catalog.unit.c.id)).scalars().all()
+    for unit_id in unit_ids:
         verdict = irreplaceability(connection, unit_id)
         if not verdict.irreplaceable:
             continue
@@ -377,6 +382,7 @@ def _irreplaceable(connection: Connection, now: datetime) -> dict[str, object]:
         single += verdict.independent_copies == 1
     return {
         "count": count,
+        "held_units": len(unit_ids),  # what the library holds, whatever its origin
         "without_kept_copy": bare,
         "single_copy": single,
         "store_backup": _store_backup(connection, now),
@@ -610,6 +616,7 @@ def build_health_page(
     waiting: Sequence[WaitingItem] | None = None,
     kosync_unknown: Mapping[str, Mapping[str, int]] | None = None,
     steps_remaining: int | None = None,
+    switched_off_sources: Collection[str] = (),
 ) -> dict[str, object]:
     """The whole page, from the database. `waiting` is what `status` lists (read here when not
     given, from the database only: no root is looked at)."""
@@ -619,7 +626,7 @@ def build_health_page(
         type_changes = _library_type_changes(items)
         page: dict[str, object] = {
             "generated_at": now.isoformat(),
-            "sources": _sources(connection),
+            "sources": _sources(connection, switched_off_sources),
             "irreplaceable": _irreplaceable(connection, now),
             "lost_originals": _lost_originals(connection),
             "withdrawal_pending": withdrawal,

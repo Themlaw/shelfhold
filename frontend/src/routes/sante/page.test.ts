@@ -65,6 +65,44 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Health page', () => {
+  // req: EF-SRC-014
+  it('says "désactivée" for a source that is switched off and counts only the ones that are on', async () => {
+    server.use(
+      serve(
+        page({
+          sources: [
+            { plugin_id: 'gutenberg', state: 'off', code: null, since: null, action: null },
+            { plugin_id: 'wikisource', state: 'off', code: null, since: null, action: null }
+          ]
+        })
+      )
+    );
+    render(Page);
+    const sources = await screen.findByRole('region', { name: 'Sources' });
+    expect(within(sources).getByText(/Gutenberg — désactivée/)).toBeInTheDocument();
+    expect(within(sources).getByText(/Wikisource — désactivée/)).toBeInTheDocument();
+    expect(screen.queryByText(/en bon état/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0 sur 0')).not.toBeInTheDocument();
+    expect(screen.getByText('aucune n’est activée pour l’instant')).toBeInTheDocument();
+  });
+
+  // req: EF-BIB-031
+  it('does not say there is nothing to save once books were imported', async () => {
+    server.use(
+      serve(
+        page({
+          irreplaceable: { count: 0, held_units: 17, without_kept_copy: 0, single_copy: 0, store_backup: { declared: false, age_days: null } },
+          backup: { last_ok_at: null, age_hours: null, warnings: [] },
+          lost_originals: [],
+          caches: []
+        })
+      )
+    );
+    render(Page);
+    expect(await screen.findByText(/votre bibliothèque n’est pas protégée/)).toBeInTheDocument();
+    expect(screen.queryByText(/rien à protéger/)).not.toBeInTheDocument();
+  });
+
   // req: ENF-OBS-005
   // req: EF-INT-025
   it('lists every entry with its code and the command that leaves it', async () => {

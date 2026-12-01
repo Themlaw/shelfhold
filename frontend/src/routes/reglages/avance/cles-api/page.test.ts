@@ -47,6 +47,11 @@ describe("Clés d'API", () => {
     await user.type(screen.getByLabelText('Nom'), 'Tableau');
     await user.click(screen.getByRole('button', { name: 'Créer la clé' }));
     expect((await screen.findByTestId('key-value')).textContent).toBe(VALUE);
+    // how a script uses it: the key in the Authorization header, with a command to copy
+    expect(screen.getByTestId('key-example').textContent).toBe(
+      `curl -H "Authorization: Bearer ${VALUE}" ${window.location.origin}/api/v1/works`
+    );
+    expect(screen.getByText(/dans l’en-tête « Authorization: Bearer »/)).toBeTruthy();
     expect(body).toEqual({ name: 'Tableau', scope: 'read', subject: null, expires_days: null });
     expect(await screen.findByText('Tableau')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: "C'est noté" }));

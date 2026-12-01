@@ -63,6 +63,8 @@ TECHNICAL_FOLDERS: Final = frozenset(
         "untitled", "nuevo carpeta", "nueva carpeta", "neuer ordner",
     }
 )  # fmt: skip
+# the folders whose name says what kind of book is under them: a CBZ there is a manga
+MANGA_FOLDERS: Final = frozenset({"manga", "mangas"})
 _TRACK_FOLDERS: Final = {
     "special": "Special", "specials": "Special", "extra": "Extra", "extras": "Extra",
     "bonus": "Extra", "omake": "Extra", "omakes": "Extra", "annual": "Annual",
@@ -161,6 +163,7 @@ class Embedded:
     language: str = ""
     direction: str = ""  # `rtl`, `ltr` or ``
     age: str = ""  # an AgeRating tag as written: only ever a suggestion
+    manga: bool = False  # the file's own `Manga` tag says so (`Yes`, `YesAndRightToLeft`)
 
 
 @dataclass(frozen=True)
@@ -181,6 +184,7 @@ class Placement:
     age: str = ""
     aliases: tuple[str, ...] = ()  # the other names the series was found under
     origins: dict[str, str] = field(default_factory=dict)  # field -> `embedded`, `folder`, `name`
+    is_manga: bool = False  # the file says so, or sits under a folder called `manga`
 
     @property
     def raw_number(self) -> str | None:
@@ -344,6 +348,7 @@ def place_file(rel: str, embedded: Embedded | None = None, kind: str = "cbz") ->
     origins: dict[str, str] = {}
 
     folder_series, folder_volume, folder_chapter, folder_track = "", None, None, ""
+    in_manga_folder = any(_squash(f).casefold() in MANGA_FOLDERS for f in folders)
     for folder in reversed(folders):  # from the file upward: the nearest decides
         what, value = _folder_kind(folder)
         if what == "volume" and folder_volume is None:
@@ -433,4 +438,5 @@ def place_file(rel: str, embedded: Embedded | None = None, kind: str = "cbz") ->
         age=said.age,
         aliases=tuple(aliases[:4]),
         origins=origins,
+        is_manga=said.manga or in_manga_folder,
     )

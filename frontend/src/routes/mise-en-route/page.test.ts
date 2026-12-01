@@ -117,6 +117,16 @@ describe('Mise en route', () => {
   });
 
   // req: EF-UX-001
+  it('names no other reader once one has said one reads in Shelfhold', async () => {
+    server.use(serve(answer({ readers: 'chosen' })));
+    render(Page);
+    const readers = await waitFor('readers');
+    expect(within(readers).getByText(/Vous lisez directement dans Shelfhold/)).toBeInTheDocument();
+    expect(readers.textContent).not.toMatch(/Kavita|Komga/);
+    expect(within(readers).getByRole('button', { name: 'Je veux changer' })).toBeInTheDocument();
+  });
+
+  // req: EF-UX-001
   it('says it when the answer could not be saved, and keeps the list', async () => {
     server.use(
       serve(answer()),

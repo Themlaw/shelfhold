@@ -64,9 +64,12 @@ def test_each_step_follows_what_the_instance_holds(api: AuthEnv) -> None:
         engine.dispose()
     add_profile(api, "kid", "child", 8)
     found = states(api)
-    assert (found["sources"], found["shelves"], found["backup"], found["profiles"]) == (
-        "done", "done", "done", "done",
+    assert (found["shelves"], found["backup"], found["profiles"]) == (
+        "done", "done", "done",
     )  # fmt: skip
+    # a row alone is no source at work: this one is switched off (the sources are tested in
+    # test_r2_admin_states)
+    assert found["sources"] == "todo"
     assert found["readers"] == "todo" and found["devices"] == "todo"
 
 

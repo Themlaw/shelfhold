@@ -12,6 +12,7 @@ Nothing in the answer is a secret, a path or an address.
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from typing import Any, Final, Literal
 
 import sqlalchemy as sa
@@ -101,8 +102,12 @@ def _count(connection: Connection, query: sa.Select[Any]) -> int:
     return int(connection.execute(query).scalar_one())
 
 
-def _facts(connection: Connection, *, keyring_exported: bool) -> dict[str, dict[str, int | bool]]:
-    """What the instance holds for each step: a count, or whether it is done."""
+def _facts(
+    connection: Connection, *, keyring_exported: bool, active_sources: Collection[str] | None
+) -> dict[str, dict[str, int | bool]]:
+    """What the instance holds for each step: a count, or whether it is done. `active_sources` is
+    the keys of the sources that are switched on: a row left by marking a library "family" while
+    the library is off is no source at work. None counts every row."""
     role = identity.user.c.role
     jurisdiction = jurisdiction_report(connection)
     return {
@@ -114,7 +119,12 @@ def _facts(connection: Connection, *, keyring_exported: bool) -> dict[str, dict[
         },
         "sources": {
             "count": _count(
-                connection, sa.select(sa.func.count()).select_from(acquisition.source_config)
+                connection,
+                sa.select(sa.func.count())
+                .select_from(acquisition.source_config)
+                .where(acquisition.source_config.c.plugin_id.in_(sorted(active_sources)))
+                if active_sources is not None
+                else sa.select(sa.func.count()).select_from(acquisition.source_config),
             )
         },
         "readers": {
@@ -154,13 +164,15 @@ def _facts(connection: Connection, *, keyring_exported: bool) -> dict[str, dict[
     }
 
 
-def getting_started(engine: Engine, *, keyring_exported: bool) -> dict[str, object]:
+def getting_started(
+    engine: Engine, *, keyring_exported: bool, active_sources: Collection[str] | None = None
+) -> dict[str, object]:
     """`{"steps": [{"id", "state", "count"}...], "remaining": n}`.
 
     `state` is `done` (the instance holds it), `chosen` (the administrator said so), `later` (set
     aside) or `todo`. `remaining` counts the steps still `todo`: the number the menu shows."""
     with engine.connect() as connection:
-        facts = _facts(connection, keyring_exported=keyring_exported)
+        facts = _facts(connection, keyring_exported=keyring_exported, active_sources=active_sources)
         choices = _read_choices(connection)
     steps: list[dict[str, object]] = []
     remaining = 0

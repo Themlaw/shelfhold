@@ -695,7 +695,11 @@ def create_app(
         build_metrics_router(lambda: engine, enabled=resolved.metrics_enabled, version=__version__),
         build_status_router(ops_services),  # EF-INT-023: what waits, with the command
         build_health_page_router(
-            lambda: engine, resolved, clock.now, lambda: steps_remaining(ops_services)
+            lambda: engine,
+            resolved,
+            clock.now,
+            lambda: steps_remaining(ops_services),
+            lambda: switched_off_sources(ops_services),
         ),  # M3 L15: admin only
         build_ops_router(ops_services),  # EF-INT-023: the exits
         build_security_router(ops_services),  # L6: backup, keyring status, update, periodic jobs
@@ -735,6 +739,15 @@ def create_app(
             return int(ops().wizard.getting_started()["remaining"])
         except ExitUnavailableError:
             return None
+
+    def switched_off_sources(ops: Callable[[], OpsServices]) -> frozenset[str]:
+        """The sources the instance holds a row for that are switched off: the health page says
+        `off` for them, never "well"."""
+        try:
+            listed = ops().sources.listed()
+        except ExitUnavailableError:
+            return frozenset()
+        return frozenset(str(s["key"]) for s in listed if s["state"] == "off")
 
     def announce_setup_code() -> None:
         """A new instance with no administrator and no setup secret in its compose: a code for

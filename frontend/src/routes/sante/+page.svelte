@@ -14,6 +14,7 @@
     healthSummaryMessage,
     healthView,
     holdsLibrary,
+    isUnwell,
     sourceLabel,
     type HealthAction,
     type HealthView
@@ -56,16 +57,17 @@
 
   const figures = $derived.by<Stat[]>(() => {
     if (!view) return [];
-    const bad = view.sources.filter((s) => s.state !== 'ok').length;
+    const bad = view.sources.filter(isUnwell).length;
     const backupBad = view.backup.warnings.length > 0;
-    const sourcesTotal = view.sources.length;
+    // a source switched off is not counted: it answers nothing, and is not down either
+    const sourcesTotal = view.sources.filter((s) => s.state !== 'off').length;
     return [
       {
         label: t('health_page.stat_sources'),
-        value: t('health_page.stat_sources_value', { ok: sourcesTotal - bad, total: sourcesTotal }),
+        value: sourcesTotal === 0 ? '—' : t('health_page.stat_sources_value', { ok: sourcesTotal - bad, total: sourcesTotal }),
         note:
           sourcesTotal === 0
-            ? t('health_page.stat_sources_none')
+            ? t(view.sources.length === 0 ? 'health_page.stat_sources_none' : 'health_page.stat_sources_all_off')
             : bad > 0
               ? t('health_page.stat_sources_bad', { count: bad })
               : t('health_page.stat_sources_good'),
@@ -106,7 +108,7 @@
   const attentionItems = $derived.by<AttentionItem[]>(() => {
     if (!view) return [];
     const items: AttentionItem[] = [];
-    for (const source of view.sources.filter((s) => s.state !== 'ok')) {
+    for (const source of view.sources.filter(isUnwell)) {
       items.push({
         say: t('health_page.say.source_not_ok', {
           name: sourceLabel(source.pluginId),

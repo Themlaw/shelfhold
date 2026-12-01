@@ -394,7 +394,16 @@ describe('Profils', () => {
     // the ceiling is a list of marks, the same as the approval sheet, not a free number
     const ceiling = screen.getByLabelText(/Classification maximale/) as HTMLSelectElement;
     expect(ceiling.tagName).toBe('SELECT');
-    expect([...ceiling.options].map((o) => o.textContent)).toEqual(['Choisir un âge', 'Tous publics', '10+', '12+', '13+', '16+', '18+']);
+    expect([...ceiling.options].map((o) => o.textContent)).toEqual([
+      'Choisir un âge',
+      'Tous publics (jusqu’à 9 ans)',
+      '10+ (10 et 11 ans)',
+      '12+ (12 ans)',
+      '13+ (de 13 à 15 ans)',
+      '16+ (16 et 17 ans)',
+      '18+ (dès 18 ans)'
+    ]);
+    expect(screen.getByText(/Pour un enfant de 8 ans, choisissez « Tous publics »/)).toBeInTheDocument();
     // a correction takes its complaint away
     await user.type(screen.getByLabelText("Nom d'utilisateur"), 'Lea');
     expect(screen.queryByText('Indiquez un nom.')).toBeNull();

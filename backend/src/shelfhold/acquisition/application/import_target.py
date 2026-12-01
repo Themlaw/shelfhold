@@ -133,6 +133,8 @@ class ImportTargets:
         work_kind, media, unit_kind = _SHAPES[item.kind]
         now = self._clock.now()
         placement = item.placement
+        if item.kind == "cbz" and placement is not None and placement.is_manga:
+            work_kind = "manga"  # the file (or its folder) says so: not a western comic
         wants_cover = False
         with self._engine.connect() as connection:
             connection.execution_options(shelfhold_begin="BEGIN IMMEDIATE")

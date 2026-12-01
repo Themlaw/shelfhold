@@ -8058,7 +8058,7 @@ export type SourceHealthOut = {
     /**
      * State
      */
-    state: 'ok' | 'paused' | 'degraded';
+    state: 'ok' | 'paused' | 'degraded' | 'off';
 };
 
 /**

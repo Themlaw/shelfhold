@@ -2,8 +2,9 @@
   // Did the books arrive? Right after a reader is connected nothing says whether anything was sent
   // (« Fichiers envoyés : 0 », « Exports : nulle part »). This block says it in words, with the
   // next action: link a shelf when none is, or send now when books wait for the next pass.
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { healthPage, jobsRun } from '#lib/api/index.ts';
+  import { deliveryResult, FOLLOW_EVERY_MS, FOLLOW_TIMES, type DeliveryFacts, type DeliveryResult } from '#lib/admin/delivery.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { formatNumber } from '#lib/i18n/format.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -20,6 +21,9 @@
   let waiting = $state(0);
   let busy = $state(false);
   let asked = $state(false);
+  let held = $state(0);
+  let result = $state<DeliveryResult | null>(null);
+  let timer: ReturnType<typeof setTimeout> | null = null;
   let problem = $state<ProblemView | null>(null);
   let reauthMethods = $state<string[] | null>(null);
 
@@ -29,18 +33,40 @@
       if (error !== undefined || data === undefined) return; // the block stays silent: nothing is claimed
       sent = Number(data.stats.units_exported) || 0;
       waiting = Number(data.stats.arrivals_pending) || 0;
+      held = Number(data.irreplaceable?.held_units) || 0;
     } catch {
       /* the same: the block stays silent */
     }
   }
   onMount(load);
+  onDestroy(() => {
+    if (timer) clearTimeout(timer);
+  });
+
+  const facts = (): DeliveryFacts => ({ sent: sent ?? 0, waiting, held });
+
+  /** After the click: look at the counts again for a bounded time and say what came of it. */
+  function follow(before: DeliveryFacts): void {
+    let times = 0;
+    const tick = async (): Promise<void> => {
+      await load();
+      times += 1;
+      const over = times >= FOLLOW_TIMES;
+      result = deliveryResult(before, facts(), over);
+      if (result === null) timer = setTimeout(() => void tick(), FOLLOW_EVERY_MS);
+    };
+    timer = setTimeout(() => void tick(), FOLLOW_EVERY_MS);
+  }
 
   async function sendNow(): Promise<void> {
     busy = true;
     problem = null;
+    result = null;
     try {
+      const before = facts();
       await jobsRun({ headers: { 'X-CSRF-Token': csrfToken() }, body: { kind: 'export.run' }, throwOnError: true });
       asked = true;
+      follow(before);
     } catch (error) {
       if (needsReauth(error)) reauthMethods = problemOf(error).reauth_methods ?? ['password'];
       else problem = problemView(error);
@@ -77,7 +103,18 @@
       <div class="btn-row">
         <Button icon="send" loading={busy} disabled={asked} onclick={sendNow}>{t('readers.delivery.send_now')}</Button>
       </div>
-      {#if asked}<p class="hint" role="status">{t('readers.delivery.asked')}</p>{/if}
+      {#if asked && result === null}<p class="hint" role="status">{t('readers.delivery.asked')}</p>{/if}
+      {#if result}
+        <p role="status" data-testid="delivery-result">
+          {#if result.kind === 'sent'}
+            {t('readers.delivery.result_sent', { count: result.count })}
+          {:else if result.kind === 'nothing_empty'}
+            {t('readers.delivery.result_empty')}
+          {:else}
+            {t('readers.delivery.result_nothing_new')}
+          {/if}
+        </p>
+      {/if}
     {/if}
     {#if reauthMethods}
       <ReauthPrompt methods={reauthMethods} ondone={afterReauth} oncancel={() => (reauthMethods = null)} />

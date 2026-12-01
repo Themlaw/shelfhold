@@ -72,18 +72,18 @@
       nameError = t('admin.shelves.name_required');
       return;
     }
-    const ok = await action.act(async () => {
+    await action.act(async () => {
       await createShelf({
         headers: headers(),
         body: { name: clean, phrase: clean, max_age_rating: ceiling === '' ? null : Number(ceiling) },
         throwOnError: true
       });
+    }, undefined, async () => {
+      name = '';
+      ceiling = '';
+      creating = false;
+      await done(t('admin.shelves.created', { name: clean }));
     });
-    if (!ok) return;
-    name = '';
-    ceiling = '';
-    creating = false;
-    await done(t('admin.shelves.created', { name: clean }));
   }
 
   async function changeCeiling(shelf: ShelfItemOut, value: string): Promise<void> {
@@ -96,21 +96,19 @@
       });
       const left = (data as { withdrawals?: unknown[] }).withdrawals?.length ?? 0;
       moved[shelf.id] = left;
-    });
-    if (ok) await done(t('admin.shelves.ceiling_saved', { name: shelf.name }));
-    else await onchanged(); // the select goes back to what the server holds
+    }, undefined, () => done(t('admin.shelves.ceiling_saved', { name: shelf.name })));
+    if (!ok) await onchanged(); // the select goes back to what the server holds
   }
 
   async function saveProfiles(shelf: ShelfItemOut): Promise<void> {
-    const ok = await action.act(async () => {
+    await action.act(async () => {
       await setProfiles({
         headers: headers(),
         path: { shelf_id: shelf.id },
         body: { profiles: picked[shelf.id] ?? shelf.allowed_profiles },
         throwOnError: true
       });
-    });
-    if (ok) await done(t('admin.shelves.profiles_saved', { name: shelf.name }));
+    }, undefined, () => done(t('admin.shelves.profiles_saved', { name: shelf.name })));
   }
 
   function toggleProfile(shelf: ShelfItemOut, id: string, on: boolean): void {
@@ -128,9 +126,8 @@
         body: { skip_read_upgrades: on },
         throwOnError: true
       });
-    });
-    if (ok) await done(t('admin.shelves.skip_saved', { name: shelf.name }));
-    else await onchanged();
+    }, undefined, () => done(t('admin.shelves.skip_saved', { name: shelf.name })));
+    if (!ok) await onchanged();
   }
 
   async function purgeUpstream(shelf: ShelfItemOut, enabled: boolean): Promise<void> {
@@ -141,12 +138,10 @@
         body: { enabled },
         throwOnError: true
       });
-    });
-    if (ok) {
-      await done(t(enabled ? 'admin.shelves.purge_on_saved' : 'admin.shelves.purge_off_saved', { name: shelf.name }));
-    } else {
-      await onchanged();
-    }
+    }, undefined, () =>
+      done(t(enabled ? 'admin.shelves.purge_on_saved' : 'admin.shelves.purge_off_saved', { name: shelf.name }))
+    );
+    if (!ok) await onchanged();
   }
 
   async function linkMode(shelf: ShelfItemOut, mode: 'copy' | 'hardlink'): Promise<void> {
@@ -157,9 +152,8 @@
         body: { link_mode: mode },
         throwOnError: true
       });
-    });
-    if (ok) await done(t('admin.shelves.link_saved', { name: shelf.name }));
-    else await onchanged();
+    }, undefined, () => done(t('admin.shelves.link_saved', { name: shelf.name })));
+    if (!ok) await onchanged();
   }
 
   function askPurge(shelf: ShelfItemOut, enabled: boolean): void {

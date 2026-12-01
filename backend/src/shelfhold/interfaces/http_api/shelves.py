@@ -312,11 +312,12 @@ def build_shelves_router(
     def list_destinations(
         shelf_id: str,
         edition_id: str | None = None,
-        _principal: Principal = Depends(reserved_action(_BIND)),  # noqa: B008
+        _principal: Principal = Depends(_admin_session),  # noqa: B008
     ) -> BindingsOut:
         """The bindings of a shelf, with their tree and role; with `edition_id`, the Units of that
         Edition each binding holds (`present_in`, per binding: a tree is one copy, its indexers
-        say what its primary says)."""
+        say what its primary says). A read: the administrator's session is enough, a fresh one is
+        asked only of the write above (the shelves screen reads it on every display)."""
         try:
             views = get_service().read_bindings(shelf_id)
         except LookupError:

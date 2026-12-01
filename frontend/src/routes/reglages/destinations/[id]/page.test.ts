@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -16,10 +16,12 @@ const target = (over: Record<string, unknown> = {}) => ({
   id: 'T1', name: 'kavita', kind: 'kavita', partitioning: 'none', url: 'http://kavita:5000', account: 'reader-admin',
   key_expires_at: '2027-02-11T09:00:00Z', waiting_state: null, version: '0.9.1', roots: [], shelves: ['Manga'], ...over
 });
+let shelves: { id: string; name: string }[] = [];
 const serve = (targets: unknown[], bindings: unknown[] = [], stats: Record<string, unknown> | null = null) =>
   server.use(
     http.get(`${BASE}/api/v1/targets`, () => HttpResponse.json({ items: targets })),
     http.get(`${BASE}/api/v1/destinations`, () => HttpResponse.json({ items: bindings })),
+    http.get(`${BASE}/api/v1/shelves`, () => HttpResponse.json({ items: shelves, since: 's', removed: [] })),
     http.get(`${BASE}/api/v1/health/page`, () =>
       stats ? HttpResponse.json({ stats }) : HttpResponse.json({}, { status: 500 })
     )
@@ -73,6 +75,37 @@ describe('Reader sheet', () => {
     render(Page);
     expect(await screen.findByText(/Aucune étagère n'est liée à Kavita/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lier une étagère' })).toHaveAttribute('href', '#shelf-h');
+  });
+
+  // req: EF-UX-001
+  it('offers to link a shelf that already exists before making a new one, and warns of a near name', async () => {
+    shelves = [
+      { id: 'S1', name: 'Manga' },
+      { id: 'S2', name: 'Livres' }
+    ];
+    let body: unknown = null;
+    serve([target({ shelves: ['Livres'] })]);
+    server.use(
+      http.post(`${BASE}/api/v1/setup/shelf`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ shelf_id: 'S1', destination_id: 'D1', created: true }, { status: 201 });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    expect(await screen.findByRole('heading', { name: 'Lier une étagère qui existe déjà' })).toBeInTheDocument();
+    const pick = screen.getByLabelText('Étagère à lier');
+    expect(within(pick).queryByRole('option', { name: 'Livres' })).not.toBeInTheDocument(); // already linked
+    await user.selectOptions(pick, 'Manga');
+    await user.click(screen.getByRole('button', { name: 'Lier cette étagère' }));
+    expect(await screen.findByText(/Étagère liée/)).toBeInTheDocument();
+    expect(body).toEqual({ name: 'Manga', target: 'kavita', max_age: 'keep', subpath: 'Manga' });
+    // « Mangas » next to « Manga » is the same shelf in a person's mind
+    const name = screen.getByLabelText("Nom de l'étagère");
+    await user.clear(name);
+    await user.type(name, 'Mangas');
+    expect(screen.getByText(/Une étagère « Manga » existe déjà/)).toBeInTheDocument();
+    shelves = [];
   });
 
   // req: EF-UX-001

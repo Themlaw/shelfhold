@@ -1,6 +1,7 @@
 <script lang="ts">
   // "Confirmez votre identité" (EF-USR-022): asked in place, so the action in progress is not
   // lost. The methods come from the 401 (`reauth_methods`); the password is the default.
+  import { onMount } from 'svelte';
   import { oidcReauth, passkeyReauthOptions, reauth } from '#lib/api/index.ts';
   import { t } from '#lib/i18n/index.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -22,8 +23,18 @@
     onprovider?: () => void;
   } = $props();
 
+  let box = $state<HTMLElement>();
   let password = $state('');
   let failed = $state(false);
+
+  // The prompt is drawn at the foot of its page, often below the fold: bring it into view and give
+  // it the focus, or the person believes that what they just saved is done.
+  onMount(() => {
+    if (!box) return;
+    box.scrollIntoView?.({ block: 'center' });
+    const field = box.querySelector<HTMLElement>('input, button');
+    (field ?? box).focus({ preventScroll: true });
+  });
   let busy = $state(false);
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
@@ -85,7 +96,7 @@
     });
 </script>
 
-<section class="reauth" aria-labelledby="reauth-title">
+<section class="reauth" aria-labelledby="reauth-title" tabindex="-1" bind:this={box}>
   <div class="reauth__head">
     <Icon name="lock" />
     <h2 id="reauth-title">{t('reauth.title')}</h2>

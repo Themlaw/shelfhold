@@ -179,7 +179,8 @@ class WizardShelfMakeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=128)
     target: str = Field(default="kavita", min_length=1, max_length=128)  # the name the wizard gave
-    max_age: str = Field(pattern=r"^(X|\d{1,2}\+?)$")  # "18+", "13+", "X": as on the host
+    # "18+", "13+", "X": as on the host; "keep": a shelf that already exists, with its own ceiling
+    max_age: str = Field(pattern=r"^(X|\d{1,2}\+?|keep)$")
     # one folder under the shared one, as `shelf create --subpath` takes it; never a path
     subpath: str = Field(pattern=SHELF_SUBPATH_PATTERN)
 

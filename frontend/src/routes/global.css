@@ -441,6 +441,18 @@ a.standalone {
   min-width: 44px;
 }
 
+/* the masthead sticks to the top: what is scrolled to (a cover found by the keyboard, an anchor, a
+   click that brings a card into view) stops under it, never behind it, so that it cannot cover
+   the card and take its click */
+html {
+  scroll-padding-block-start: calc(var(--header-h) + var(--space-3));
+}
+@media (max-height: 30rem) {
+  html {
+    scroll-padding-block-start: 0;
+  }
+}
+
 /* with the tab bar at the foot of the screen, what is scrolled to (a focused button, an anchor) stops
    above the bar, never under it */
 @media (max-width: 60rem) {

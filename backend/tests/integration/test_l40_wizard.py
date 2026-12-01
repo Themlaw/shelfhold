@@ -140,7 +140,7 @@ def test_state_carries_the_sentences_of_the_shelves_the_server_will_make(world: 
     before = _state(world)["shelves"]
     assert [s["name"] for s in before] == SHELF_NAMES
     assert all(not s["created"] and s["phrase"] for s in before)
-    assert before[0]["phrase"] == "Les mangas vont dans Kavita \u203a Manga"
+    assert before[0]["phrase"] == "Les mangas sont rangés dans l'étagère « Manga »"
     made = world.api.post("/api/v1/shelves/precreate", json={"adopted": []})
     assert made.status_code == 201, made.text
     assert [s["phrase"] for s in _state(world)["shelves"]] == [s["phrase"] for s in before]

@@ -39,17 +39,23 @@ class _Spec:
 PRECREATED: tuple[_Spec, ...] = (
     _Spec(
         "Manga",
-        "Les mangas vont dans Kavita \u203a Manga",
+        "Les mangas sont rangés dans l'étagère « Manga »",
         ("manga", "manhwa", "manhua", "webtoon"),
     ),
     _Spec(
-        "Comics et BD", "Les comics et les BD vont dans Kavita \u203a Comics et BD", ("comic", "bd")
+        "Comics et BD",
+        "Les comics et les BD sont rangés dans l'étagère « Comics et BD »",
+        ("comic", "bd"),
     ),
-    _Spec("Livres", "Les livres vont dans Kavita \u203a Livres", ("light_novel", "novel", "ebook")),
+    _Spec(
+        "Livres",
+        "Les livres sont rangés dans l'étagère « Livres »",
+        ("light_novel", "novel", "ebook"),
+    ),
     # no kind defaults to it: a child's shelf is chosen, never proposed (EF-EXP-002, EF-BIB-055)
     _Spec(
         FAMILY_SHELF_NAME,
-        "Ce que les enfants lisent va dans Kavita \u203a Famille (13 ans au plus)",
+        "Ce que les enfants lisent est rangé dans l'étagère « Famille » (13 ans au plus)",
         (),
         FAMILY_SHELF_MAX_AGE,
     ),

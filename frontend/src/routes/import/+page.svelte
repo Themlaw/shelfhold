@@ -13,6 +13,7 @@
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Guard } from '#lib/guard.svelte.ts';
   import { formatBytes } from '#lib/bytes.ts';
+  import { reloadOnStream } from '#lib/live.ts';
   import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
@@ -101,7 +102,11 @@
     entry.state === 'refused' ? (entry.message ?? entry.reason ?? t('admin.import.reason_unknown')) : '';
   const total = $derived(folder ? STATES.reduce((n, s) => n + (folder?.counts[s] ?? 0), 0) : 0);
 
-  onMount(load);
+  onMount(() => {
+    void load();
+    // a book stored anywhere refreshes the list at once, without waiting for the next look
+    return reloadOnStream(load);
+  });
 </script>
 
 <svelte:head><title>{t('admin.import.title')}</title></svelte:head>
@@ -134,7 +139,10 @@
       <div class="section-head">
         <h2 id="import-folder">{t('admin.import.folder_title')}</h2>
         {#if folder.configured}
-          <Button icon="refresh" onclick={scanNow} loading={scan.busy}>{t('admin.import.scan')}</Button>
+          <div class="btn-row">
+            <Button variant="secondary" icon="refresh" onclick={load}>{t('admin.import.refresh')}</Button>
+            <Button icon="refresh" onclick={scanNow} loading={scan.busy}>{t('admin.import.scan')}</Button>
+          </div>
         {/if}
       </div>
       {#if folder.folder}
@@ -150,6 +158,8 @@
         <EmptyState title={t('admin.import.not_configured')} headingLevel={3} art={false}>
           {t('admin.import.not_configured_next')}
         </EmptyState>
+      {:else if total === 0 && following}
+        <p class="hint" data-testid="import-waiting">{t('admin.import.waiting')}</p>
       {:else if total === 0}
         <EmptyState title={t('admin.import.empty')} headingLevel={3} art={false}>
           {t('admin.import.empty_next')}

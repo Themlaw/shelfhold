@@ -291,6 +291,8 @@ def _ceiling(text: str) -> int:
     raise InvalidConfigValue("max age is a number of years such as 13+, or X")
 
 
+KEEP_CEILING = "keep"  # `shelf_create(max_age="keep")`: link a shelf that exists, as it stands
+
 # One plain name under the shared folder, as the wizard takes it: never a path, never a dot first.
 SHELF_SUBPATH_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$"
 
@@ -1115,11 +1117,17 @@ class HeadlessAdmin:
         phrase: str | None = None,
         actor: Actor | None = None,
     ) -> ShelfCreated:
-        ceiling = _ceiling(max_age)
-        check_ceiling(ceiling)  # a ceiling off the scale is refused before anything is stored
+        keep = max_age.strip().lower() == KEEP_CEILING  # an existing shelf, as it stands
+        ceiling: int | None = None if keep else _ceiling(max_age)
+        if ceiling is not None:
+            check_ceiling(ceiling)  # a ceiling off the scale is refused before anything is stored
         with self._engine.connect() as connection:
             target_row = self._target_row(connection, target)
             shelf = records.shelf_named(connection, name)
+            if keep:
+                if shelf is None:
+                    raise InvalidConfigValue(f"there is no shelf named {name!r} to keep")
+                ceiling = shelf.max_age_rating
             destination = None
             if shelf is not None:
                 destination = records.shelf_binding(connection, shelf.id, target_row.id)

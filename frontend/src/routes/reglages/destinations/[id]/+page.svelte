@@ -28,6 +28,7 @@
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
   import { SHELF_FOLDER } from '#lib/wizard.ts';
 
+  type ShelfRow = { id: string; name: string };
   type Binding = { id: string; shelf_name: string; target_id: string; sync_progress?: boolean; can_sync_progress?: boolean };
   const id = $derived(page.params.id ?? '');
   let target = $state<TargetRow | null>(null);
@@ -45,9 +46,29 @@
   let shelfName = $state('Livres');
   let shelfFolder = $state('livres');
   let shelfAge = $state('18+');
+  // the shelves Shelfhold already has: one of them is linked before another is made
+  let shelves = $state<ShelfRow[]>([]);
+  let existing = $state('');
+  let existingFolder = $state('');
+  const linkable = $derived(shelves.filter((shelf) => !(target?.shelves ?? []).includes(shelf.name)));
+  const existingReady = $derived(existing !== '' && SHELF_FOLDER.test(existingFolder.trim()));
+  // « Mangas » next to « Manga »: the same word, a letter apart, is the same shelf in a person's mind
+  const plain = (name: string): string =>
+    name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
+  const alike = $derived(shelves.find((shelf) => plain(shelf.name) !== '' && plain(shelf.name) === plain(shelfName)));
   const shelfReady = $derived(shelfName.trim() !== '' && SHELF_FOLDER.test(shelfFolder.trim()));
 
   const kavitaLink = $derived(target?.url ? openLink(target.url, 'kavita') : null);
+
+  /** The shelves Shelfhold has, to link one of them: a failure only means none is offered. */
+  async function readShelves(): Promise<ShelfRow[]> {
+    try {
+      const listed = await client.get({ url: '/api/v1/shelves', throwOnError: false });
+      return listed.error ? [] : (listed.data as { items: ShelfRow[] }).items;
+    } catch {
+      return [];
+    }
+  }
 
   async function load(): Promise<void> {
     problem = null;
@@ -56,6 +77,7 @@
       const { data, error } = await client.get({ url: '/api/v1/destinations', throwOnError: false });
       if (error) throw error;
       bindings = (data as { items: Binding[] }).items.filter((b) => b.target_id === id);
+      shelves = await readShelves();
     } catch (error) {
       problem = problemView(error);
     } finally {
@@ -97,6 +119,21 @@
       await rotateKey(id, body);
     }, t('readers.sheet.rotated'));
   }
+  function pickExisting(name: string): void {
+    existing = name;
+    existingFolder = name.replace(/[^A-Za-z0-9 _-]/g, '').trim();
+  }
+  const linkShelf = () =>
+    act(async () => {
+      if (!target) return;
+      await wizardShelf({
+        headers: { 'X-CSRF-Token': csrfToken() },
+        body: { name: existing, target: target.name, max_age: 'keep', subpath: existingFolder.trim() },
+        throwOnError: true
+      });
+      existing = '';
+      existingFolder = '';
+    }, t('admin.wizard.dossier.link_done'));
   const makeShelf = () =>
     act(async () => {
       if (!target) return;
@@ -163,7 +200,7 @@
     <DestinationDelivery
       shelves={target.shelves ?? []}
       readerName={readerName(target.kind)}
-      shelfHref={target.kind === 'kavita' ? '#shelf-h' : '/reglages/etageres'}
+      shelfHref={target.kind === 'kavita' ? (linkable.length > 0 ? '#link-h' : '#shelf-h') : '/reglages/etageres'}
     />
 
     <section aria-labelledby="checks-h">
@@ -219,8 +256,46 @@
         </form>
       </section>
 
+      {#if linkable.length > 0}
+        <section aria-labelledby="link-h" id="link-shelf">
+          <h2 id="link-h">{t('admin.wizard.dossier.link_title')}</h2>
+          <p>{t('admin.wizard.dossier.link_explain')}</p>
+          <form
+            class="form"
+            onsubmit={(event) => {
+              event.preventDefault();
+              void linkShelf();
+            }}
+          >
+            <Field label={t('admin.wizard.dossier.link_shelf')}>
+              {#snippet children(control)}
+                <Select
+                  {...control}
+                  value={existing}
+                  onchange={(event) => pickExisting((event.currentTarget as HTMLSelectElement).value)}
+                  options={[
+                    { value: '', label: t('admin.wizard.dossier.link_pick'), disabled: true },
+                    ...linkable.map((shelf) => ({ value: shelf.name, label: shelf.name }))
+                  ]}
+                />
+              {/snippet}
+            </Field>
+            <Field label={t('admin.wizard.dossier.shelf_folder')} hint={t('admin.wizard.dossier.shelf_folder_help')}>
+              {#snippet children(control)}
+                <Input {...control} type="text" bind:value={existingFolder} maxlength={64} autocomplete="off" mono />
+              {/snippet}
+            </Field>
+            <div class="btn-row">
+              <Button type="submit" variant="primary" disabled={busy || !existingReady}>
+                {t('admin.wizard.dossier.link_do')}
+              </Button>
+            </div>
+          </form>
+        </section>
+      {/if}
+
       <section aria-labelledby="shelf-h">
-        <h2 id="shelf-h">{t('admin.wizard.dossier.shelf_title')}</h2>
+        <h2 id="shelf-h">{t(linkable.length > 0 ? 'admin.wizard.dossier.new_shelf_title' : 'admin.wizard.dossier.shelf_title')}</h2>
         <p>{t('admin.wizard.dossier.shelf_explain')}</p>
         <form
           class="form"
@@ -229,7 +304,7 @@
             void makeShelf();
           }}
         >
-          <Field label={t('admin.wizard.dossier.shelf_name')}>
+          <Field label={t('admin.wizard.dossier.shelf_name')} hint={alike ? t('admin.wizard.dossier.shelf_alike', { name: alike.name }) : undefined}>
             {#snippet children(control)}<Input {...control} type="text" bind:value={shelfName} maxlength={128} />{/snippet}
           </Field>
           <Field label={t('admin.wizard.dossier.shelf_folder')} hint={t('admin.wizard.dossier.shelf_folder_help')}>
