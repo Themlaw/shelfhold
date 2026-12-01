@@ -8,7 +8,6 @@ One request through the guarded Fetcher, the credentials (if any) injected by th
 from __future__ import annotations
 
 import asyncio
-import socket
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -43,7 +42,7 @@ class HttpSuwayomiProbe:
             # no deadline of its own: the caller gives the whole look ONE (name, connection, answer)
             return asyncio.run(self._mode(fetcher, url, username, password))
         except DnsResolutionError:
-            raise socket.gaierror("the name does not resolve") from None
+            raise  # the name does not resolve: the caller tells it from a server that is slow
         except FetchError:
             raise ConnectionError("unreachable") from None  # the port's way to say so
 

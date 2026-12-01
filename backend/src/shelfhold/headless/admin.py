@@ -12,7 +12,6 @@ import copy
 import hmac
 import json
 import os
-import socket
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -103,6 +102,7 @@ from shelfhold.headless.urls import run_within, validate_target_url
 from shelfhold.i18n import t
 from shelfhold.infrastructure.clock import Clock
 from shelfhold.infrastructure.db import write_transaction
+from shelfhold.infrastructure.fetcher import DnsResolutionError
 from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.logging import register_secret_value
 from shelfhold.infrastructure.secrets import registry
@@ -1049,7 +1049,7 @@ class HeadlessAdmin:
             clean_url, mode, verified, blocking = run_within(SUWAYOMI_TEST_DEADLINE_S, look)
             self._suwayomi.roles_verified = verified
             self._suwayomi.blocking_filters = blocking
-        except socket.gaierror:
+        except DnsResolutionError:
             raise SourceAddressNotFound("the address of Suwayomi cannot be found") from None
         except TimeoutError:
             raise SourceTimeout("Suwayomi did not answer in time") from None

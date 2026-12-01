@@ -152,8 +152,6 @@ def test_a_slow_resolver_of_the_address_check_is_under_the_same_deadline(
 
 @pytest.mark.req("EF-SRC-031")
 def test_a_name_that_does_not_resolve_is_an_address_not_found() -> None:
-    import socket
-
     from shelfhold.infrastructure.fetcher.errors import DnsResolutionError
     from shelfhold.plugin_host.adapters.meta.suwayomi.probe import HttpSuwayomiProbe
 
@@ -161,7 +159,7 @@ def test_a_name_that_does_not_resolve_is_an_address_not_found() -> None:
         raise DnsResolutionError("cannot resolve 'nowhere'")
 
     probe = HttpSuwayomiProbe(refuse)
-    with pytest.raises(socket.gaierror):
+    with pytest.raises(DnsResolutionError):
         probe.auth_mode(url="http://nowhere:4567", username=None, password=None)
 
 
@@ -169,14 +167,13 @@ def test_a_name_that_does_not_resolve_is_an_address_not_found() -> None:
 def test_a_name_that_does_not_resolve_says_the_address_was_not_found(
     settings: Settings,
 ) -> None:
-    import socket
-
     from shelfhold.headless.errors import SourceAddressNotFound
+    from shelfhold.infrastructure.fetcher import DnsResolutionError
     from tests.headless_env import FakeSuwayomiProbe, headless
 
     class NoSuchName(FakeSuwayomiProbe):
         def auth_mode(self, *, url: str, username: str | None, password: str | None) -> str:
-            raise socket.gaierror("the name does not resolve")
+            raise DnsResolutionError("cannot resolve")
 
     with headless(settings, suwayomi=NoSuchName()) as env, pytest.raises(SourceAddressNotFound):
         env.admin.source_test_suwayomi(url="http://suwayomi.lan:4567", secret=None)
