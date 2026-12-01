@@ -1,8 +1,10 @@
 <script lang="ts">
   // « Compte et sécurité »: the one door to what protects an account: the password, the passkeys,
   // the identity provider, and the devices signed in (with the way to close the others at once).
-  // What is not for a role is not drawn: a child sees her password and her sessions, an adult the
-  // same plus the passkeys, and the administrator the sessions of everyone too.
+  // What is not for a role is not drawn: a child sees who changes her password and how to sign out
+  // of the device in hand (she closes no session: a parent does, and the server refuses it to her),
+  // an adult her password and her sessions plus the passkeys, and the administrator the sessions of
+  // everyone too.
   import { onMount } from 'svelte';
   import { household, me, sessionRevoke, sessionsList, sessionsRevokeOthers } from '#lib/api/index.ts';
   import type { HouseholdOut, SessionItem } from '#lib/api/types.gen.ts';
@@ -12,6 +14,7 @@
   import { formatDateTime } from '#lib/i18n/format.ts';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
+  import { signOut } from '#lib/session.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
@@ -35,9 +38,10 @@
 
   async function load(): Promise<void> {
     await guard.run(async () => {
-      const [who, list] = await Promise.all([me({ throwOnError: true }), sessionsList({ throwOnError: true })]);
+      const who = await me({ throwOnError: true });
       role = who.data.role;
-      sessions = list.data.items;
+      // a child manages no session: her list is not even asked for
+      sessions = role === 'child' ? [] : (await sessionsList({ throwOnError: true })).data.items;
       if (role === 'member') {
         // a help, never a gate: without it the section is simply not drawn
         house = await household({ throwOnError: true }).then((r) => r.data).catch(() => null);
@@ -45,6 +49,14 @@
     });
   }
   onMount(load);
+
+  let leaving = $state(false);
+  let leaveFailed = $state(false);
+  async function leave(): Promise<void> {
+    leaving = true;
+    leaveFailed = !(await signOut());
+    leaving = false;
+  }
 
   async function closeOthers(): Promise<void> {
     const ok = await action.act(async () => {
@@ -141,12 +153,22 @@
       </section>
     {/if}
 
+    {#if child}
+      <section class="section" aria-labelledby="acc-device">
+        <div class="section-head"><h2 id="acc-device">{t('account.device_child')}</h2></div>
+        <p class="hint">{t('account.device_child_help')}</p>
+        {#if leaveFailed}<Alert tone="danger" title={t('account.sign_out_failed_child')} live="assertive" />{/if}
+        <div class="btn-row">
+          <Button icon="logout" onclick={leave} loading={leaving}>{t('account.sign_out_child')}</Button>
+        </div>
+      </section>
+    {:else}
     <section class="section" aria-labelledby="acc-sessions">
       <div class="section-head">
         <h2 id="acc-sessions">{t('account.sessions')}</h2>
         {#if admin}<Button href="/compte/sessions" variant="ghost">{t('account.all_sessions')}</Button>{/if}
       </div>
-      <p class="hint">{child ? t('account.sessions_help_child') : t('account.sessions_help')}</p>
+      <p class="hint">{t('account.sessions_help')}</p>
       {#if action.notice}<Alert tone="success" title={action.notice} live="polite" />{/if}
       {#if action.problem}<ProblemAlert problem={action.problem} kind={refusalOf(action.problem)} level={3} />{/if}
       {#if sessions.length === 0}
@@ -161,7 +183,7 @@
                 <p class="hint">
                   {t('account.seen', { when: formatDateTime(session.last_seen_at) })}
                   · {t('account.opened', { when: formatDateTime(session.created_at) })}
-                  {#if session.ip && !child}· {session.ip}{/if}
+                  {#if session.ip}· {session.ip}{/if}
                 </p>
               </div>
               {#if !session.current}
@@ -186,6 +208,7 @@
         {/if}
       {/if}
     </section>
+    {/if}
   {/if}
 
   {#if guard.reauthMethods}

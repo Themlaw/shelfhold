@@ -140,7 +140,7 @@
 <main class="page">
   <!-- nothing of the settings is drawn before the server answered: a role it refuses never sees the headings -->
   {#if loaded}
-    <PageHead title={t('settings.title')} lede={isAdmin ? t('settings.lede') : undefined} />
+    <PageHead title={t('settings.title')} lede={isAdmin ? t('settings.lede') : role === 'child' ? t('settings.lede_child') : undefined} />
   {/if}
 
   {#if loaded}

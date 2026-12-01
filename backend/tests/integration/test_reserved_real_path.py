@@ -182,6 +182,7 @@ WHEN_CLOSED_AUDITED = {
 # M4 L46b: the same for the e-readers of an adult (a member's own, an admin's all); a child is
 # refused by the route (tests/integration/test_l46b_connect_device.py)
 EVERY_ROLE_OWN_ACCOUNT = {
+    # r3: an adult's own sessions; a child is refused by role (test_l07_sessions.py)
     "session.revoke_others", "destination_account.bind", "destination_account.revoke",
     "device_token.issue", "device_token.manage", "device_token.rotate", "device.remove",
     "oidc.link_own",  # M5 L03: an adult's own account (a child is refused by the route)

@@ -11,6 +11,7 @@
     <meta name="theme-color" content="#191714" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="stylesheet" href="/boot.css" />
     <script>(function(){try{var d=document.documentElement,a=JSON.parse(localStorage.getItem('shelfhold.appearance')||'null');if(a&&['bibliotheque','console','galerie','calme'].indexOf(a.theme)>=0)d.dataset.theme=a.theme;if(a&&(a.colorScheme==='light'||a.colorScheme==='dark'))d.dataset.colorScheme=a.colorScheme}catch(e){}})();</script>
     <!-- Capability, never the browser's name (EF-LEC-010): a browser that does not know module scripts
          runs this file (a file of the origin, so `'self'` allows it under every level of CSP, the
@@ -21,6 +22,12 @@
     %sveltekit.head%
   </head>
   <body>
+    <!-- Before the scripts arrive: the name of the library and a moving line, never a blank page
+         (static/boot.css). The shell takes it away when it draws its own opening screen. -->
+    <div id="boot-static" class="boot-static" role="status" aria-busy="true">
+      <span>Shelfhold</span>
+      <span class="boot-static__bar"></span>
+    </div>
     %sveltekit.body%
   </body>
 </html>

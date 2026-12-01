@@ -1,9 +1,12 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
+
+const signOut = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('#lib/session.ts', () => ({ signOut }));
 
 const BASE = 'http://shelfhold.test';
 const server = setupServer();
@@ -43,15 +46,35 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Compte et sécurité', () => {
-  // req: EF-USR-006, EF-USR-021
-  it('does not offer a child to change her password, and does not show her an address', async () => {
+  // req: EF-USR-006, EF-USR-021, EF-USR-011
+  it('shows a child no session to close: who changes her password, and how to sign out of this device', async () => {
+    let listed = 0;
     as('child');
+    server.use(
+      http.get(`${BASE}/api/v1/auth/sessions`, () => {
+        listed += 1;
+        return HttpResponse.json({ items: [session('s1', true), session('o1', false)] });
+      })
+    );
     render(Page);
     expect(await screen.findByText('C’est un parent qui change ton mot de passe. Demande-lui.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Changer le mot de passe' })).toBeNull();
-    expect(document.body.textContent).not.toContain('127.0.0.1');
+    expect(screen.getByRole('heading', { name: 'Cet appareil' })).toBeInTheDocument();
+    expect(listed).toBe(0); // her sessions are not even asked for
+    expect(screen.queryByText('Appareils connectés')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Fermer/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/127\.0\.0\.1|Chrome|session/);
+    screen.getByRole('button', { name: 'Me déconnecter' }).click();
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  // req: EF-USR-021
+  it('offers an adult to close the other session, in the singular when there is one', async () => {
+    as('member');
+    server.use(http.get(`${BASE}/api/v1/household`, () => HttpResponse.json({ admins: ['Camille'], children: [] })));
+    render(Page);
     // one other device: the singular, never « les 1 autre session »
-    expect(screen.getByRole('button', { name: 'Fermer l’autre session' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Fermer l’autre session' })).toBeInTheDocument();
   });
 
   // req: EF-USR-021

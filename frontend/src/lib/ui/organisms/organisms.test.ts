@@ -50,7 +50,8 @@ describe("AppHeader", () => {
       return found;
     });
     const labels = items.map((item) => item.textContent?.trim());
-    expect(labels).toContain("Copies hors ligne");
+    expect(labels).toContain("Livres sans Internet");
+    expect(labels).not.toContain("Copies hors ligne");
     expect(labels).not.toContain("Clés d’accès");
     expect(labels).not.toContain("Suivi de lecture");
   });

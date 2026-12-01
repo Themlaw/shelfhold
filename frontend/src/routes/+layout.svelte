@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { hideBoot } from '#lib/boot.ts';
   import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { patchPreferences } from '#lib/api/index.ts';
   import { guardOfflineSession, startOfflineSync, wipeOfflineCopies } from '#lib/offline/runtime.ts';
   import { registerServiceWorker } from '#lib/pwa/register.ts';
@@ -16,8 +17,9 @@
     type ColorScheme
   } from '#lib/themes/index.ts';
   import { detectLanguage, setUiLanguage, t } from '#lib/i18n/index.ts';
-  import { currentPlace, roleOf, tabBarPlaces, tableOfContents } from '#lib/nav.ts';
+  import { barredForChild, currentPlace, roleOf, tabBarPlaces, tableOfContents } from '#lib/nav.ts';
   import { land, landOnTitle, titleOf } from '#lib/focus.ts';
+  import ChildBarrier from '#lib/components/ChildBarrier.svelte';
   import { csrfToken } from '#lib/passkeys.ts';
   import { translateValidation } from '#lib/validation.ts';
   import { signOut } from '#lib/session.ts';
@@ -177,8 +179,12 @@
       </div>
     </aside>
   {/if}
-  <div class="app__screen" id="contenu" tabindex="-1">{@render children()}</div>
-  <Colophon sourceUrl={data.sourceUrl} liteHref={role === 'child' ? null : '/lite'} />
+  <div class="app__screen" id="contenu" tabindex="-1">
+    {#if role === 'child' && barredForChild(page.url.pathname)}<ChildBarrier />{:else}{@render children()}{/if}
+  </div>
+  <!-- a child's screens end with her books, not with the type and the licence: the source stays
+       offered on the sign-in page and in `/api/v1/about` (ENF-LEG-012) -->
+  {#if role !== 'child'}<Colophon sourceUrl={data.sourceUrl} />{/if}
 </div>
 {#if tabs.length > 0}
   <MobileTabBar

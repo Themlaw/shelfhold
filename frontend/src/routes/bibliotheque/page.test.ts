@@ -101,6 +101,10 @@ describe('Library screen', () => {
     // her saved selections, and the sheet of each book: never the administration sheet
     const hrefs = screen.queryAllByRole('link').map((l) => l.getAttribute('href') ?? '');
     expect(hrefs.filter((h) => h.endsWith('/selections'))).toHaveLength(1);
+    // in her words: her saved searches, her books (r3: « Sélections enregistrées », « ce profil »)
+    expect(screen.getByRole('link', { name: 'Mes recherches gardées' })).toBeInTheDocument();
+    expect(screen.getByText('Tous tes livres, rangés par série.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Sélections enregistrées|ce profil/);
     expect(hrefs.filter((h) => h.startsWith('/oeuvre/'))).toEqual(['/oeuvre/W1', '/oeuvre/W2']);
     expect(hrefs.some((h) => h.startsWith('/serie/'))).toBe(false);
     expect(screen.getByRole('heading', { name: 'Titre 1', level: 2 })).toBeInTheDocument();

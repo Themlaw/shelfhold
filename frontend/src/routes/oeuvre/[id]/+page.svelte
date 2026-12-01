@@ -195,7 +195,7 @@
       />
     {/if}
     {#if sheet.edition_id}
-      <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} single={coverKind(sheet.kind) === 'book'} bind:count={unitCount} />
+      <Chapters editionId={sheet.edition_id} workId={sheet.work_id} linked={!unreadable} single={coverKind(sheet.kind) === 'book'} bind:count={unitCount} series={sheet.title} />
     {/if}
   {/if}
 </main>

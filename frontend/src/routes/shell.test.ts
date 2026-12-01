@@ -19,6 +19,15 @@ vi.mock('#lib/offline/runtime.ts', () => ({
   guardOfflineSession: async () => undefined
 }));
 
+// the address the router holds is the one of the window here (the router is not running)
+vi.mock('$app/state', () => ({
+  page: {
+    get url() {
+      return new URL(window.location.href);
+    }
+  }
+}));
+
 const BASE = 'http://shelfhold.test';
 const SOURCE = 'https://github.com/Themlaw/shelfhold/tree/v1.0.0';
 const server = setupServer();
@@ -111,7 +120,31 @@ describe('table of contents by role (EF-UX-005)', () => {
   // req: EF-UX-005
   it('a child reads and asks: no selections, collections, devices nor account pages', () => {
     shell(MEMBER, { name: 'Louise', role: 'child' });
-    expect(contents()).toEqual(['Accueil', 'Bibliothèque', 'Mes favoris et séries suivies', 'Chercher', 'Mes demandes', 'Copies hors ligne']);
+    expect(contents()).toEqual(['Accueil', 'Bibliothèque', 'Mes favoris', 'Chercher', 'Mes demandes', 'Livres sans Internet']);
+  });
+
+  // req: EF-USR-006, EF-UX-005
+  it('a child who types the address of a screen of the grown-ups is told it is for the parents', () => {
+    for (const path of ['/import', '/reglages/etageres', '/sante', '/compte/sessions']) {
+      window.history.replaceState(null, '', path);
+      const { unmount } = shell(MEMBER, { name: 'Louise', role: 'child' });
+      expect(screen.getByRole('heading', { level: 1, name: 'Cette page est pour les parents' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Un écran' })).toBeNull(); // the screen is not drawn
+      expect(screen.getByRole('link', { name: 'Retour à ma bibliothèque' })).toHaveAttribute('href', '/');
+      expect(document.body.textContent).not.toMatch(/administrat|instance/i);
+      unmount();
+    }
+    // her own settings, and the hub that leads to them, stay hers; an adult is never stopped here
+    for (const path of ['/reglages', '/reglages/apparence', '/reglages/notifications', '/compte']) {
+      window.history.replaceState(null, '', path);
+      const { unmount } = shell(MEMBER, { name: 'Louise', role: 'child' });
+      expect(screen.getByRole('heading', { name: 'Un écran' })).toBeInTheDocument();
+      unmount();
+    }
+    window.history.replaceState(null, '', '/import');
+    shell(ADMIN, { name: 'Admin', role: 'admin' });
+    expect(screen.getByRole('heading', { name: 'Un écran' })).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
   });
 
   // req: EF-UX-005
@@ -194,6 +227,14 @@ describe('colophon with the source link (AGPL section 13)', () => {
     const link = within(footer).getByRole('link', { name: 'Code source' });
     expect(link).toHaveAttribute('href', SOURCE);
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  // req: ENF-LEG-012, EF-USR-006
+  it('a child reads no colophon: the type, the licence and the source are for the grown-ups', () => {
+    shell(MEMBER, { name: 'Louise', role: 'child' });
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    expect(document.body.textContent).not.toContain('Alegreya');
+    expect(document.body.textContent).not.toContain('AGPL');
   });
 
   // req: ENF-LEG-012

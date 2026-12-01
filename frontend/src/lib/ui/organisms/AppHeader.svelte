@@ -53,7 +53,7 @@
 
   // a child has no "more" sheet: its offline copies live in the account menu
   const accountItems = $derived<MenuItem[]>([
-    ...(user?.role === 'child' ? [{ label: t('nav.offline'), icon: 'offline', href: '/hors-ligne' } as MenuItem] : []),
+    ...(user?.role === 'child' ? [{ label: t('nav.offline_child'), icon: 'offline', href: '/hors-ligne' } as MenuItem] : []),
     // the server refuses the passkeys to every role but the admin, and the trackers to a child
     ...(user?.role === 'admin' ? [{ label: t('nav.passkeys'), icon: 'key', href: '/compte/passkeys' } as MenuItem] : []),
     ...(user && canChangePassword ? [{ label: t('nav.password'), icon: 'lock', href: '/compte/mot-de-passe' } as MenuItem] : []),

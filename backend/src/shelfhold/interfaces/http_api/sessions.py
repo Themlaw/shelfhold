@@ -38,9 +38,10 @@ RECOVERY_KIT_PATH = "/api/v1/admin/recovery-kit"
 _LIST_ALL = reserved_action(RESERVED_ACTIONS["session.list_all"])
 # the service writes the line of a revocation, with the account and only when one was closed
 _REVOKE_OTHER = reserved_action(RESERVED_ACTIONS["session.revoke_other"], audit=False)
-# any role, on its own account; fresh in every profile; one audit line per session, by the service
+# an adult, on its own account; fresh in every profile; one audit line per session, by the
+# service. A child closes no session (r3): a parent does it for her, and the service refuses too.
 _REVOKE_OTHERS = reserved_action(
-    RESERVED_ACTIONS["session.revoke_others"], roles=KNOWN_ROLES, audit=False
+    RESERVED_ACTIONS["session.revoke_others"], roles=KNOWN_ROLES - {"child"}, audit=False
 )
 _KIT = reserved_action(RESERVED_ACTIONS["recovery_kit.read"])
 
@@ -125,7 +126,10 @@ def build_sessions_router() -> APIRouter:
     def sessions_revoke_others(
         request: Request, principal: Annotated[Principal, Depends(_REVOKE_OTHERS)]
     ) -> Revoked:
-        return Revoked(revoked=gate_of(request).auth.sessions_revoke_others(principal))
+        try:
+            return Revoked(revoked=gate_of(request).auth.sessions_revoke_others(principal))
+        except NotAllowedError:
+            raise ProblemError("forbidden") from None
 
     @router.delete(f"{SESSIONS_PATH}/{{session_id}}", status_code=204)
     def session_revoke(
@@ -135,6 +139,8 @@ def build_sessions_router() -> APIRouter:
     ) -> Response:
         try:
             gate_of(request).auth.session_revoke(principal, session_id)
+        except NotAllowedError:
+            raise ProblemError("forbidden") from None
         except UnknownSessionError:
             raise ProblemError("session_not_found") from None
         return Response(status_code=204)

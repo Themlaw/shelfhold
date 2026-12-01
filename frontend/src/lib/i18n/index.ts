@@ -55,6 +55,13 @@ export function hasMessage(key: string): key is MessageKey {
   return Object.hasOwn(fr, key);
 }
 
+/** The words of a screen as a child reads them: the `_child` twin of `key` (« tu », simpler words)
+ * when the catalogue has one, `key` itself otherwise. */
+export function tFor(child: boolean, key: MessageKey, values?: Values): string {
+  const twin = `${key}_child`;
+  return t(child && hasMessage(twin) ? twin : key, values);
+}
+
 /** The message of a key built from data, or `fallback` when the catalogue has none. */
 export function tOr(key: string, fallback: string): string {
   return hasMessage(key) ? t(key) : fallback;

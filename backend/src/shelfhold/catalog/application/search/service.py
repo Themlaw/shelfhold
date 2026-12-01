@@ -89,6 +89,45 @@ def _by_like(connection: sa.Connection, term: Term) -> set[str]:
     return found
 
 
+# r3: the kind of a Work is a word a reader types (« manga », « BD », « livre »): it finds the Works
+# of that kind, grouped the way the screens name them (the badge of a card: the manga family, the
+# webtoon, the comics, the books). A whole word, singular or plural, case and accents folded; the
+# candidates go through the reader's filter like any other.
+_KIND_WORDS: dict[str, tuple[str, ...]] = {
+    "manga": ("manga", "manhwa", "manhua"),
+    "manhwa": ("manhwa",),
+    "manhua": ("manhua",),
+    "webtoon": ("webtoon",),
+    "bd": ("bd", "comic"),
+    "comic": ("comic", "bd"),
+    "bande": ("bd", "comic"),
+    "dessinee": ("bd", "comic"),
+    "livre": ("novel", "light_novel", "ebook"),
+    "book": ("novel", "light_novel", "ebook"),
+    "ebook": ("ebook",),
+    "roman": ("novel", "light_novel"),
+    "novel": ("novel", "light_novel"),
+}
+
+
+def kinds_named(word: str) -> tuple[str, ...]:
+    """The kinds of Work a word of a query names (`mangas` -> the manga family), none for any other
+    word."""
+    folded = fold_title(word)
+    found = _KIND_WORDS.get(folded)
+    if found is None and folded.endswith(("s", "x")):
+        found = _KIND_WORDS.get(folded[:-1])
+    return found or ()
+
+
+def _by_kind(connection: sa.Connection, term: Term) -> set[str]:
+    kinds = kinds_named(term)
+    if not kinds:
+        return set()
+    w = catalog.work.c
+    return {str(r.id) for r in connection.execute(sa.select(w.id).where(w.kind.in_(kinds)))}
+
+
 def _credited_names(connection: sa.Connection, scope: ReaderScope | None) -> dict[str, str]:
     """For each Work, the authors its `contributors` metadata names — on the Work, and on those of
     its Editions this reader may see (`visible_editions_clause`: an Edition on a shelf reserved to
@@ -136,6 +175,7 @@ def _matching(
         if credited is not None:
             wanted = fold_title(term)
             ids = ids | {w for w, names in credited.items() if wanted and wanted in names}
+        ids = ids | _by_kind(connection, term)
         result = ids if result is None else result & ids
         if not result:
             return set()

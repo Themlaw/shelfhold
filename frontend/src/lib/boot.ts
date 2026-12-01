@@ -5,10 +5,13 @@ import { mount, unmount } from 'svelte';
 import BootScreen from '#lib/ui/organisms/BootScreen.svelte';
 
 const ID = 'boot-screen';
+const STATIC_ID = 'boot-static'; // drawn by src/app.html before any script ran
 let shown: ReturnType<typeof mount> | null = null;
 
 export function showBoot(): void {
-  if (typeof document === 'undefined' || document.getElementById(ID)) return;
+  if (typeof document === 'undefined') return;
+  document.getElementById(STATIC_ID)?.remove(); // the page now says it in its own words
+  if (document.getElementById(ID)) return;
   const host = document.createElement('div');
   host.id = ID;
   document.body.append(host);
@@ -19,5 +22,6 @@ export function hideBoot(): void {
   if (typeof document === 'undefined') return;
   if (shown) void unmount(shown);
   shown = null;
+  document.getElementById(STATIC_ID)?.remove();
   document.getElementById(ID)?.remove();
 }

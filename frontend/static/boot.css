@@ -1,0 +1,58 @@
+/* The first sight of the page, before any script ran (src/app.html): the name of the library and
+   a line that moves, on the paper of the theme, instead of a blank sheet. Drawn without the styles
+   of the application (they come with the script), so its colours are written here, light and dark,
+   and fall back on the tokens once these are there. The shell removes it as soon as it draws its
+   own opening screen (src/lib/boot.ts). */
+.boot-static {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 0;
+  color: var(--color-muted, #5e574c);
+  background: var(--color-bg, #f1ece1);
+  font: italic 1.25rem/1.4 Georgia, 'Times New Roman', serif;
+}
+.boot-static__bar {
+  display: block;
+  width: 8rem;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-rule, #d8d0c0);
+}
+.boot-static__bar::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--color-ink, #221f1a);
+  animation: boot-static-run 1.2s ease-in-out infinite alternate;
+}
+@keyframes boot-static-run {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(150%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-static__bar::after {
+    width: 100%;
+    animation: none;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme='light']) .boot-static {
+    color: var(--color-muted, #b3aa9a);
+    background: var(--color-bg, #191714);
+  }
+}
+:root[data-color-scheme='dark'] .boot-static {
+  color: var(--color-muted, #b3aa9a);
+  background: var(--color-bg, #191714);
+}

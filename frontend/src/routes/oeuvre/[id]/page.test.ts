@@ -26,7 +26,7 @@ const sheet = (over: Record<string, unknown> = {}) => ({
 const unit = (id: string, readable: boolean, state = 'unread') => ({
   id,
   number: id === 'U1' ? '1' : '2',
-  title: null,
+  title: null as string | null,
   kind: 'book',
   track: 'main',
   volume_id: null,
@@ -91,6 +91,20 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Sheet of a book', () => {
+  // req: EF-BIB-005
+  it('names a chapter titled by its file « Chapitre 4,5 », and keeps a real title', async () => {
+    serve('child', sheet(), [
+      { ...unit('U1', true), number: '4.5', title: 'Le verger c004.5' },
+      { ...unit('U2', true), number: '5', title: 'La récolte' }
+    ]);
+    render(Page);
+    const toc = await screen.findByRole('list', { name: 'Chapitres' });
+    await within(toc).findByText('Chapitre 4,5');
+    expect(within(toc).getByText('4,5')).toBeInTheDocument();
+    expect(within(toc).getByText('La récolte')).toBeInTheDocument();
+    expect(toc.textContent).not.toMatch(/c004|4\.5/);
+  });
+
   // req: EF-USR-015
   it('shows the book to a member with its authors, its summary, its volumes and a way to read', async () => {
     serve('member', sheet());
@@ -290,13 +304,20 @@ describe('Sheet of a book', () => {
     expect(notices.current?.title).toBe('Ajouté à vos favoris');
   });
 
-  // req: EF-USR-007
-  it('shows the marks already kept, and offers them to a child too', async () => {
+  // req: EF-USR-007, EF-USR-006
+  it('shows the marks already kept, and offers them to a child too, in her words', async () => {
     marks = { favorite: true, followed: false };
     serve('child', sheet());
+    const user = userEvent.setup();
     render(Page);
     expect(await screen.findByRole('button', { name: 'Retirer des favoris' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Suivre cette série' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suivre cette série' })).toBeNull();
+    expect(screen.getByText('Les séries que tu gardes t’attendent dans « Mes favoris ».')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/suivi|Suivre/);
+    await user.click(screen.getByRole('button', { name: 'Garder cette série' }));
+    expect(await screen.findByRole('button', { name: 'Ne plus garder cette série' })).toBeInTheDocument();
+    expect(notices.current?.title).toBe('Série gardée');
+    expect(stored.at(-1)).toEqual({ followed: true }); // the same mark as an adult's
   });
 
   // req: EF-USR-007

@@ -4,6 +4,7 @@
   // state (read, in progress) is shown when the server gives one, and nothing is made up for the
   // others.
   import { editionUnits } from '#lib/api/index.ts';
+  import { chapterLabel, chapterNumber } from '#lib/chapters.ts';
   import type { EditionUnitOut } from '#lib/api/types.gen.ts';
   import { t } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -19,13 +20,15 @@
   // `workId`: the sheet the reader brings her back to when a chapter cannot be opened
   // `linked`: false when nothing of the book can be opened: the chapters are plain text (their progress stays)
   // `single`: a lone book (one EPUB or PDF) has no chapters to list: nothing is shown for one file or none
+  // `series`: the name of the book, so that a title that is only it and a code of the file reads « Chapitre N »
   let {
     editionId,
     workId,
     linked = true,
     single = false,
-    count = $bindable<number | null>(null)
-  }: { editionId: string; workId?: string; linked?: boolean; single?: boolean; count?: number | null } = $props();
+    count = $bindable<number | null>(null),
+    series = null
+  }: { editionId: string; workId?: string; linked?: boolean; single?: boolean; count?: number | null; series?: string | null } = $props();
 
   let items = $state<EditionUnitOut[]>([]);
   let total = $state(0);
@@ -84,8 +87,8 @@
     <ol class="toc" aria-busy={loading} aria-label={t('chapters.title')}>
       {#each items as unit (unit.id)}
         <ChapterRow
-          number={unit.number}
-          title={unit.title ?? t('chapters.untitled', { number: unit.number })}
+          number={chapterNumber(unit.number)}
+          title={chapterLabel(unit.title, unit.number, series)}
           href={unit.readable && linked ? `/lire/unit/${unit.id}${workId ? `?from=${workId}` : ''}` : null}
           state={rowState(unit)}
         >
