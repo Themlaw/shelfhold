@@ -566,6 +566,9 @@ def create_app(
         if pools is not None:  # M4 L19: the links a new audience forbids are taken back now
             pools.submit(RELATIONS_JOB_KIND, dedupe_key=RELATIONS_JOB_KIND)
 
+    def start_shelves() -> None:
+        ShelfService(engine, clock=clock).precreate()
+
     export_routers = (
         build_shelves_router(
             lambda: ShelfService(
@@ -602,7 +605,7 @@ def create_app(
             resolved.setup_token,
             setup_code,
             # a new instance starts with its shelves, so what is imported has a place to go
-            lambda: ShelfService(engine, clock=clock).precreate(),
+            start_shelves,
         ),  # the first account, behind a secret
         build_setup_router(ops_services, headless_admin),  # L39: the first-run wizard
         build_plans_router(plans),
