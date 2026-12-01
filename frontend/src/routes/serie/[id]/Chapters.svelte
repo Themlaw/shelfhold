@@ -36,6 +36,8 @@
   let loading = $state(true);
   let problem = $state<ProblemView | null>(null);
 
+  // volumes, not chapters: the words say so (« Tomes », « Tome 1 »)
+  const volumes = $derived(items.length > 0 && items.every((unit) => unit.kind === 'volume'));
   const pages = $derived(Math.max(1, Math.ceil(total / PAGE_SIZE)));
 
   async function load(target: number): Promise<void> {
@@ -68,8 +70,8 @@
 {#if !single || problem || total > 1}
 <section class="section" aria-labelledby="chapters-title">
   <div class="section-head">
-    <h2 id="chapters-title">{t('chapters.title')}</h2>
-    {#if !problem && total > 0}<span class="folio">{t('chapters.count', { count: total })}</span>{/if}
+    <h2 id="chapters-title">{volumes ? t('chapters.title_volumes') : t('chapters.title')}</h2>
+    {#if !problem && total > 0}<span class="folio">{t(volumes ? 'chapters.count_volumes' : 'chapters.count', { count: total })}</span>{/if}
   </div>
   {#if problem}
     <ErrorState kind="server" title={t('chapters.error_title')} headingLevel={2}>
@@ -84,11 +86,11 @@
   {:else if items.length === 0}
     <EmptyState title={t('chapters.empty')} headingLevel={3} art={false} />
   {:else}
-    <ol class="toc" aria-busy={loading} aria-label={t('chapters.title')}>
+    <ol class="toc" aria-busy={loading} aria-label={volumes ? t('chapters.title_volumes') : t('chapters.title')}>
       {#each items as unit (unit.id)}
         <ChapterRow
           number={chapterNumber(unit.number)}
-          title={chapterLabel(unit.title, unit.number, series)}
+          title={chapterLabel(unit.title, unit.number, series, volumes)}
           href={unit.readable && linked ? `/lire/unit/${unit.id}${workId ? `?from=${workId}` : ''}` : null}
           state={rowState(unit)}
         >

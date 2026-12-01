@@ -17,23 +17,24 @@ export function land(target: HTMLElement, outline = false): void {
 /** The title the focus goes to in `root`, else `root` itself. */
 export const titleOf = (root: HTMLElement): HTMLElement => root.querySelector<HTMLElement>('h1') ?? root;
 
-/** After a navigation: the focus goes to the first title of `root`; a page that draws its title once
+/** After a navigation: the focus goes to the first title of `root`, outlined (a focus set by a script is
+ * not always reported as a visible one, and a Tab that starts from nowhere is lost); a page that draws its title once
  * its data came is waited for (a short while), then `root` takes the focus. Returns what stops the wait. */
 export function landOnTitle(root: HTMLElement, wait = 1500): () => void {
   const found = root.querySelector<HTMLElement>('h1');
   if (found) {
-    land(found);
+    land(found, true);
     return () => {};
   }
   const observer = new MutationObserver(() => {
     const title = root.querySelector<HTMLElement>('h1');
     if (!title) return;
     stop();
-    land(title);
+    land(title, true);
   });
   const timer = setTimeout(() => {
     stop();
-    land(root);
+    land(root, true);
   }, wait);
   function stop(): void {
     observer.disconnect();
@@ -41,4 +42,30 @@ export function landOnTitle(root: HTMLElement, wait = 1500): () => void {
   }
   observer.observe(root, { childList: true, subtree: true });
   return stop;
+}
+
+/** The same for a page whose screen (`#contenu`) is not drawn yet, as right after signing in, when the
+ * signed-out frame gives way to the app: the screen is waited for (a short while), then its title
+ * takes the focus. The focus is left alone when it is already in a field of the page. */
+export function landOnPage(doc: Document = document, wait = 1500): () => void {
+  const free = () => !doc.activeElement || doc.activeElement === doc.body || doc.activeElement === doc.documentElement;
+  const start = (screen: HTMLElement): (() => void) =>
+    free() || screen.contains(doc.activeElement) ? landOnTitle(screen, wait) : () => {};
+  const found = doc.getElementById('contenu');
+  if (found) return start(found);
+  let inner = () => {};
+  const observer = new MutationObserver(() => {
+    const screen = doc.getElementById('contenu');
+    if (!screen) return;
+    observer.disconnect();
+    clearTimeout(timer);
+    inner = start(screen);
+  });
+  const timer = setTimeout(() => observer.disconnect(), wait);
+  observer.observe(doc.body, { childList: true, subtree: true });
+  return () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    inner();
+  };
 }

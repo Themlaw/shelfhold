@@ -5,7 +5,7 @@
   import { listTargets } from '#lib/admin/api.ts';
   import { client } from '#lib/api/client.gen.ts';
   import { gettingStarted, me, oidcIdentities } from '#lib/api/index.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t, tFor } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/atoms/Icon.svelte';
   import type { IconName } from '#lib/ui/atoms/icons.ts';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
@@ -80,8 +80,8 @@
   // not configured.
   const mine = $derived.by((): Entry[] => {
     const entries: Entry[] = [
-      { href: '/reglages/notifications', label: t('settings.link.notifications'), icon: 'send' },
-      { href: '/reglages/apparence', label: t('settings.link.appearance'), icon: 'sun' }
+      { href: '/reglages/notifications', label: tFor(role === 'child', 'settings.link.notifications'), icon: 'send' },
+      { href: '/reglages/apparence', label: tFor(role === 'child', 'settings.link.appearance'), icon: 'sun' }
     ];
     if (canChangePassword && role !== 'child') {
       entries.push({ href: '/compte/mot-de-passe', label: t('password.title'), icon: 'lock' });

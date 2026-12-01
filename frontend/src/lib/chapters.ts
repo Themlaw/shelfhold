@@ -27,13 +27,14 @@ export function chapterNumber(number: string | number | null | undefined): strin
 
 /** The name of a chapter: its title, or « Chapitre N » when it has none or when its title is only the
  * series and the number of the chapter. `series` is the name of the series (or of the book), when
- * the screen knows it. */
+ * the screen knows it; `volume` says the unit is a volume (« Tome N »). */
 export function chapterLabel(
   title: string | null | undefined,
   number: string | null | undefined,
-  series?: string | null
+  series?: string | null,
+  volume = false
 ): string {
-  const named = (value: string) => t('chapters.untitled', { number: chapterNumber(value) });
+  const named = (value: string) => t(volume ? 'chapters.untitled_volume' : 'chapters.untitled', { number: chapterNumber(value) });
   const text = (title ?? '').trim();
   if (!text) return number ? named(number) : '';
   const bare = BARE.exec(text);

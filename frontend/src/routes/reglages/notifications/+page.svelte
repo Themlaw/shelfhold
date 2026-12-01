@@ -6,7 +6,7 @@
   import { getNotifications, putNotifications } from '#lib/api/index.ts';
   import type { NotificationPrefsOut } from '#lib/api/types.gen.ts';
   import { roleOf } from '#lib/nav.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t, tFor } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Input from '#lib/ui/atoms/Input.svelte';
@@ -77,13 +77,13 @@
 </script>
 
 <svelte:head>
-  <title>{t('notifications.title')}</title>
+  <title>{tFor(child, 'notifications.title')}</title>
 </svelte:head>
 
 <main class="page">
   <PageHead
-    title={t('notifications.title')}
-    crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: t('notifications.title') }]}
+    title={tFor(child, 'notifications.title')}
+    crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: tFor(child, 'notifications.title') }]}
   />
   {#if prefs}
     <form class="stack page--form" onsubmit={save}>

@@ -50,7 +50,7 @@ describe("AppHeader", () => {
       return found;
     });
     const labels = items.map((item) => item.textContent?.trim());
-    expect(labels).toContain("Livres sans Internet");
+    expect(labels).toContain("Livres sans réseau");
     expect(labels).not.toContain("Copies hors ligne");
     expect(labels).not.toContain("Clés d’accès");
     expect(labels).not.toContain("Suivi de lecture");
@@ -356,7 +356,7 @@ describe("ErrorScreen", () => {
     ).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("/admin");
     expect(document.body.textContent).not.toContain("Erreur 404 ·");
-    expect(document.body.textContent).toContain("Tu as peut-être fait une faute");
+    expect(document.body.textContent).toContain("Oups, cette page n’existe pas");
   });
 
   // req: EF-UX-003

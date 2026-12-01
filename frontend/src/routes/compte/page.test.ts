@@ -111,7 +111,7 @@ describe('Compte et sécurité', () => {
         HttpResponse.json({
           admins: ['Camille'],
           children: [
-            { username: 'Lou', max_age_rating: 0, works: 0 },
+            { username: 'Lou', max_age_rating: 0, works: 17 },
             { username: 'Max', max_age_rating: 13, works: 12 }
           ]
         })
@@ -120,8 +120,8 @@ describe('Compte et sécurité', () => {
     render(Page);
     const house = await screen.findByRole('region', { name: 'Les enfants de la maison' });
     expect(within(house).getByText('Camille règle ce que voient les enfants.')).toBeInTheDocument();
-    expect(within(house).getByText(/Ne voit aucun livre pour l’instant\. Âge conseillé autorisé : Tous publics\./)).toBeInTheDocument();
-    expect(within(house).getByText(/Voit 12 livres\. Âge conseillé autorisé : 13\+\./)).toBeInTheDocument();
+    expect(within(house).getByText(/Lou voit 17 livres, tous classés « Tous publics »\./)).toBeInTheDocument();
+    expect(within(house).getByText(/Max voit 12 livres, classés jusqu’à « 13\+ »\./)).toBeInTheDocument();
     // no jargon, and the person to ask is named
     expect(house).not.toHaveTextContent(/plafond/i);
     expect(within(house).getByText(/adressez-vous à Camille, qui administre la bibliothèque/)).toBeInTheDocument();

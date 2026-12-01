@@ -138,14 +138,15 @@ describe('Search screen, administrator', () => {
     expect(searches).toEqual([]);
   });
 
-  // req: EF-UX-006
-  it('gives the focus to the field when the screen opens, so that typing at once writes', async () => {
+  // req: ENF-A11Y-001
+  it('leaves the focus to the title of the page (the layout puts it there, as on every screen); « / » reaches the field', async () => {
     answerSearch(() => HttpResponse.json(federated()));
     render(Page);
-    await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Votre recherche' })).toHaveFocus());
+    const field = await screen.findByRole('searchbox', { name: 'Votre recherche' });
+    expect(field).not.toHaveFocus();
     const user = userEvent.setup();
-    await user.keyboard('Ronde');
-    expect(screen.getByRole('searchbox', { name: 'Votre recherche' })).toHaveValue('Ronde');
+    await user.keyboard('/Ronde');
+    expect(field).toHaveValue('Ronde');
   });
 
   // req: EF-UX-011
@@ -599,7 +600,8 @@ describe('Search screen, child', () => {
     render(Page);
     await search('introuvable');
     expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
-    expect(screen.getByText('Dis-le à un parent pour qu’il l’ajoute, ou essaie un autre mot.')).toBeInTheDocument();
+    expect(screen.getByText(/Dis-le à un parent pour qu’il l’ajoute, ou essaie un autre mot\./)).toBeInTheDocument();
+    expect(screen.getByText(/tu ne peux pas le demander d’ici/)).toBeInTheDocument();
     expect(screen.queryByTestId('searched-source')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Recherché dans' })).toBeNull();
     // the server refuses a free text from a child: no button that cannot work

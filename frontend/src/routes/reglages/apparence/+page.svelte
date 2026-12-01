@@ -8,7 +8,7 @@
   import { getPreferences, patchPreferences } from '#lib/api/index.ts';
   import type { PreferencesOut } from '#lib/api/types.gen.ts';
   import { roleOf } from '#lib/nav.ts';
-  import { hasMessage, setUiLanguage, t } from '#lib/i18n/index.ts';
+  import { hasMessage, setUiLanguage, t, tFor } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Select from '#lib/ui/atoms/Select.svelte';
@@ -120,13 +120,13 @@
 </script>
 
 <svelte:head>
-  <title>{t('appearance.title')}</title>
+  <title>{tFor(child, 'appearance.title')}</title>
 </svelte:head>
 
 <main class="page">
   <PageHead
-    title={t('appearance.title')}
-    crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: t('appearance.title') }]}
+    title={tFor(child, 'appearance.title')}
+    crumbs={[{ label: t('settings.title'), href: '/reglages' }, { label: tFor(child, 'appearance.title') }]}
   />
   {#if prefs}
     <div class="stack-lg page--form">

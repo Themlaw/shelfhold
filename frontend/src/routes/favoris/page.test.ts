@@ -37,7 +37,7 @@ describe('favourites and followed series', () => {
     render(Page);
     const favourites = await screen.findByRole('list', { name: 'Mes favoris' });
     expect(within(favourites).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Le verger', 'Le phare']);
-    const followed = screen.getByRole('list', { name: 'Séries suivies' });
+    const followed = screen.getByRole('list', { name: /de côté/ });
     expect(within(followed).getAllByRole('heading').map((h) => h.textContent)).toEqual(['La rivière', 'Le phare']);
     expect(within(favourites).getByRole('link', { name: 'Le verger' })).toHaveAttribute('href', '/oeuvre/W1');
   });
@@ -46,7 +46,7 @@ describe('favourites and followed series', () => {
   it('with nothing marked, says how to mark a book and offers the library', async () => {
     server.use(http.get(`${BASE}/api/v1/me/state`, () => HttpResponse.json({ items: [] })));
     render(Page);
-    expect(await screen.findByText('Aucun favori ni série suivie pour l’instant')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun favori ni livre mis de côté pour l’instant')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Parcourir la bibliothèque' })).toHaveAttribute('href', '/bibliotheque');
   });
 });

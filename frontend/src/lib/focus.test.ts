@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { land, landOnTitle, titleOf } from './focus.ts';
+import { land, landOnPage, landOnTitle, titleOf } from './focus.ts';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -48,5 +48,39 @@ describe('where the focus lands', () => {
     landOnTitle(bare, 500);
     await vi.advanceTimersByTimeAsync(600);
     expect(bare).toHaveFocus();
+  });
+
+  // req: ENF-A11Y-001
+  it('outlines the title it lands on, so that a Tab that follows starts from a place one can see', () => {
+    const root = screen('<h1>Accueil</h1>');
+    landOnTitle(root);
+    expect(root.querySelector('h1')).toHaveAttribute('data-landed', 'true');
+  });
+
+  // req: ENF-A11Y-001
+  it('waits for the screen itself when the page changes frame (after signing in), then lands on its title', async () => {
+    vi.useFakeTimers();
+    landOnPage(document, 500);
+    expect(document.activeElement).toBe(document.body);
+    const app = document.createElement('div');
+    app.id = 'contenu';
+    app.innerHTML = '<h1>Bonjour</h1>';
+    document.body.append(app);
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
+    expect(app.querySelector('h1')).toHaveFocus();
+  });
+
+  // req: ENF-A11Y-001
+  it('leaves the focus alone when it is already in a field of another part of the page', () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+    const app = document.createElement('div');
+    app.id = 'contenu';
+    app.innerHTML = '<h1>Réglages</h1>';
+    document.body.append(app);
+    landOnPage();
+    expect(field).toHaveFocus();
   });
 });
