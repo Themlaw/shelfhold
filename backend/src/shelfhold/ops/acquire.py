@@ -10,6 +10,7 @@ they ask for a file, they delete nothing. Every refusal is a problem of the cata
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
@@ -60,8 +61,14 @@ if TYPE_CHECKING:
 
 __all__ = ["AcquireOps"]
 
-_EVERY_ASK = "suwayomi*"  # the federated search: a fresh link at every ask
 REQUEST_CLASS = "request"  # EF-INT-017: a person's request, ahead of the catch-up batches
+
+
+class _KeepOpen:
+    """What a shared link hands to the asks that would close it."""
+
+    async def aclose(self) -> None:
+        return None
 
 
 class AcquireOps:
@@ -74,19 +81,18 @@ class AcquireOps:
 
     # -- the acquirer -------------------------------------------------------------------------
 
-    def acquirer(self, *, connected_key: str | None = None) -> NativeAcquirer:
+    def acquirer(self, *, connected_key: str | None = None, shared: Any = None) -> NativeAcquirer:
         comp = self._comp
         registry = comp.plugins()
         if registry is None:
             raise ExitUnavailableError("the sources are not loaded: the server is not running")
-        link = comp.suwayomi() if connected_key == "suwayomi" else None  # opened outside the loop
+        # opened outside the loop: opening a link runs a loop of its own
+        link = shared
+        if link is None and connected_key == "suwayomi":
+            link = comp.suwayomi()
 
         def connected(key: str) -> Any:
-            if key != "suwayomi":
-                return None
-            # a federated search asks it once per round, and each ask closes its fetcher: a link
-            # of its own every time
-            return comp.suwayomi() if connected_key == _EVERY_ASK else link
+            return link if key == "suwayomi" else None
 
         return NativeAcquirer(
             comp.engine, comp.clock, comp.bus, registry, comp.source_fetchers(),
@@ -158,8 +164,15 @@ class AcquireOps:
         if registry is None:
             raise ExitUnavailableError("the sources are not loaded: the server is not running")
         # a Suwayomi the admin connected from the screen is searched without any switch to flip
-        link = comp.suwayomi()
-        acquirer = self.acquirer(connected_key=_EVERY_ASK if link is not None else None)
+        link = comp.suwayomi()  # opened outside the loop: opening a link runs a loop of its own
+        # every round asks it again and each ask closes what it was handed: the asks get a link
+        # whose close does nothing, and the search closes the real one when it is over
+        shared = (
+            None
+            if link is None
+            else SimpleNamespace(service=link.service, fetcher=link.fetcher, guarded=_KeepOpen())
+        )
+        acquirer = self.acquirer(shared=shared)
         sources: list[FederatedSource] = []
         if link is not None:
             manifest = link.service.manifest
@@ -186,6 +199,9 @@ class AcquireOps:
             )
         except InvalidFederatedCursorError:
             raise CodedRefusal("invalid_cursor", "the cursor is not one this search gave") from None
+        finally:
+            if link is not None:
+                comp.run(link.guarded.aclose())
         return page
 
     def family_search(self, query: str, *, owner: str, cursor: str | None = None) -> FamilyPage:
