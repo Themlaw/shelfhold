@@ -5,7 +5,7 @@
   // the read volumes left alone, the erasure upstream after a verified copy and how a kept copy is
   // made. The ones that end in a deletion or move what children see ask for a fresh password in
   // place; the server says no to anyone but an administrator, and so does this screen.
-  import { createShelf, listProfiles, setLinkMode, setMaxAge, setProfiles, setPurgeUpstream, setSkipReadUpgrades } from '#lib/api/index.ts';
+  import { createShelf, listProfiles, precreate, setLinkMode, setMaxAge, setProfiles, setPurgeUpstream, setSkipReadUpgrades } from '#lib/api/index.ts';
   import type { ProfileOut, ShelfItemOut } from '#lib/api/types.gen.ts';
   import { AdminAction } from '#lib/admin-action.svelte.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
@@ -62,6 +62,15 @@
   async function done(message: string): Promise<void> {
     await onchanged();
     action.notice = message;
+  }
+
+  /** The shelves a new instance starts with, made now (the same call as the setup list's). */
+  async function makeProposed(): Promise<void> {
+    await action.act(async () => {
+      await precreate({ headers: headers(), body: { adopted: [] }, throwOnError: true });
+    }, undefined, async () => {
+      await done(t('admin.shelves.proposed_done'));
+    });
   }
 
   async function create(event: SubmitEvent): Promise<void> {
@@ -200,7 +209,8 @@
     <EmptyState title={t('admin.shelves.empty')} headingLevel={3} art={false}>
       {t('admin.shelves.empty_next')}
       {#snippet actions()}
-        <Button variant="primary" icon="plus" onclick={() => (creating = true)}>{t('admin.shelves.new')}</Button>
+        <Button variant="primary" icon="books" onclick={makeProposed}>{t('admin.shelves.make_proposed')}</Button>
+        <Button icon="plus" onclick={() => (creating = true)}>{t('admin.shelves.new')}</Button>
       {/snippet}
     </EmptyState>
   {:else}

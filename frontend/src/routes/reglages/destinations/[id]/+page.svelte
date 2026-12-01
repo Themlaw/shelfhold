@@ -123,6 +123,17 @@
     existing = name;
     existingFolder = name.replace(/[^A-Za-z0-9 _-]/g, '').trim();
   }
+  // a new instance already holds its proposed shelves: the one the form would create under the same
+  // name is offered as the shelf to link, ready to be confirmed in one click
+  let preselected = false;
+  $effect(() => {
+    if (preselected || existing !== '') return;
+    const same = linkable.find((shelf) => plain(shelf.name) === plain(shelfName));
+    if (same) {
+      preselected = true;
+      pickExisting(same.name);
+    }
+  });
   const linkShelf = () =>
     act(async () => {
       if (!target) return;
@@ -199,6 +210,8 @@
 
     <DestinationDelivery
       shelves={target.shelves ?? []}
+      shelfBooks={target.shelf_books ?? {}}
+      unshelved={target.unshelved_books ?? 0}
       readerName={readerName(target.kind)}
       shelfHref={target.kind === 'kavita' ? (linkable.length > 0 ? '#link-h' : '#shelf-h') : '/reglages/etageres'}
     />

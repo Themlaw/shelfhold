@@ -22,6 +22,8 @@ export interface TargetRow {
   version: string | null;
   roots: { local: string; remote: string }[];
   shelves: string[];
+  shelf_books?: Record<string, number>;
+  unshelved_books?: number;
 }
 
 /** Where a person creates the key in each server: the link the "Open" button points to, built from

@@ -164,6 +164,8 @@ class TargetOut(BaseModel):
     version: str | None = None
     roots: list[TargetRootOut] = []
     shelves: list[str] = []  # the shelves bound to it
+    shelf_books: dict[str, int] = {}  # how many books each of those shelves holds
+    unshelved_books: int = 0  # books on no shelf: sent to no server until they are shelved
 
 
 class TargetsOut(BaseModel):

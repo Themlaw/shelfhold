@@ -2075,6 +2075,11 @@ title = "Cette étagère a déjà une destination."
 action = "Une seule destination par étagère pour l'instant ; plusieurs viendront avec la version suivante."
 cause = "Cette version n'accepte qu'une destination par étagère, et celle-ci en a déjà une."
 
+[errors."shelf.name_taken"]
+title = "Une étagère porte déjà ce nom."
+action = "Choisissez un autre nom, ou ouvrez l'étagère qui existe déjà."
+cause = "Deux étagères ne peuvent pas avoir le même nom."
+
 [errors."target.tree_overlap"]
 title = "Deux destinations en écriture se recouvrent."
 action = "Choisissez des dossiers distincts : deux indexeurs ne partagent pas encore le même arbre."
@@ -2780,7 +2785,7 @@ cause = "Une étagère de ce nom existe déjà avec un autre plafond d'âge ou u
 
 [errors."source.unreachable"]
 title = "Suwayomi ne répond pas à cette adresse."
-action = "Vérifiez l'adresse et que le serveur tourne ; rien n'a été enregistré."
+action = "Aucune réponse à cette adresse. Vérifiez qu'elle est celle que Shelfhold doit joindre depuis son propre réseau (par exemple le nom du conteneur Suwayomi, ou son adresse sur le réseau local) et que le serveur tourne ; rien n'a été enregistré."
 cause = "Le service ne répond pas à cette adresse : adresse fausse, service arrêté ou réseau coupé."
 
 [errors."deletion.blocked"]

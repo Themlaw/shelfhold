@@ -161,7 +161,7 @@ def build_sources_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
             return JSONResponse(StoredOut(state=answer["state"]).model_dump(), status_code=200)
         return accepted_job(answer["job_id"])
 
-    @router.get("/sources/{source_key}/series/{remote_id}/estimate")
+    @router.get("/sources/{source_key}/series/{remote_id:path}/estimate")
     def estimate(
         source_key: str,
         remote_id: str,

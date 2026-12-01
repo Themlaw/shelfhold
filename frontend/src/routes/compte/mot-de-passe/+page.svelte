@@ -109,6 +109,16 @@
     </div>
   </div>
 
+  {#if done || failure}
+    <div class="notice">
+      <Alert
+        tone={failure ? 'danger' : 'success'}
+        title={failure ? t(failure) : t('password.done')}
+        live={failure ? 'assertive' : 'polite'}
+      />
+    </div>
+  {/if}
+
   {#if !loaded}
     <div aria-busy="true">
       <p class="visually-hidden" role="status">{t('password.loading')}</p>
@@ -125,6 +135,10 @@
     </ErrorState>
   {:else if noLocal}
     <Alert tone="info" title={t('password.error.no_local_password')} />
+  {:else if done}
+    <div class="btn-row">
+      <Button href="/compte" icon="home">{t('password.back_to_account')}</Button>
+    </div>
   {:else}
     <form class="form" onsubmit={submit}>
       <Field label={t('password.current')} error={currentError ? t(currentError) : null} required>
@@ -147,16 +161,6 @@
         <Button type="submit" variant="primary" icon="key" loading={busy}>{t('password.submit')}</Button>
       </div>
     </form>
-  {/if}
-
-  {#if done || failure}
-    <div class="notice">
-      <Alert
-        tone={failure ? 'danger' : 'success'}
-        title={failure ? t(failure) : t('password.done')}
-        live={failure ? 'assertive' : 'polite'}
-      />
-    </div>
   {/if}
 </main>
 

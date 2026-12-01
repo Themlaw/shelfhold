@@ -43,6 +43,22 @@ def test_add_estimate_answers_units_size_and_free_space(
 
 
 @pytest.mark.req("EF-UX-006")
+def test_add_estimate_of_a_key_that_holds_a_slash_is_found(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
+) -> None:
+    # Suwayomi keys its series by a path ("/series-alpha"): the client encodes the slash, the
+    # server decodes it before routing, so the route must take the rest of the path as the key
+    source = FakeSource("alpha", name="Alpha texts", pages=[[hit("/a/1", "A Quiet Tale")]])
+    with instance(monkeypatch, settings, source) as api:
+        assert api.login().status_code == 200
+        answer = api.client.get(
+            "/api/v1/sources/alpha/series/%2Fa%2F1/estimate", params={"mode": "all"}
+        )
+        assert answer.status_code == 200, answer.text
+        assert set(answer.json()) == FIGURES
+
+
+@pytest.mark.req("EF-UX-006")
 def test_add_estimate_from_a_number_is_never_larger_than_everything(
     monkeypatch: pytest.MonkeyPatch, settings: Settings
 ) -> None:

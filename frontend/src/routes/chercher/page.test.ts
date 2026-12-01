@@ -149,6 +149,26 @@ describe('Search screen, administrator', () => {
   });
 
   // req: EF-UX-011
+  it('names a result by its title first, then its source and its format, in French', async () => {
+    const suwayomi = { ...asked()[0], source_key: 'suwayomi', name: 'Suwayomi (connected service)', format: 'file' };
+    answerSearch(() =>
+      HttpResponse.json(
+        federated({
+          items: [group('G9', 'Series Alpha', [edition('suwayomi', '/series-alpha', 'Series Alpha', 'file')])],
+          searched_in: [suwayomi]
+        })
+      )
+    );
+    render(Page);
+    await search('Series Alpha');
+    const row = within(await screen.findByTestId('search-result')).getByRole('listitem');
+    expect(row).toHaveTextContent('Series Alpha');
+    expect(row).toHaveTextContent('via Suwayomi');
+    expect(row).not.toHaveTextContent('connected service');
+    expect(row).toHaveTextContent('Fichier');
+  });
+
+  // req: EF-UX-006
   it('test_search_screen_lists_searched_in_and_request', async () => {
     answerSearch(() => HttpResponse.json(empty()));
     answerRequests(() => HttpResponse.json(requested({ title: 'zzz introuvable' }), { status: 201 }));

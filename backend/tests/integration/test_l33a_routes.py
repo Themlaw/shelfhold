@@ -66,8 +66,12 @@ def test_targets_list_names_each_server_and_what_it_keeps_apart(fx: Fixture) -> 
     # the readers screen adds what is not secret (address, account, expiry, folders), never a key
     assert set(items["kavita-main"]) == {
         "id", "name", "kind", "partitioning", "url", "account", "key_expires_at",
-        "waiting_state", "version", "roots", "shelves",
+        "waiting_state", "version", "roots", "shelves", "shelf_books", "unshelved_books",
     }  # fmt: skip
+    # what each linked shelf holds, and the books on none, come as counts (nothing else about them)
+    assert set(items["kavita-main"]["shelf_books"]) == set(items["kavita-main"]["shelves"])
+    assert all(isinstance(n, int) for n in items["kavita-main"]["shelf_books"].values())
+    assert isinstance(items["kavita-main"]["unshelved_books"], int)
     assert "api_key" not in done.text and "password" not in done.text
 
 

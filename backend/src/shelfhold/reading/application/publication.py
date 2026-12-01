@@ -330,6 +330,17 @@ class PublicationService:
             package=self._access.url(issued.token, listing.package) if listing.package else None,
         )
 
+    def readable_scope(self, *, user_id: str, carrier_type: str, carrier_id: str) -> Scope:
+        """What the profile may do with the book, in one cheap look: `full` or `excerpt`. Nothing
+        is opened and no ticket is made (the sheet of a book asks it to name its verb, and must
+        not wait for an archive). Same refusals as `publication`: `UnknownCarrierError`,
+        `NoReadableCopyError`."""
+        carrier_type, carrier_id = self.choose(user_id, carrier_type, carrier_id)
+        resolved = self._access.resolve(user_id, carrier_type, carrier_id)
+        if resolved.format not in _READ_FORMATS:
+            raise NoReadableCopyError
+        return "full" if resolved.full_allowed else "excerpt"
+
     def _describe(
         self, content_id: str
     ) -> tuple[str, str | None, str | None, str | None, str, str]:

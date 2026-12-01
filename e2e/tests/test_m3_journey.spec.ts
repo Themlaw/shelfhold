@@ -158,18 +158,15 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await run.click(page.getByLabel("J'ai compris", { exact: false }), 'accept the admin key', 'decision');
   await run.click(page.getByRole('button', { name: 'Connecter Kavita' }), 'connect Kavita', 'decision');
   // once connected, the screen opens the sheet of the new reader, where the shelf linked to it is
-  // made (`shelf create --target --subpath`): "Livres" in the folder "livres", for adults
+  // chosen: the instance already holds its proposed shelves, "Livres" is offered in the folder
+  // "Livres", and one click links it (`shelf create --target --subpath`, the shelf kept as it is)
   await expect(page).toHaveURL(/\/reglages\/destinations\/(?!ajouter)[^/?]+$/);
   await run.click(
-    page.getByRole('button', { name: "Créer l'étagère et la lier à Kavita" }),
-    'create the shelf linked to Kavita',
+    page.getByRole('button', { name: 'Lier cette étagère' }),
+    'link the shelf of the books to Kavita',
     'decision'
   );
-  await expect(page.getByText('Étagère créée et liée à Kavita.')).toBeVisible();
-
-  // then the shelves Shelfhold proposes (the existing "Livres" keeps its link and becomes the
-  // default of the books): the getting-started list offers them only while no shelf exists
-  await run.post(page, '/api/v1/shelves/precreate', { adopted: [] }, 'create the shelves');
+  await expect(page.getByText('Étagère liée : ses livres seront envoyés vers ce lecteur.')).toBeVisible();
 
   // the first book is asked for from the search, by its source and its number
   await run.post(page, '/api/v1/acquire', { source_key: 'gutenberg', remote_id: FIRST_BOOK.id }, 'launch the first book');

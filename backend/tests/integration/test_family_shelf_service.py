@@ -10,6 +10,7 @@ from shelfhold.config import Settings
 from shelfhold.export.application.shelves import ShelfService
 from shelfhold.export.domain.bindings import (
     ShelfCeilingError,
+    ShelfNameTakenError,
     UnpartitionedDestinationError,
 )
 from shelfhold.headless.actor import Actor
@@ -58,6 +59,8 @@ def test_family_shelf_created_with_its_ceiling_hold_default_and_audit() -> None:
         assert held is False
         with pytest.raises(ShelfCeilingError):
             service.create_shelf(name="Odd", phrase="odd", max_age_rating=7)
+        with pytest.raises(ShelfNameTakenError):
+            service.create_shelf(name="Famille", phrase="again", max_age_rating=13)
         assert len(audited(env.engine, "shelf.create")) == 2  # nothing stored for the refusal
 
 
@@ -181,6 +184,11 @@ def test_family_shelf_routes_are_reserved_audited_and_refuse_keys(
             "/api/v1/shelves", json={"name": "X", "phrase": "x", "max_age_rating": 7}
         )
         assert refused.status_code == 422 and refused.json()["code"] == "shelf.ceiling_invalid"
+        twice = api.post(
+            "/api/v1/shelves",
+            json={"name": "Famille", "phrase": "Encore", "max_age_rating": 13},
+        )  # a name already taken is a readable 409, not an internal error
+        assert twice.status_code == 409 and twice.json()["code"] == "shelf.name_taken"
         lowered = api.post(f"/api/v1/shelves/{shelf_id}/max-age", json={"max_age_rating": 10})
         assert lowered.status_code == 200, lowered.text
         assert lowered.json()["withdrawals"] == []

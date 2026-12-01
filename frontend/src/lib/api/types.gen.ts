@@ -5847,6 +5847,16 @@ export type RatedOut = {
 };
 
 /**
+ * ReadAccessOut
+ */
+export type ReadAccessOut = {
+    /**
+     * Scope
+     */
+    scope: 'full' | 'excerpt';
+};
+
+/**
  * ReadMarkOut
  *
  * One read mark as the screen that undoes them shows it: whose it is, and the Unit it
@@ -8610,9 +8620,19 @@ export type TargetOut = {
      */
     roots?: Array<TargetRootOut>;
     /**
+     * Shelf Books
+     */
+    shelf_books?: {
+        [key: string]: number;
+    };
+    /**
      * Shelves
      */
     shelves?: Array<string>;
+    /**
+     * Unshelved Books
+     */
+    unshelved_books?: number;
     /**
      * Url
      */
@@ -10951,6 +10971,56 @@ export type ReaderPutSettingsResponses = {
 };
 
 export type ReaderPutSettingsResponse = ReaderPutSettingsResponses[keyof ReaderPutSettingsResponses];
+
+export type ReaderAccessData = {
+    body?: never;
+    path: {
+        /**
+         * Carrier Type
+         */
+        carrier_type: string;
+        /**
+         * Carrier Id
+         */
+        carrier_id: string;
+    };
+    query?: never;
+    url: '/api/reader/{carrier_type}/{carrier_id}/access';
+};
+
+export type ReaderAccessErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * not-found
+     */
+    404: unknown;
+    /**
+     * not-readable
+     */
+    409: unknown;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ReaderAccessError = ReaderAccessErrors[keyof ReaderAccessErrors];
+
+export type ReaderAccessResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReadAccessOut;
+};
+
+export type ReaderAccessResponse = ReaderAccessResponses[keyof ReaderAccessResponses];
 
 export type ReaderPositionData = {
     body?: never;

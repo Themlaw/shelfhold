@@ -11,6 +11,9 @@ Two anonymous routes, both closed by the facts of the instance and not by a sess
   nothing once an administrator exists, from the wizard or from the host command.
 """
 
+from collections.abc import Callable
+
+import structlog
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, SecretStr
@@ -30,6 +33,8 @@ from shelfhold.interfaces.http_api.ratelimit import client_ip_of
 
 __all__ = ["build_bootstrap_router"]
 
+_log = structlog.get_logger(__name__)
+
 
 class SetupStatusOut(BaseModel):
     needs_admin: bool
@@ -44,7 +49,9 @@ class FirstAdminIn(BaseModel):
 
 
 def build_bootstrap_router(
-    setup_token: SecretStr | None, setup_code: SetupCode | None = None
+    setup_token: SecretStr | None,
+    setup_code: SetupCode | None = None,
+    after_first_admin: Callable[[], None] | None = None,
 ) -> APIRouter:
     router = APIRouter()
     composed = setup_token.get_secret_value() if setup_token is not None else None
@@ -94,6 +101,11 @@ def build_bootstrap_router(
         except ValueError as error:  # a name or a password that is not one: nothing was made
             raise ProblemError("profile_refused", extensions={"reason": str(error)}) from None
         code.clear()  # spent with the account it made
+        if after_first_admin is not None:
+            try:
+                after_first_admin()  # the shelves a new instance starts with: a help, never a gate
+            except Exception:
+                _log.warning("setup.starting_shelves_failed")
         response = JSONResponse({"csrf_token": issued.csrf_secret}, status_code=201)
         set_session_cookies(response, names, issued)
         return response

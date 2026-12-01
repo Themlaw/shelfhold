@@ -15,7 +15,21 @@
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import ProblemAlert from '#lib/ui/molecules/ProblemAlert.svelte';
 
-  let { shelves, readerName, shelfHref }: { shelves: readonly string[]; readerName: string; shelfHref: string } = $props();
+  let {
+    shelves,
+    readerName,
+    shelfHref,
+    shelfBooks = {},
+    unshelved = 0
+  }: {
+    shelves: readonly string[];
+    readerName: string;
+    shelfHref: string;
+    /** how many books each linked shelf holds (by name) */
+    shelfBooks?: Record<string, number>;
+    /** books on no shelf: they leave for no reader until they are shelved */
+    unshelved?: number;
+  } = $props();
 
   let sent = $state<number | null>(null);
   let waiting = $state(0);
@@ -80,6 +94,10 @@
     await sendNow();
   }
 
+  // the linked shelves hold nothing: that, not a fault of the reader, is why nothing leaves
+  const emptyShelves = $derived(shelves.filter((name) => shelfBooks[name] === 0));
+  const allEmpty = $derived(shelves.length > 0 && emptyShelves.length === shelves.length);
+
   const phase = $derived(shelves.length === 0 ? 'no_shelf' : (sent ?? 0) > 0 || waiting > 0 ? 'sent' : 'none_yet');
 </script>
 
@@ -91,6 +109,17 @@
       <Alert tone="info" title={t('readers.delivery.no_shelf', { reader: readerName })}>
         <p>{t('readers.delivery.no_shelf_next')}</p>
         {#snippet actions()}<Button href={shelfHref} size="sm" icon="books">{t('readers.delivery.link_shelf')}</Button>{/snippet}
+      </Alert>
+    {:else if allEmpty && phase !== 'sent'}
+      <Alert tone="warning" title={t('readers.delivery.shelf_empty', { count: emptyShelves.length, names: emptyShelves.join(', ') })}>
+        <p>{unshelved > 0 ? t('readers.delivery.shelf_empty_unshelved', { count: unshelved }) : t('readers.delivery.shelf_empty_import')}</p>
+        {#snippet actions()}
+          {#if unshelved > 0}
+            <Button href="/a-ranger" size="sm" variant="primary" icon="books">{t('readers.delivery.go_shelve')}</Button>
+          {:else}
+            <Button href="/import" size="sm" icon="plus">{t('readers.delivery.go_import')}</Button>
+          {/if}
+        {/snippet}
       </Alert>
     {:else if phase === 'sent'}
       <p role="status">{t('readers.delivery.sent', { sent: formatNumber(sent ?? 0), waiting: formatNumber(waiting) })}</p>
@@ -108,6 +137,8 @@
         <p role="status" data-testid="delivery-result">
           {#if result.kind === 'sent'}
             {t('readers.delivery.result_sent', { count: result.count })}
+          {:else if allEmpty}
+            {t('readers.delivery.result_shelf_empty', { count: emptyShelves.length, names: emptyShelves.join(', ') })}
           {:else if result.kind === 'nothing_empty'}
             {t('readers.delivery.result_empty')}
           {:else}

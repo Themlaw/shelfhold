@@ -278,6 +278,17 @@ describe('sign out (EF-USR-021)', () => {
     }
   });
 
+  // req: EF-UX-005
+  it('« Mes demandes » is one entry of the side navigation and none of the account menu', async () => {
+    const user = userEvent.setup();
+    shell(ADMIN, { name: 'Camille', role: 'admin' });
+    expect(contents().filter((label) => label === 'Mes demandes')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /^Compte de Camille/ }));
+    await menuItem('menuitem', 'Se déconnecter');
+    const entries = screen.queryAllByRole('menuitem', { hidden: true }).map((e) => e.textContent?.trim());
+    expect(entries).not.toContain('Mes demandes');
+  });
+
   // req: EF-USR-022
   it('calls the logout route with the CSRF token, then loads the sign-in page of the server', async () => {
     let csrf: string | null = null;

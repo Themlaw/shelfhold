@@ -38,6 +38,7 @@
   let textFilter = $state('');
   let editionAge = $state<Record<string, Age | null>>({});
   let message = $state('');
+  let rated = $state(false); // something was rated here: the next step is to shelve it
   let failed = $state(false);
   let chosen = $state<Record<string, Age | null>>({});
   let plan = $state<WithdrawalOut[]>([]);
@@ -59,6 +60,7 @@
   function say(text: string, bad = false): void {
     message = text;
     failed = bad;
+    if (!bad) rated = true;
   }
 
   /** Run an action; a stale password asks for it in place and runs the action again after. */
@@ -177,6 +179,15 @@
         />
       {/if}
 
+      {#if rated}
+        <Alert tone="info" title={t('toRate.next_shelve')}>
+          <p>{t('toRate.next_shelve_body')}</p>
+          {#snippet actions()}
+            <Button href="/a-ranger" variant="primary" size="sm">{t('toRate.next_shelve_action')}</Button>
+          {/snippet}
+        </Alert>
+      {/if}
+
       {#if plan.length > 0}
         <section aria-labelledby="plan-title" class="panel plan">
           <h2 id="plan-title">{t('toRate.plan_title', { count: plan.length })}</h2>
@@ -290,7 +301,10 @@
           items={shown}
           stateFilter={stateFilter}
           textFilter={textFilter}
-          onchanged={() => load()}
+          onchanged={() => {
+            rated = true;
+            void load();
+          }}
         />
       {/if}
     </div>

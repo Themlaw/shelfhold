@@ -65,7 +65,9 @@ describe('Changer de mot de passe', () => {
     expect(screen.getByText(/liseuses et clés d’accès restent valides/)).toBeInTheDocument();
     expect(body).toEqual({ current_password: 'old-password-1', new_password: 'brand-new-password' });
     expect(csrf).toBe('tok123');
-    expect(screen.getByLabelText(/^Mot de passe actuel/)).toHaveValue(''); // nothing left in the form
+    // the form gives way to the success and the way back: nothing is left to type in
+    expect(screen.queryByLabelText(/^Mot de passe actuel/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Retour à mon compte' })).toHaveAttribute('href', '/compte');
   });
 
   // req: EF-USR-021

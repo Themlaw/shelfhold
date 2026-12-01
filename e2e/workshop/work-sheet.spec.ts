@@ -47,15 +47,7 @@ for (const role of ['admin', 'member', 'child'] as const) {
 test('test_work_sheet_readable', async ({ page }) => {
   await signInAs(page, 'member');
   await page.route(`**/api/v1/works/${WORK}`, (route) => route.fulfill({ json: sheet() }));
-  await page.route('**/api/reader/unit/*/publication*', (route) =>
-    route.fulfill({
-      json: {
-        carrier_id: 'C1', carrier_type: 'content', expires_at: '2099-01-01T00:00:00Z', kind: 'pages', language: 'fr',
-        number: '1', package: null, pages: [{ index: 0, href: '/content/T/p1.jpg', media_type: 'image/jpeg' }],
-        reading_direction: 'ltr', scope: 'full', spine: [], title: 'Les Fables'
-      }
-    })
-  );
+  await page.route('**/api/reader/unit/*/access', (route) => route.fulfill({ json: { scope: 'full' } }));
   await page.goto(`/oeuvre/${WORK}`);
   const read = page.getByRole('link', { name: 'Lire' });
   await expect(read).toHaveAttribute('href', `/lire/unit/${UNIT}?from=${WORK}`);

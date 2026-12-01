@@ -66,6 +66,23 @@ describe('Reader sheet', () => {
   });
 
   // req: EF-UX-001
+  it('says why nothing leaves when the linked shelf holds no book, with the way to shelve them', async () => {
+    serve([target({ shelves: ['Adultes'], shelf_books: { Adultes: 0 }, unshelved_books: 12 })], [], {
+      units_exported: 0, arrivals_pending: 0, human_interventions: {}
+    });
+    const first = render(Page);
+    expect(await screen.findByText(/Aucun livre n’est rangé sur l’étagère « Adultes »/)).toBeInTheDocument();
+    expect(screen.getByText(/12 livres attendent d’être rangés/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ranger mes livres' })).toHaveAttribute('href', '/a-ranger');
+    first.unmount();
+    serve([target({ shelves: ['Adultes'], shelf_books: { Adultes: 0 }, unshelved_books: 0 })], [], {
+      units_exported: 0, arrivals_pending: 0, human_interventions: {}
+    });
+    render(Page);
+    expect(await screen.findByRole('link', { name: 'Importer des livres' })).toHaveAttribute('href', '/import');
+  });
+
+  // req: EF-UX-001
   it('counts what was sent, and says to link a shelf when none is', async () => {
     serve([target()], [], { units_exported: 3, arrivals_pending: 1, human_interventions: {} });
     const first = render(Page);
@@ -75,6 +92,29 @@ describe('Reader sheet', () => {
     render(Page);
     expect(await screen.findByText(/Aucune étagère n'est liée à Kavita/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lier une étagère' })).toHaveAttribute('href', '#shelf-h');
+  });
+
+  // req: EF-UX-001
+  it('offers the proposed « Livres » shelf as the one to link, ready for one click, when the instance holds it', async () => {
+    shelves = [
+      { id: 'S1', name: 'Manga' },
+      { id: 'S2', name: 'Livres' }
+    ];
+    let body: unknown = null;
+    serve([target({ shelves: [] })]);
+    server.use(
+      http.post(`${BASE}/api/v1/setup/shelf`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ shelf_id: 'S2', destination_id: 'D1', created: false }, { status: 201 });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    expect(await screen.findByLabelText('Étagère à lier')).toHaveValue('Livres');
+    await user.click(screen.getByRole('button', { name: 'Lier cette étagère' }));
+    expect(await screen.findByText(/Étagère liée/)).toBeInTheDocument();
+    expect(body).toEqual({ name: 'Livres', target: 'kavita', max_age: 'keep', subpath: 'Livres' });
+    shelves = [];
   });
 
   // req: EF-UX-001

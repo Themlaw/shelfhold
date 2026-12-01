@@ -121,6 +121,9 @@
                   {t(step.buttonKey)}
                 </Button>
               {/if}
+              {#if step.id === 'shelves' || step.id === 'profiles'}
+                <Button href="/a-ranger" variant="secondary" size="sm">{t('setup.shelve_all')}</Button>
+              {/if}
               {#if QUICK.includes(step.id) && step.state !== 'done'}
                 <Button
                   variant="secondary"

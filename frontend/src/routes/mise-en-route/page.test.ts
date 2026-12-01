@@ -55,8 +55,11 @@ describe('Mise en route', () => {
       keyring: '/reglages/securite'
     };
     for (const [id, href] of Object.entries(where)) {
-      expect(within(step(id)).getByRole('link')).toHaveAttribute('href', href);
+      expect(within(step(id)).getAllByRole('link')[0]).toHaveAttribute('href', href);
     }
+    // the way to the page that files every book at once, from the steps that lead to a child's library
+    expect(within(step('shelves')).getByRole('link', { name: 'Tout ranger' })).toHaveAttribute('href', '/a-ranger');
+    expect(within(step('profiles')).getByRole('link', { name: 'Tout ranger' })).toHaveAttribute('href', '/a-ranger');
   });
 
   // req: EF-UX-001
