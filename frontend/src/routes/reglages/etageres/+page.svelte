@@ -75,9 +75,12 @@
   // What a profile sees in Shelfhold: every shelf whose `allowed_profiles` is empty or names it,
   // each book by its own age (a child: by her ceiling). The age ceiling of the shelf is a rule of
   // the export to the reader (the family or the adult library of Kavita), not a rule of the screen.
-  let profileNames = $state<Record<string, string> | null>(null); // null: not read yet
-  const viewers = (shelf: Shelf): string[] =>
-    (shelf.allowed_profiles ?? []).map((id) => profileNames?.[id]).filter((name) => name !== undefined);
+  // `allowed_profiles` only narrows the CHILDREN: an adult (admin or member) sees every shelf.
+  let profiles = $state<{ id: string; name: string; role: string }[] | null>(null); // null: not read yet
+  const childNames = (shelf: Shelf): string[] =>
+    (profiles ?? [])
+      .filter((p) => p.role === 'child' && (shelf.allowed_profiles ?? []).includes(p.id))
+      .map((p) => p.name);
   // The audience of a shelf in the reader: below 18+ the shelf is a family one, anything else an
   // adult one.
   const isFamily = (shelf: Shelf) => shelf.max_age_rating !== null && shelf.max_age_rating < 18;
@@ -123,7 +126,7 @@
     for (const d of destinations) if ((d.flagged_names ?? 0) > 0) void fetchPreview(d);
     // the names of the profiles: a shelf lists who it is open to; without them the screen still works
     const profilesAnswer = await listProfiles({ throwOnError: false }).catch(() => null);
-    profileNames = Object.fromEntries((profilesAnswer?.data?.items ?? []).map((p) => [p.id, p.username]));
+    profiles = (profilesAnswer?.data?.items ?? []).map((p) => ({ id: p.id, name: p.username, role: p.role }));
   }
 
   /** The names of the template as it stands in the fields; a late answer never replaces a later one. */
@@ -242,12 +245,12 @@
                 <td>
                   {#if (shelf.allowed_profiles ?? []).length === 0}
                     {t('shelves.audience.everyone')}
-                  {:else if profileNames === null}
+                  {:else if profiles === null}
                     …
-                  {:else if viewers(shelf).length === 0}
-                    {t('shelves.audience.listed_n', { count: shelf.allowed_profiles.length })}
+                  {:else if childNames(shelf).length === 0}
+                    {t('shelves.audience.adults_only')}
                   {:else}
-                    {t('shelves.audience.listed', { names: viewers(shelf).join(', ') })}
+                    {t('shelves.audience.adults_and', { names: childNames(shelf).join(', ') })}
                   {/if}
                   <span class="muted">{t(family ? 'shelves.audience.reader_family' : 'shelves.audience.reader_adult')}</span>
                 </td>

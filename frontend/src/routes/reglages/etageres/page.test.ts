@@ -595,7 +595,8 @@ describe("Étagères", () => {
         HttpResponse.json({
           items: [
             { id: "01JSHLF000000000000000000A", name: "Manga", max_age_rating: null, allowed_profiles: [] },
-            { id: FAMILY, name: "Famille", max_age_rating: 12, allowed_profiles: ["P-ALEX"] },
+            { id: FAMILY, name: "Famille", max_age_rating: 12, allowed_profiles: ["P-ALEX", "P-LEA"] },
+            { id: "01JSHLF000000000000000000B", name: "Salon", max_age_rating: null, allowed_profiles: ["P-ALEX"] },
           ],
           since: "v1",
           removed: [],
@@ -603,7 +604,10 @@ describe("Étagères", () => {
       ),
       http.get(`${BASE}/api/v1/profiles`, () =>
         HttpResponse.json({
-          items: [{ id: "P-ALEX", username: "alex", role: "member" }],
+          items: [
+            { id: "P-ALEX", username: "alex", role: "member" },
+            { id: "P-LEA", username: "léa", role: "child" },
+          ],
         }),
       ),
       http.get(`${BASE}/api/v1/destinations`, () =>
@@ -611,6 +615,9 @@ describe("Étagères", () => {
       ),
       http.get(`${BASE}/api/v1/targets`, () => HttpResponse.json({ items: [] })),
       http.get(`${BASE}/api/v1/shelves/01JSHLF000000000000000000A/destinations`, () =>
+        HttpResponse.json({ destinations: [] }),
+      ),
+      http.get(`${BASE}/api/v1/shelves/01JSHLF000000000000000000B/destinations`, () =>
         HttpResponse.json({ destinations: [] }),
       ),
       http.get(`${BASE}/api/v1/shelves/${FAMILY}/destinations`, () =>
@@ -624,7 +631,7 @@ describe("Étagères", () => {
     ).toBeInTheDocument();
     await within(who).findByText("Manga"); // the table is there once the shelves are read
     const rows = within(who).getAllByRole("row");
-    expect(rows).toHaveLength(3); // the header, then one row per shelf
+    expect(rows).toHaveLength(4); // the header, then one row per shelf
     expect(within(rows[1]!).getByText("Manga")).toBeInTheDocument();
     expect(within(rows[1]!).getByText("Aucun plafond")).toBeInTheDocument();
     // what Shelfhold shows is the open profiles, not the age rule of the export to the reader
@@ -636,7 +643,15 @@ describe("Étagères", () => {
     expect(within(rows[1]!).getByText("Dans Kavita : adultes seulement")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("Famille")).toBeInTheDocument();
     expect(within(rows[2]!).getByText("12+")).toBeInTheDocument();
-    expect(await within(rows[2]!).findByText("Seulement : alex")).toBeInTheDocument();
+    // an adult sees every shelf: the list only narrows the children
+    expect(
+      await within(rows[2]!).findByText(
+        "Tous les adultes ; parmi les enfants, seulement : léa (selon l’âge de chaque livre)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(rows[3]!).getByText("Tous les adultes ; aucun enfant"),
+    ).toBeInTheDocument();
     expect(within(rows[2]!).getByText("Dans Kavita : bibliothèque famille")).toBeInTheDocument();
     // the destinations, servers and naming stay folded under « Réglages avancés »
     const advanced = screen.getByText("Réglages avancés").closest("details");
