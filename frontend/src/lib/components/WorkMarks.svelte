@@ -1,10 +1,11 @@
 <script lang="ts">
   // « Favori » and « Suivre » on the sheet of a book (EF-USR-007): two marks the profile keeps for
-  // herself, one per profile (the other profiles are not touched). The server decides whether the
+  // herself, one per profile (the other profiles are not touched). A child reads them in her words:
+  // she « keeps » a series (« Garder cette série »), the same mark under a word she knows. The server decides whether the
   // book may be marked at all: one it may not see is the same answer as one that does not exist, so
   // nothing is shown while the marks have not been read.
   import { getState, putState } from '#lib/api/index.ts';
-  import { t, type MessageKey } from '#lib/i18n/index.ts';
+  import { t, tFor, type MessageKey } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import { notify } from '#lib/ui/toast.svelte.ts';
@@ -47,8 +48,8 @@
       else {
         marks = { favorite: data.favorite, followed: data.followed };
         // the button changed its words; the notice says it aloud too, and where the mark went
-        const done = which === 'favorite' ? (marks.favorite ? 'work.favorite_done' : 'work.favorite_gone') : marks.followed ? word('work.follow_done') : word('work.follow_gone');
-        notify({ title: t(done), action: { label: t('work.marks_see'), href: '/favoris' } });
+        const done: MessageKey = which === 'favorite' ? (marks.favorite ? 'work.favorite_done' : 'work.favorite_gone') : marks.followed ? word('work.follow_done') : word('work.follow_gone');
+        notify({ title: tFor(child, done), action: { label: t('work.marks_see'), href: '/favoris' } });
       }
     } catch {
       failed = true;
@@ -75,10 +76,10 @@
         loading={busy === 'followed'}
         onclick={() => void toggle('followed')}
       >
-        {marks.followed ? t(word('work.follow_remove')) : t(word('work.follow_add'))}
+        {marks.followed ? tFor(child, word('work.follow_remove')) : tFor(child, word('work.follow_add'))}
       </Button>
     </div>
-    <p class="marks__hint">{t(word('work.follow_hint'))}</p>
+    <p class="marks__hint">{tFor(child, word('work.follow_hint'))}</p>
     {#if failed}
       <Alert tone="danger" title={child ? t('work.marks_failed_child') : t('work.marks_failed')} live="assertive" />
     {/if}

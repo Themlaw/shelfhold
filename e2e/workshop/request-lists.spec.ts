@@ -91,7 +91,9 @@ test('test_a_list_of_another_profile_is_the_same_not_found', async ({ page, cont
   const same = await page.request.get(`/api/v1/request-lists/${mine}`);
   const invented = await page.request.get('/api/v1/request-lists/01JZZZZZZZZZZZZZZZZZZZZZZZ');
   expect([same.status(), invented.status()]).toEqual([403, 403]); // a child reads no batch at all
+  // the screen of the approvals is the parents': a child who types its address is told so, and the
+  // screen (and the list) is not even asked for (r3)
   await page.goto(`/a-approuver/liste/${mine}`);
-  await page.getByRole('alert').first().waitFor();
+  await page.getByRole('heading', { name: 'Cette page est pour les parents' }).waitFor();
   expect(await page.locator('main').innerText()).not.toContain('Un titre secret du membre');
 });

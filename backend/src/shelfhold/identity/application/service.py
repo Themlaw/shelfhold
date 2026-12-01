@@ -955,8 +955,18 @@ class LocalAuth:
         self._require_admin(principal)
         return self._live(self._store.live_sessions(now=self.now()))
 
+    def _refuse_child_sessions(self, principal: Principal) -> None:
+        """A child does not close sessions, not even her own: one tap on the wrong row signs her
+        out of the tablet she reads on, and a parent is the one who ends a session for her (the
+        administrator's list of every session). Signing out of the device in hand stays hers.
+        The role is the database's, not the one the session was opened with."""
+        current = self._store.profile(principal.user_id)
+        if principal.role == "child" or (current is not None and current.role == "child"):
+            raise NotAllowedError
+
     def session_revoke(self, principal: Principal, session_id: str) -> None:
         """Close one session of the caller's own; another profile's is `UnknownSessionError`."""
+        self._refuse_child_sessions(principal)
         if not self._store.revoke_session_of(principal.user_id, session_id, now=self.now()):
             raise UnknownSessionError
         self._audit("auth.session_revoked", principal, target=session_id)
@@ -964,6 +974,7 @@ class LocalAuth:
     def sessions_revoke_others(self, principal: Principal) -> int:
         """Close the caller's own live sessions but the one in use; one audit line for each
         session closed, none when nothing was."""
+        self._refuse_child_sessions(principal)
         closed = 0
         for view in self.sessions_list(principal):
             if view.id == principal.session_id:

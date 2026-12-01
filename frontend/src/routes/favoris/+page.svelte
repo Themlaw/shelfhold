@@ -6,7 +6,7 @@
   import { onMount } from 'svelte';
   import { listState, workSheet } from '#lib/api/index.ts';
   import type { WorkSheetOut } from '#lib/api/types.gen.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t, tFor } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import { coverKind } from '#lib/ui/atoms/cover.ts';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
@@ -62,15 +62,15 @@
 </script>
 
 <svelte:head>
-  <title>{t('marks.title')}</title>
+  <title>{tFor(child, 'marks.title')}</title>
 </svelte:head>
 
 <main class="page">
-  <PageHead title={t('marks.title')} lede={child ? t('marks.lede_child') : t('marks.lede')} />
+  <PageHead title={tFor(child, 'marks.title')} lede={child ? t('marks.lede_child') : t('marks.lede')} />
 
   {#if !loaded}
     <div aria-busy="true">
-      <p class="visually-hidden" role="status">{t('marks.loading')}</p>
+      <p class="visually-hidden" role="status">{tFor(child, 'marks.loading')}</p>
       <Skeleton /><Skeleton short />
     </div>
   {:else if problem}
@@ -81,7 +81,7 @@
       {#snippet actions()}<Button href="/bibliotheque" icon="books">{t('marks.empty_action')}</Button>{/snippet}
     </EmptyState>
   {:else}
-    {#each [{ id: 'favorites', title: t('marks.favorites'), hint: t('marks.favorites_hint'), items: favorites }, { id: 'followed', title: t('marks.followed'), hint: t('marks.followed_hint'), items: followed }] as group (group.id)}
+    {#each [{ id: 'favorites', title: t('marks.favorites'), hint: t('marks.favorites_hint'), items: favorites }, { id: 'followed', title: tFor(child, 'marks.followed'), hint: tFor(child, 'marks.followed_hint'), items: followed }] as group (group.id)}
       {#if group.items.length > 0}
         <section class="section" aria-labelledby="marks-{group.id}">
           <div class="section-head">

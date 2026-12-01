@@ -32,6 +32,16 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Saved selections screen', () => {
+  // req: EF-BIB-017, EF-USR-006
+  it('speaks to a child in her words: her saved searches, « tu », no « sélection »', async () => {
+    server.use(http.get(`${BASE}/api/v1/selections`, () => HttpResponse.json({ items: [] })));
+    render(Page, { data: { user: { role: 'child' } } });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mes recherches gardées' })).toBeInTheDocument();
+    expect(await screen.findByText('Tu n’as encore gardé aucune recherche. Crée la première plus bas.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Garder cette recherche' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/[Ss]élection|[Vv]ous|Créez/);
+  });
+
   // req: EF-BIB-017
   it('test_saved_selections', async () => {
     const user = userEvent.setup();

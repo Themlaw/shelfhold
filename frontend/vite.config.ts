@@ -33,6 +33,7 @@ export default defineConfig({
           globPatterns: [
             'client/_app/immutable/**/*.{js,css}',
             'client/*.webmanifest',
+            'client/boot.css', // the first sight of the page, before the scripts (src/app.html)
             'client/icons/*.png',
             'client/fonts/*.woff2' // the fonts of the interface: the shell reads the same offline
           ],

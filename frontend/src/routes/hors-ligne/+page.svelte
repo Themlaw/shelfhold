@@ -5,7 +5,7 @@
   // another, is read again without a reload. Titles are inserted as text.
   import { onMount } from 'svelte';
   import { formatBytes } from '#lib/bytes.ts';
-  import { formatDate, t } from '#lib/i18n/index.ts';
+  import { formatDate, t, tFor } from '#lib/i18n/index.ts';
   import { offlineStore, onOfflineChanged } from '#lib/offline/runtime.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import type { CopyMeta } from '#lib/offline/store.ts';
@@ -74,12 +74,12 @@
   });
 </script>
 
-<svelte:head><title>{t('offline.library')}</title></svelte:head>
+<svelte:head><title>{tFor(child, 'offline.library')}</title></svelte:head>
 
 <main class="page">
   <PageHead
-    title={t('offline.library')}
-    lede={t('offline.lead')}
+    title={tFor(child, 'offline.library')}
+    lede={tFor(child, 'offline.lead')}
     folio={loaded && !failed && copies.length > 0 ? t('offline.copy_count', { count: copies.length }) : undefined}
   />
 

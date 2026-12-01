@@ -114,6 +114,46 @@ const PLACES: Record<PlaceId, Place> = {
   account: { id: 'account', href: '/compte', labelKey: 'nav.account', icon: 'gear' }
 };
 
+/** The places whose name a child reads in other words. */
+const CHILD_LABELS: Partial<Record<PlaceId, MessageKey>> = {
+  marks: 'nav.marks_child',
+  offline: 'nav.offline_child'
+};
+
+// The screens of the grown-ups (the administration, the household, the devices): a child who types
+// their address is told, in her words, that the page is for the parents, and the screen is not
+// drawn (it would only ask the server things it refuses her). The server refuses every route behind
+// them to a child in any case (backend `test_child_surfaces.py`): this is the words, not the lock.
+// Under `/reglages`, her own two (the appearance, the notifications) stay hers, and so does the hub
+// that leads to them.
+const ADULT_SCREENS = [
+  '/import',
+  '/mise-en-route',
+  '/sante',
+  '/a-classer',
+  '/a-ranger',
+  '/a-approuver',
+  '/corbeille',
+  '/sources',
+  '/appareils',
+  '/activite/file',
+  '/activite/historique',
+  '/compte/passkeys',
+  '/compte/sessions',
+  '/reglages/'
+] as const;
+const CHILD_SETTINGS = ['/reglages/apparence', '/reglages/notifications'] as const;
+
+const under = (pathname: string, prefix: string): boolean =>
+  prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/** Whether `pathname` is a screen of the grown-ups that a child is told is not for her. */
+export function barredForChild(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (CHILD_SETTINGS.some((own) => under(path, own))) return false;
+  return ADULT_SCREENS.some((prefix) => under(path, prefix));
+}
+
 /** The address of a place of the table of contents, for a screen that points to one. */
 export const placeHref = (id: PlaceId): string => PLACES[id].href;
 
@@ -134,9 +174,15 @@ export function tableOfContents(
   const tabs = new Set(navItems(ids, lite).map((item) => item.id));
   if (tabs.size === 0) return []; // nobody signed in: no place at all
   const admin = tabs.has('settings');
-  const pick = (list: (PlaceId | false)[]): Place[] =>
-    list.filter((id): id is PlaceId => id !== false).map((id) => PLACES[id]);
   const child = role === 'child';
+  // a child reads her places in her words (« Mes favoris », « Livres sans Internet »)
+  const pick = (list: (PlaceId | false)[]): Place[] =>
+    list
+      .filter((id): id is PlaceId => id !== false)
+      .map((id) => {
+        const twin = CHILD_LABELS[id];
+        return child && twin ? { ...PLACES[id], labelKey: twin } : PLACES[id];
+      });
   const groups: PlaceGroup[] = [
     {
       id: 'read',

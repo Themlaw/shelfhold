@@ -96,8 +96,6 @@ OWN = (
     "POST /api/v1/auth/passkeys/reauth/options",
     "DELETE /api/v1/auth/passkeys/{passkey_id}",
     "GET /api/v1/auth/sessions",  # M3 L07: her own sessions, a label and dates, no catalogue data
-    "POST /api/v1/auth/sessions/revoke-others",
-    "DELETE /api/v1/auth/sessions/{session_id}",
     "POST /api/v1/auth/reauth",
     "GET /api/v1/auth/session",
     "GET /api/v1/me/preferences",
@@ -583,6 +581,10 @@ CLOSED = (
     "GET /api/v1/requests/{request_id}/proposals",
     "POST /api/v1/requests/{request_id}/proposals/{proposal_id}/accept",
     "GET /api/v1/admin/sessions",  # M3 L07: every profile's sessions are the admin's
+    # r3: a child closes no session, not even one of hers (a parent does it; signing out of the
+    # device in hand is `POST /api/v1/auth/logout`, which stays hers)
+    "POST /api/v1/auth/sessions/revoke-others",
+    "DELETE /api/v1/auth/sessions/{session_id}",
     "DELETE /api/v1/admin/sessions/{session_id}",
     "GET /api/v1/admin/recovery-kit",
     # M6 L13 (EF-INT-010): the admin's word that one tracker may be linked by one child profile;
@@ -827,6 +829,68 @@ def test_child_is_refused_on_every_closed_route(world: World) -> None:
                 failures.append((route, how, "success"))
             world.clean(response.text)
     assert not failures, failures
+
+
+# r3: the routes the screens of the grown-ups call when a child types their address (« Import »,
+# the settings hub and its administration entries, « Compte » and its sessions): the screen tells
+# her « this page is for the parents » and asks nothing, and each route refuses her in any case.
+PARENT_SCREEN_ROUTES = (
+    # « Import » (frontend `routes/import`): the folder, its scan, a tree, the regrouping, a backup
+    "GET /api/v1/imports/folder",
+    "POST /api/v1/imports/scan",
+    "POST /api/v1/imports/tree",
+    "POST /api/v1/imports/regroup",
+    "POST /api/v1/imports/tachibk",
+    "GET /api/v1/imports/tachibk/{import_id}",
+    "POST /api/v1/imports/tachibk/{import_id}/apply",
+    "GET /api/v1/profiles",
+    "GET /api/v1/to-rate",
+    # « Réglages » (frontend `routes/reglages`): the getting-started steps, the targets, the Kavita
+    # destinations of a profile
+    "GET /api/v1/setup/steps",
+    "GET /api/v1/targets",
+    "GET /api/v1/profiles/{user_id}/kavita-destinations",
+    # « Compte »: closing a session, one or all the others (her list is not even asked for)
+    "POST /api/v1/auth/sessions/revoke-others",
+    "DELETE /api/v1/auth/sessions/{session_id}",
+    "GET /api/v1/admin/sessions",
+)
+
+
+@pytest.mark.req("EF-USR-006", "ENF-SEC-010")
+def test_routes_behind_the_parents_screens_refuse_a_child(world: World) -> None:
+    """r3: what the screens no longer draw for a child is refused to her by the server too."""
+    assert set(PARENT_SCREEN_ROUTES) <= set(CLOSED)
+    failures = []
+    for route in PARENT_SCREEN_ROUTES:
+        method, path = _fill(route.replace("{user_id}", world.kid_id))
+        body: dict[str, Any] = {"json": BODIES.get(route, {})} if method != "GET" else {}
+        answer = world.kid.request(
+            method, path, headers={CSRF_HEADER: world.env.csrf(world.kid)}, **body
+        )
+        if answer.status_code != 403:
+            failures.append((route, answer.status_code))
+        world.clean(answer.text)
+    assert not failures, failures
+
+
+@pytest.mark.req("EF-USR-006", "EF-USR-011", "ENF-SEC-010")
+def test_a_child_closes_none_of_her_sessions_and_still_signs_out(world: World) -> None:
+    """r3: « Appareils connectés » and its « Fermer » buttons are gone from her screen; closing a
+    session of hers, by its id or all the others, is refused and closes nothing. Signing out of the
+    device in hand stays hers."""
+    env = world.env
+    tablet = env.other_client("10.0.0.61")
+    assert env.login("kid", client=tablet).status_code == 200
+    mine = world.kid.get("/api/v1/auth/sessions").json()["items"]
+    other = next(s["id"] for s in mine if not s["current"])
+    headers = {CSRF_HEADER: env.csrf(world.kid)}
+    assert world.kid.post("/api/v1/auth/sessions/revoke-others", headers=headers).status_code == 403
+    assert world.kid.delete(f"/api/v1/auth/sessions/{other}", headers=headers).status_code == 403
+    assert tablet.get(ME).status_code == 200
+    assert world.kid.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    assert world.kid.get(ME).status_code == 401
+    assert tablet.get(ME).status_code == 200
 
 
 MAINTENANCE_ROUTES = CLOSED[1:9]  # the eight routes of M3 L13, listed first in CLOSED

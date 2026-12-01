@@ -9,6 +9,7 @@
   import { onMount } from 'svelte';
   import { listWorks, mine as myRequests, queue as approvalQueue, readerContinue } from '#lib/api/index.ts';
   import type { ContinueItemOut, QueueItemOut, RequestOut, WorkItemOut } from '#lib/api/types.gen.ts';
+  import { chapterLabel } from '#lib/chapters.ts';
   import HealthStatus from '#lib/components/HealthStatus.svelte';
   import RequestItem from '#lib/components/RequestItem.svelte';
   import { formatDate, formatNumber, formatPercent, formatRelative, hasMessage, t } from '#lib/i18n/index.ts';
@@ -164,7 +165,7 @@
           <h2 class="hero__kicker" id="continue-title">{child ? t('home.hero_child') : t('home.hero')}</h2>
           <p class="hero__title">{hero.title}</p>
           {#if heroWork?.author}<p class="hero__by">{heroWork.author}</p>{/if}
-          {#if hero.unit_title}<p class="hero__unit">{hero.unit_title}</p>{/if}
+          {#if hero.unit_title}<p class="hero__unit">{chapterLabel(hero.unit_title, null, hero.title)}</p>{/if}
           <p class="hero__where">
             {where(hero)}
             {#if trace(hero)}<span class="hero__trace">{trace(hero)}</span>{/if}

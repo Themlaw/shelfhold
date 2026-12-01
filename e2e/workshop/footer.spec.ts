@@ -8,10 +8,11 @@ import {
 } from './fixtures';
 
 // M3 L03: AGPL section 13. The link to the source is on every screen, for the administrator, a
-// member, a child and someone who has not signed in (who is sent to the sign-in page of the server,
-// which carries the link as well).
+// member and someone who has not signed in (who is sent to the sign-in page of the server, which
+// carries the link as well). A child's screens end with her books (r3): she was offered the link on
+// the sign-in page, and `/api/v1/about` keeps it.
 
-const WHO: (Role | 'anonymous')[] = ['anonymous', 'admin', 'member', 'child'];
+const WHO: (Role | 'anonymous')[] = ['anonymous', 'admin', 'member'];
 
 for (const who of WHO) {
   for (const path of CORE_SCREENS) {
@@ -36,4 +37,14 @@ test('test_footer_source_link_is_reachable_without_scrolling_sideways_at_360', a
   await link.scrollIntoViewIfNeeded();
   await expectNoHorizontalScroll(page);
   await expect(link).toBeInViewport();
+});
+
+// req: ENF-LEG-012, EF-USR-006
+test('test_child_screens_carry_no_colophon', async ({ page }) => {
+  await signInAs(page, 'child');
+  for (const path of CORE_SCREENS) {
+    await page.goto(path);
+    await expect(page.getByRole('main').first()).toBeVisible();
+    await expect(page.locator('footer.colophon')).toHaveCount(0);
+  }
 });

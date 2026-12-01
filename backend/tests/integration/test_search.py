@@ -453,3 +453,31 @@ def test_a_child_searching_by_the_author_of_a_hidden_work_learns_nothing(
         assert answer.json() == absent.json() == {"items": [], "total": 0}
         wide = kid.get("/api/v1/search", params={"q": query, "scope": "all"})
         assert "Quiet" not in wide.text and "local" in wide.json() and wide.json()["local"] == []
+
+
+@pytest.mark.req("EF-BIB-010", "EF-USR-006")
+def test_the_kind_of_a_work_is_a_word_of_the_search(h: Harness) -> None:
+    """r3: « manga » found nothing while two books of the library are mangas. The kind is a word
+    of the query now, named as the screens name it (« BD », « livre »), singular or plural, case
+    and accents folded; it goes through the reader's filter like a title."""
+    manga = h.work(kind="manga", title="Ronde des Cerisiers")
+    manhwa = h.work(kind="manhwa", title="Solo")
+    comic = h.work(kind="bd", title="Cartographe du Vent")
+    novel = h.work(kind="novel", title="Le Colporteur de Nuages")
+    hidden = h.work(kind="manga", title="Nuit rouge")
+    rate(h, manga, 6)
+    rate(h, comic, 6)
+    rate(h, hidden, 18, adult=True)
+    sync_search_index(h.connection)
+    for query in ("manga", "Mangas", "MANGA"):
+        assert set(_ids(h, query)) == {manga, manhwa, hidden}, query
+    assert _ids(h, "manhwa") == [manhwa]
+    assert _ids(h, "BD") == [comic]
+    assert set(_ids(h, "bande dessinée")) == {comic}
+    assert _ids(h, "livres") == [novel]
+    assert _ids(h, "manga cerisiers") == [manga]  # every word must hold, the kind is one of them
+    assert _ids(h, "mangaka") == []  # a whole word only
+    shelve_rated(h, manga, comic, hidden)
+    child = scope_of("child", 8)
+    assert _ids(h, "manga", scope=child) == [manga]  # the one above her ceiling is not there
+    assert _ids(h, "bd", scope=child) == [comic]

@@ -12,7 +12,7 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { listWorks, me as loadMe, shelves as loadShelves } from '#lib/api/index.ts';
   import type { SeriesChoiceOut, ShelfItemOut, WorkItemOut } from '#lib/api/types.gen.ts';
-  import { formatNumber, t, type MessageKey } from '#lib/i18n/index.ts';
+  import { formatNumber, t, tFor, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import { variantProperty } from '#lib/themes/variants.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
@@ -54,7 +54,8 @@
   const same = (a: View, b: View): boolean =>
     a.q === b.q && a.series === b.series && a.shelf === b.shelf && a.sort === b.sort && a.layout === b.layout && a.page === b.page;
 
-  const child = $derived((page.data as { user?: { role?: unknown } } | undefined)?.user?.role === 'child');
+  let meRole = $state<string | null>(null); // the role `/me` answered: the words of the screen follow it
+  const child = $derived((page.data as { user?: { role?: unknown } } | undefined)?.user?.role === 'child' || meRole === 'child');
   let view = $state<View>(parse(page.url.searchParams));
   let works = $state<WorkItemOut[]>([]);
   let total = $state(0);
@@ -173,6 +174,7 @@
     // the shelves are the administrator's (they carry the ceilings and the profiles of each one): the
     // other profiles are not asked, so no refusal is provoked on every visit
     const mine = await loadMe().catch(() => ({ data: undefined }));
+    meRole = mine.data?.role ?? null;
     if (mine.data?.role === 'admin') {
       const shelves = await loadShelves();
       shelfChoices = shelves.error === undefined && shelves.data ? shelves.data.items : null;
@@ -186,9 +188,9 @@
 </svelte:head>
 
 <main class="page">
-  <PageHead title={t('library.title')} lede={t('library.lede')}>
+  <PageHead title={t('library.title')} lede={tFor(child, 'library.lede')}>
     {#snippet actions()}
-      <Button href="{page.url.pathname}/selections" icon="bookmark">{t('library.selections')}</Button>
+      <Button href="{page.url.pathname}/selections" icon="bookmark">{tFor(child, 'library.selections')}</Button>
     {/snippet}
   </PageHead>
 

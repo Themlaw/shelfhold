@@ -164,18 +164,30 @@ def test_session_revoke_idor_is_the_answer_of_an_unknown_id(api: AuthEnv) -> Non
 
 
 @pytest.mark.req("EF-USR-011", "ENF-SEC-010")
-def test_child_lists_and_revokes_only_her_own_sessions(api: AuthEnv) -> None:
+def test_child_lists_her_sessions_but_closes_none(api: AuthEnv) -> None:
+    """r3: a child does not manage sessions. She reads her own list, but closing one, or all the
+    others, is refused (403) and nothing is closed: a parent does it for her. Signing out of the
+    device in hand stays hers."""
     kid, _ = _user(api, "kid", "child", "10.0.0.2", max_age_rating=10)
     second = api.other_client("10.0.0.4")
     assert api.login("kid", client=second).status_code == 200
     items = kid.get(SESSIONS).json()["items"]
     assert len(items) == 2
-    assert _send(api, kid, "POST", OTHERS).json() == {"revoked": 1}
+    other = next(i["id"] for i in items if not i["current"])
+    assert _send(api, kid, "POST", OTHERS).status_code == 403
+    assert _send(api, kid, "DELETE", f"{SESSIONS}/{other}").status_code == 403
+    assert second.get("/api/v1/me").status_code == 200  # nothing was closed
+    assert not db_rows(api.settings, "SELECT 1 FROM audit WHERE action = 'auth.session_revoked'")
+    # the administrator closes it for her
+    admin = _admin(api)
+    assert _send(api, admin, "DELETE", f"{ADMIN_SESSIONS}/{other}").status_code == 204
     assert second.get("/api/v1/me").status_code == 401
     for path in (ADMIN_SESSIONS, KIT):
         assert kid.get(path).status_code == 403
     victim = next(iter(_admin(api).get(SESSIONS).json()["items"]))["id"]
     assert _send(api, kid, "DELETE", f"{ADMIN_SESSIONS}/{victim}").status_code == 403
+    assert _send(api, kid, "POST", "/api/v1/auth/logout").status_code == 204
+    assert kid.get("/api/v1/me").status_code == 401
 
 
 @pytest.mark.req("EF-USR-011", "EF-USR-024")
