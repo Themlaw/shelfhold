@@ -1,4 +1,4 @@
-/* The first sight of the page, before any script ran (src/app.html): the name of the library and
+/* The first sight of the page, before any script ran (src/app.html): no name, only
    a line that moves, on the paper of the theme, instead of a blank sheet. Drawn without the styles
    of the application (they come with the script), so its colours are written here, light and dark,
    and fall back on the tokens once these are there. The shell removes it as soon as it draws its
