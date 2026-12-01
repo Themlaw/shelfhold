@@ -84,7 +84,7 @@
 <!-- a list of volumes: role="list" because Safari drops the role of a styled list -->
 <!-- the arrow keys of the covers it holds -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={shelf} onkeydown={keys} onfocusin={focused} class="shelf" class:shelf--row={row} class:shelf--child={child} role="list" aria-label={label} aria-busy={busy || undefined}>
+<div bind:this={shelf} onkeydown={keys} onfocusin={focused} data-roving class="shelf" class:shelf--row={row} class:shelf--child={child} role="list" aria-label={label} aria-busy={busy || undefined}>
   {@render children()}
 </div>
 

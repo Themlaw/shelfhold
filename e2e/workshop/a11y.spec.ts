@@ -75,8 +75,13 @@ test('test_keyboard_navigation_workshop', async ({ page }) => {
       Array.from(
         document.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary')
       )
-        // the tabs of a tablist keep one stop and move with the arrow keys (roving tabindex, WAI-ARIA)
-        .filter((el) => el.getClientRects().length > 0 && el.tabIndex < 0 && el.getAttribute('role') !== 'tab')
+        // the tabs of a tablist, and the covers of a shelf (`data-roving`), keep one stop and move
+        // with the arrow keys (roving tabindex, WAI-ARIA); such a group still holds one stop
+        .filter((el) => {
+          if (el.getClientRects().length === 0 || el.tabIndex >= 0 || el.getAttribute('role') === 'tab') return false;
+          const group = el.closest<HTMLElement>('[data-roving]');
+          return !(group && Array.from(group.querySelectorAll<HTMLElement>('a[href], button')).some((c) => c.tabIndex === 0));
+        })
         .map((el) => el.tagName + (el.getAttribute('name') ? `[${el.getAttribute('name')}]` : ''))
     );
     expect(unreachable, `${path}: controls out of the tab order`).toEqual([]);

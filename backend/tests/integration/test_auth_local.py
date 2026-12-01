@@ -407,7 +407,7 @@ def test_login_page_skips_to_the_form_and_the_forgotten_password_says_what_to_do
 
 
 @pytest.mark.req("ENF-A11Y-001")
-def test_login_page_puts_the_forgotten_password_after_the_field_and_says_empty_fields_in_its_language(
+def test_login_page_puts_forgotten_password_after_the_field_and_says_empty_in_its_language(
     monkeypatch: pytest.MonkeyPatch, settings: Settings
 ) -> None:
     """The tab order follows the page: the password field, then the aid that is about it. The bubble
