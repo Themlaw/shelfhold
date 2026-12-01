@@ -776,6 +776,7 @@
   "search.open_settings": "Ajouter une source",
   "search.add": "Ajouter à ma bibliothèque",
   "search.added": "Dans votre bibliothèque",
+  "search.followed": "Déjà suivie",
   "search.lede": "Un titre, un auteur ou une série : la recherche dit ce que la bibliothèque a déjà et ce qu'on peut demander.",
   "search.lede_child": "Écris un titre, un auteur ou un genre comme manga ou BD. Si le livre apparaît avec un bouton « Demander », appuie dessus : un parent le verra. Sinon, dis-le à un parent.",
   "search.partial": "Certaines sources n'ont pas répondu",

@@ -342,7 +342,7 @@
                 </span>
                 <span class="edition__format"><Badge>{formatLabel(edition.format)}</Badge></span>
                 {#if edition.followed || added.has(editionKey(edition))}
-                  <span class="edition__done"><Badge tone="success">{t('search.added')}</Badge></span>
+                  <span class="edition__done"><Badge tone="success">{t(edition.followed ? 'search.followed' : 'search.added')}</Badge></span>
                 {:else}
                   <Button
                     size="sm"

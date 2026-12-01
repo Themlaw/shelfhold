@@ -169,7 +169,8 @@ class AcquireOps:
         with self._comp.engine.connect() as connection:
             rows = connection.execute(
                 sa.select(table.c.source_key, table.c.remote_id).where(
-                    table.c.source_key.in_({e.source_key for e in found})
+                    table.c.source_key.in_({e.source_key for e in found}),
+                    table.c.state != "unfollowed",  # an unfollowed series can be followed again
                 )
             )
             return frozenset((r.source_key, r.remote_id) for r in rows)

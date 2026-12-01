@@ -432,7 +432,7 @@ describe('Search screen, administrator', () => {
   });
 
   // req: EF-UX-006
-  it('shows a series the server already follows as « Dans votre bibliothèque », after a new search too', async () => {
+  it('shows a series the server already follows as « Déjà suivie », after a new search too', async () => {
     const followed = { ...edition('alpha', 'a1', 'Le Hobbit', 'text'), followed: true };
     answerSearch(() =>
       HttpResponse.json(federated({ items: [group('G1', 'Le Hobbit', [followed, edition('beta', 'b1', 'Der Hobbit', 'images')])] }))
@@ -441,7 +441,7 @@ describe('Search screen, administrator', () => {
     await search('hobbit');
     const first = (await screen.findAllByTestId('search-result'))[0]!;
     const rows = within(first).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Dans votre bibliothèque');
+    expect(rows[0]).toHaveTextContent('Déjà suivie');
     expect(within(rows[0]!).queryByRole('button', { name: /^Ajouter/ })).toBeNull();
     expect(within(rows[1]!).getByRole('button', { name: /^Ajouter/ })).toBeEnabled();
   });

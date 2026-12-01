@@ -776,6 +776,7 @@
   "search.open_settings": "Add a source",
   "search.add": "Add to my library",
   "search.added": "In your library",
+  "search.followed": "Already followed",
   "search.lede": "A title, an author or a series: the search tells you what the library already holds and what can be requested.",
   "search.lede_child": "Type a title, an author or a genre like manga or comics. If the book comes with a “Request” button, press it: a parent will see it. If not, tell a parent.",
   "search.partial": "Some sources did not answer",
