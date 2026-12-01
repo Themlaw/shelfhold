@@ -331,7 +331,7 @@ def test_overview_counts_works_per_ceiling_with_the_one_filter(world: World) -> 
     assert got.status_code == 200, got.text
     assert got.headers["cache-control"] == "no-store"
     body = got.json()
-    assert set(body) == {"total_works", "steps", "unrated_works", "profiles"}
+    assert set(body) == {"total_works", "steps", "unrated_works", "unshelved_works", "profiles"}
     with world.seed.engine.connect() as connection:
         expected = {c: count_visible_works(connection, scope_of("child", c)) for c in (0, 10, 13)}
         total = count_visible_works(connection, scope_of("admin", None))

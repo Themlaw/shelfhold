@@ -521,6 +521,12 @@
             {#snippet actions()}<Button href="/a-classer" variant="primary">{t('profiles.hidden_unrated_action')}</Button>{/snippet}
           </Alert>
         {/if}
+        {#if profile.role === 'child' && (overview?.unshelved_works ?? 0) > 0}
+          <Alert tone="warning" title={t('profiles.hidden_unshelved', { count: overview?.unshelved_works ?? 0, name: profile.username })}>
+            <p>{t('profiles.hidden_unshelved_help')}</p>
+            {#snippet actions()}<Button href="/a-ranger" variant="primary">{t('profiles.hidden_unshelved_action')}</Button>{/snippet}
+          </Alert>
+        {/if}
 
         <div class="settings">
           {#if profile.role === 'child'}

@@ -142,6 +142,7 @@ class ProfilesOverviewOut(BaseModel):
     total_works: int  # what an adult sees: the « no ceiling » mark
     steps: list[AgeStepOut]
     unrated_works: int  # the Works nobody rated: no child sees them
+    unshelved_works: int  # rated Works on no shelf: no child sees them either ("À ranger")
     profiles: list[ProfileOverviewOut]
 
 
@@ -291,6 +292,7 @@ def build_edition_views_router(get_engine: Callable[[], Engine]) -> APIRouter:
             total_works=found.total_works,
             steps=[AgeStepOut(ceiling=c, works=n) for c, n in found.steps],
             unrated_works=found.unrated_works,
+            unshelved_works=found.unshelved_works,
             profiles=[
                 ProfileOverviewOut(
                     profile_id=p.profile_id, username=p.username, role=p.role,

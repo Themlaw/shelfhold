@@ -314,7 +314,10 @@ class ImportTargets:
                 id=edition_id, work_id=work_id, translation_type="official", media=media, **values
             )
         )
-        file_new_edition(connection, edition_id, self._shelf or _shelf(connection))
+        kind = connection.execute(
+            sa.select(catalog.work.c.kind).where(catalog.work.c.id == work_id)
+        ).scalar_one()  # the shelf the kind proposes, when no destination takes it
+        file_new_edition(connection, edition_id, self._shelf or _shelf(connection, kind))
         return edition_id
 
     @staticmethod

@@ -9225,12 +9225,17 @@
           "unrated_works": {
             "title": "Unrated Works",
             "type": "integer"
+          },
+          "unshelved_works": {
+            "title": "Unshelved Works",
+            "type": "integer"
           }
         },
         "required": [
           "total_works",
           "steps",
           "unrated_works",
+          "unshelved_works",
           "profiles"
         ],
         "title": "ProfilesOverviewOut",
