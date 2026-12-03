@@ -2,6 +2,19 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versionnement : [SemVer](https://semver.org/lang/fr/). Procédure de release : `docs/releasing.md`.
 
+## Renumérotation des versions (2026-12-03)
+
+Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des pré-versions. La version issue des tests d'usage devient la **1.0.0**. Les sections ci-dessous portent les nouveaux numéros ; les étiquettes Git, les versions GitHub et les images publiées sous les anciens numéros sont refaites à part (voir `docs/releasing.md`, « Anciennes étiquettes »).
+
+| Ancien numéro | Nouveau numéro |
+|---|---|
+| 0.1.0, 0.2.0 | inchangés |
+| 1.0.0-rc.1, 1.0.0, 1.0.1 | 0.3.0-rc.1, 0.3.0, 0.3.1 |
+| 1.1.0-rc.1, 1.1.0-rc.2, 1.1.0 | 0.4.0-rc.1, 0.4.0-rc.2, 0.4.0 |
+| 1.2.0-rc.1, 1.2.0-rc.2 (jamais sortie en finale) | 0.5.0-rc.1, 0.5.0-rc.2 |
+| 1.3.0-rc.1, 1.3.0 | 0.6.0-rc.1, 0.6.0 |
+| 1.4.0-rc.1, 1.4.0-rc.2 | 1.0.0-rc.1, 1.0.0-rc.2 |
+
 ## Non publié
 
 ### Ajouté
@@ -26,9 +39,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versionnement
 - **Étagères au départ, Suwayomi, Kavita et fiches (3e essai en navigateur)** : le premier compte crée aussi les étagères proposées (Manga, Comics et BD, Livres, Famille), qui reçoivent les livres importés ; « Créer les étagères proposées » reste offert si aucune n'existe, la mise en route dit comment un enfant voit un livre et mène à « Tout ranger » (depuis la mise en route et après un classement). Créer une étagère sous un nom pris répond 409 « Une étagère porte déjà ce nom » (`shelf.name_taken`) au lieu d'une erreur interne. Suwayomi : suivre une série dont la clé contient un « / » fonctionne (`GET /api/v1/sources/{source_key}/series/{remote_id}/estimate` prend la fin du chemin), le bouton d'ajout dit pourquoi il est grisé, un résultat de recherche s'intitule par le titre de la série, puis sa source ; une adresse sans réponse est signalée en 8 secondes au plus. Kavita : quand l'étagère liée est vide, la fiche du lecteur le dit et mène à « À ranger » ou à l'import (`shelf_books` et `unshelved_books` sur `GET /api/v1/targets`). Fiche d'un livre : « Lire » n'attend plus l'ouverture du fichier (`GET /api/reader/{carrier_type}/{carrier_id}/access`) ; l'administrateur sans fichier lisible reçoit l'action à faire ; un livre seul ne parle ni de série ni de chapitres. Changer son mot de passe affiche la réussite en haut de la page.
 - **Le dossier d'import comprend les séries (EF-SRC-012, EF-BIB-025)** : les fichiers d'une même série (même dossier, même `Series` du `ComicInfo.xml`, même `calibre:series` d'un EPUB) forment une seule Œuvre dont chaque fichier est un chapitre ou un tome, au lieu d'une Œuvre « Alpha_Chapter 103 » par fichier. Les métadonnées internes l'emportent, puis les dossiers (source, `Specials`, `Volume 2`… reconnus), puis le nom du fichier ; auteur, résumé, langue, sens de lecture et couverture (première page) sont repris. `shelfhold import regroup [--apply]` (et `POST /api/v1/imports/regroup`, action réservée) regroupe ce qui a déjà été importé à plat, sans perdre lecture, favoris ni notes. Voir `docs/admin/dossier-import.md`.
 
-## 1.3.0 - 2026-11-25
+## 0.6.0 - 2026-11-25
 
-Clôture de M6 : plugins tiers isolés et index signé, SDK 2.0 prêt à publier sur PyPI, trackers, synchronisation Kobo minimale, dossier Kobo et KEPUB, caches et quotas, écrans (modules, trackers, webhooks, « Même œuvre ? »), copies hors ligne pour tout profil, annulation d'une marque de lecture, Komga (relais de scan, audit quotidien, preuve fraîche), une seule requête « lu ailleurs ». Candidate : `1.3.0-rc.1`. **La 1.2.0 n'a pas été publiée** : la 1.3.0 la contient (section suivante), on passe directement de la 1.1.0 à la 1.3.0.
+Clôture de M6 : plugins tiers isolés et index signé, SDK 2.0 prêt à publier sur PyPI, trackers, synchronisation Kobo minimale, dossier Kobo et KEPUB, caches et quotas, écrans (modules, trackers, webhooks, « Même œuvre ? »), copies hors ligne pour tout profil, annulation d'une marque de lecture, Komga (relais de scan, audit quotidien, preuve fraîche), une seule requête « lu ailleurs ». Candidate : `0.6.0-rc.1`. **La 0.5.0 n'a pas été publiée** : la 0.6.0 la contient (section suivante), on passe directement de la 0.4.0 à la 0.6.0.
 
 ### Ajouté
 
@@ -72,7 +85,7 @@ Clôture de M6 : plugins tiers isolés et index signé, SDK 2.0 prêt à publier
 
 ### Correctifs de la relecture de clôture
 
-Le contradicteur de jalon (`docs/decisions/M6.md`, « Clôture : contradicteur de jalon ») a trouvé deux défauts de gravité élevée, cinq moyens et un bogue d'écran ; tous sont corrigés avant la 1.3.0.
+Le contradicteur de jalon (`docs/decisions/M6.md`, « Clôture : contradicteur de jalon ») a trouvé deux défauts de gravité élevée, cinq moyens et un bogue d'écran ; tous sont corrigés avant la 0.6.0.
 
 - **Révocation qui désactive (S1)** : un rafraîchissement d'index qui porte une révocation retire l'activation des installations dont la clé ou la roue est révoquée, écrit `plugin.revoked`, et le démarrage et la liste des modules la jugent de nouveau. Une révocation est liée au couple (dépôt, signataire) qui l'a publiée : un autre index ne révoque rien (migration 0118). Le plugin déjà chargé ne s'arrête pas à chaud : la réponse du rafraîchissement donne `restart_required` (HTTP et CLI) avec les clés désactivées.
 - **Mise de côté des secrets (S2)** : une roue installée à la main met de côté l'état et les secrets d'une installation signée précédente (`plugin.state_held`), avant de poser la roue, et la retire sur tout échec ; une identité déjà prise reçoit le suffixe libre suivant, aucune mise de côté n'est perdue.
@@ -102,19 +115,19 @@ Aucun nouvel élément reporté ; les points ouverts restent dans « Limites con
 - **Plugins en mode intégré** : la façade garde `_inner` ; la vraie frontière n'existe qu'en mode isolé.
 - **Copies hors ligne** : une copie déjà téléchargée n'est pas révocable à distance (R66).
 - **Compagnon** : en repli seccomp (noyau 6.2 à 6.11, sans portée de signaux), `F_SETOWN`, `F_SETOWN_EX`, `FIOSETOWN` et `SIOCSPGRP` réussissent sans effet : une bibliothèque qui compte sur `SIGIO` pour elle-même ne le reçoit pas ; un plugin n'arrête ses sous-processus que par `killpg` (`subprocess.run(timeout=…)` et `Popen.terminate()` lèvent `PermissionError`). Les plugins du compagnon partagent ses 512 Mio et ses tâches : un plugin peut en priver les autres (déni de service), limite écrite.
-- **Plugins** : `migrate_state` ne tourne que pour un plugin en processus (le garde `state_newer` du retour arrière est presque inerte pour un plugin isolé) ; le retour arrière ne rafraîchit pas l'index ; un plugin tracker isolé est refusé en 1.3.0 (le contrat `Tracker` reste en processus, first-party). Deux `update` ou `rollback` simultanés d'un même plugin peuvent laisser le disque en désaccord avec la base (échec fermé), et une révocation qu'un index ultérieur omet ne revient qu'avec un index de nouveau numéro de version : v1.3.1.
-- **Webhooks** : pas de rotation immédiate, la fenêtre de 24 h est obligatoire (v1.3.1).
+- **Plugins** : `migrate_state` ne tourne que pour un plugin en processus (le garde `state_newer` du retour arrière est presque inerte pour un plugin isolé) ; le retour arrière ne rafraîchit pas l'index ; un plugin tracker isolé est refusé en 0.6.0 (le contrat `Tracker` reste en processus, first-party). Deux `update` ou `rollback` simultanés d'un même plugin peuvent laisser le disque en désaccord avec la base (échec fermé), et une révocation qu'un index ultérieur omet ne revient qu'avec un index de nouveau numéro de version : v0.6.1.
+- **Webhooks** : pas de rotation immédiate, la fenêtre de 24 h est obligatoire (v0.6.1).
 - **Copies hors ligne** : une session d'adulte expirée sans déconnexion laisse ses copies lisibles sur ce navigateur ; se déconnecter les efface.
 
-Migration : oui (0100 à 0118 depuis la 1.1.0), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer).
+Migration : oui (0100 à 0118 depuis la 0.4.0), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer).
 
-## 1.2.0 - non publiée (incluse dans la 1.3.0)
+## 0.5.0 - non publiée (incluse dans la 0.6.0)
 
-Clôture de M5 : un lecteur intégré (images et EPUB) pour le contenu non exporté et pour « Lire un extrait », des liseuses mieux servies (jetons d'appareil enregistrés, kosync pour EPUB, OPDS-PSE, OPDS 2.0, KEPUB, page `/lite` sans JavaScript), la connexion OpenID Connect, l'application installable avec copies hors ligne. Reprend les changements de la candidate `1.2.0-rc.1`. Jamais publiée seule : ses changements sont livrés par la 1.3.0.
+Clôture de M5 : un lecteur intégré (images et EPUB) pour le contenu non exporté et pour « Lire un extrait », des liseuses mieux servies (jetons d'appareil enregistrés, kosync pour EPUB, OPDS-PSE, OPDS 2.0, KEPUB, page `/lite` sans JavaScript), la connexion OpenID Connect, l'application installable avec copies hors ligne. Reprend les changements de la candidate `0.5.0-rc.1`. Jamais publiée seule : ses changements sont livrés par la 0.6.0.
 
 ### Ajouté
 
-- **Fraîcheur OIDC, déliaison et écran des identités (M5 L04, EF-USR-024)** : une session ouverte par le fournisseur n'est fraîche qu'après un renvoi chez lui avec `prompt=login` et `max_age` (`SHELFHOLD_OIDC_MAX_AGE_S`, 300 s par défaut) et un `auth_time` présent, récent et de la même identité ; sinon refus, la ré-authentification par mot de passe ou clé d'accès reste possible (`POST /api/v1/auth/oidc/reauth`, méthode `oidc` dans le 401 `reauth-required`). On délie par `DELETE /api/v1/auth/oidc/identities` (ou, pour un administrateur, `DELETE /api/v1/profiles/{id}/oidc`) : actions réservées fraîches, sessions du fournisseur fermées, ligne d'audit, et le titulaire est prévenu par le canal de notification existant, à sa propre destination seule (liaison par un administrateur comprise), avec la trace sur l'écran. `restore acknowledge` liste les liens du fournisseur à vérifier ; le début d'une connexion OIDC a son budget propre ; le retour d'une liaison arrive sur `/reglages/compte/oidc`, qui remplace `/compte/identites`. Une fraîcheur prouvée par le fournisseur seul n'ajoute pas d'accès durable (clé d'accès, clé d'API, jeton, lien) à un compte qui a un mot de passe ou une clé d'accès : il prouve ici ; un compte sans facteur local garde la preuve du fournisseur. La règle suit les effets des actions : elle couvre aussi l'appairage et la rotation d'une liseuse, la création et la modification d'un profil (rôle compris) et les secrets collés. Migration 0107 (ligne 1.2) : `session.proof`.
+- **Fraîcheur OIDC, déliaison et écran des identités (M5 L04, EF-USR-024)** : une session ouverte par le fournisseur n'est fraîche qu'après un renvoi chez lui avec `prompt=login` et `max_age` (`SHELFHOLD_OIDC_MAX_AGE_S`, 300 s par défaut) et un `auth_time` présent, récent et de la même identité ; sinon refus, la ré-authentification par mot de passe ou clé d'accès reste possible (`POST /api/v1/auth/oidc/reauth`, méthode `oidc` dans le 401 `reauth-required`). On délie par `DELETE /api/v1/auth/oidc/identities` (ou, pour un administrateur, `DELETE /api/v1/profiles/{id}/oidc`) : actions réservées fraîches, sessions du fournisseur fermées, ligne d'audit, et le titulaire est prévenu par le canal de notification existant, à sa propre destination seule (liaison par un administrateur comprise), avec la trace sur l'écran. `restore acknowledge` liste les liens du fournisseur à vérifier ; le début d'une connexion OIDC a son budget propre ; le retour d'une liaison arrive sur `/reglages/compte/oidc`, qui remplace `/compte/identites`. Une fraîcheur prouvée par le fournisseur seul n'ajoute pas d'accès durable (clé d'accès, clé d'API, jeton, lien) à un compte qui a un mot de passe ou une clé d'accès : il prouve ici ; un compte sans facteur local garde la preuve du fournisseur. La règle suit les effets des actions : elle couvre aussi l'appairage et la rotation d'une liseuse, la création et la modification d'un profil (rôle compris) et les secrets collés. Migration 0107 (ligne 0.5) : `session.proof`.
 
 - **Réglages du lecteur (M5 L13)** : chaque profil garde ses réglages de lecture, avec une priorité par type — le sens épinglé à une série l'emporte sur le mode du profil, le confort d'un appareil l'emporte sur le défaut. Changer un réglage de confort demande sa portée : « pour cet appareil » ou « partout ». L'écran de lecture offre le sens de la série et le remplissage de la page ; raccourcis clavier complets (flèches selon le sens, Espace, Début, Fin, `?` pour l'aide, Échap vers les commandes), ordre de tabulation barre puis contenu puis pagination, focus toujours visible. Migration 0103. La relecture adverse est corrigée : l'export du membre tient ses réglages, la purge d'une Œuvre emporte les réglages épinglés à elle, la portée « pour cet appareil » vaut pour le sens aussi (une ligne d'un appareil ne décide que pour lui), une clé de série n'est gardée que pour une Œuvre visible du profil (une clé cachée ou absente répond de la même façon, aucun oracle), au plus 500 lignes par profil (refus typé au-delà), et la question de portée est annoncée (région vivante polie).
 - **Pages `/lite` sans JavaScript (M5 L17a)** : HTML rendu côté serveur pour les navigateurs de liseuse sans script moderne : connexion par l'identifiant et le secret d'un jeton d'appareil, étagères, séries, œuvres, recherche, couvertures et téléchargement du bloc de série, en lecture seule. Cookie limité à `/lite`, lié au secret du jeton (la rotation ou la révocation l'arrête à la requête suivante), profil et visibilité relus à chaque requête (un enfant ne voit que ce que son plafond permet ; caché et absent donnent la même page), CSRF sur chaque formulaire, CSP sans script, `no-store` partout. Aucune migration.
@@ -122,9 +135,9 @@ Clôture de M5 : un lecteur intégré (images et EPUB) pour le contenu non expor
 - **Lecteur EPUB (M5 L12)** : un EPUB se lit dans Shelfhold (texte reflowable et mise en page fixe, foliate-js), jamais un script du livre ne s'exécute : le lecteur est une page à part (`/lire`) sous sa propre politique de sécurité, chaque document du livre passe par un filtre en liste blanche, et un lien externe n'est ouvert qu'après confirmation, hors du lecteur. Navigateurs minimums : Safari et iOS 16.4, Chromium 110, Firefox 115 (en dessous, le lecteur propose Kavita). La SPA n'admet plus d'images `blob:`.
 - **Lecteur d'images (M5 L10)** : un livre d'images (CBZ) se lit dans Shelfhold, page à page de gauche à droite ou de droite à gauche (les flèches suivent le sens de lecture), ou en défilement continu sans espace pour un webtoon. Les pages voisines sont préchargées dans une limite de nombre et d'octets ; chaque page passe par la route de contenu, qui revérifie le profil. La position est envoyée après chaque tour de page (avec un court délai). La fiche d'une série propose « Lire » quand la copie conservée se lit en entier, « Lire un extrait » sinon : un extrait s'arrête à sa borne et n'écrit aucune position. Pas de lecteur d'EPUB dans ce lot.
 - **Dettes de M4 sur la progression (M5 L22a)** : une Unité qu'un fichier ne couvre qu'en partie n'est jamais « lue » depuis ce fichier (la vue `reading_progress`, migration 0106) ; une position, qu'elle vienne du lecteur, de KOReader ou de Kavita, attend le verrou de l'Œuvre qu'une mise à niveau ou un assemblage est en train de remplacer (`503 progress_busy`, l'appareil réessaie) ; un assemblage de tome annulé remet à leur place les chapitres qu'il avait déjà pris ; `shelfhold follow export` écrit le dernier chapitre lu d'un profil (`--user`, le premier administrateur par défaut), jamais celui des autres.
-- **Registre d'appareils et rotation du secret (M5 L02)** : chaque appairage fait un appareil (libellé, type, « vu pour la dernière fois ») ; l'écran « Connecter une liseuse » les liste par profil, change le secret d'un appareil sans réappairer (l'ancien est refusé à la requête suivante) et retire un appareil (tous ses jetons sont révoqués). Actions réservées `device_token.rotate` et `device.remove`, jamais ouvertes à une clé ni à un jeton ; un membre ne voit que ses appareils, un enfant aucun. `GET /api/v1/devices`, `POST /api/v1/devices/{id}/rotate`, `DELETE /api/v1/devices/{id}` ; `shelfhold admin device-tokens rotate|remove`. Migration 0100 (ligne 1.2) : chaque jeton existant reçoit son appareil ; un jeton dont l'appareil est retiré est refusé.
+- **Registre d'appareils et rotation du secret (M5 L02)** : chaque appairage fait un appareil (libellé, type, « vu pour la dernière fois ») ; l'écran « Connecter une liseuse » les liste par profil, change le secret d'un appareil sans réappairer (l'ancien est refusé à la requête suivante) et retire un appareil (tous ses jetons sont révoqués). Actions réservées `device_token.rotate` et `device.remove`, jamais ouvertes à une clé ni à un jeton ; un membre ne voit que ses appareils, un enfant aucun. `GET /api/v1/devices`, `POST /api/v1/devices/{id}/rotate`, `DELETE /api/v1/devices/{id}` ; `shelfhold admin device-tokens rotate|remove`. Migration 0100 (ligne 0.5) : chaque jeton existant reçoit son appareil ; un jeton dont l'appareil est retiré est refusé.
 - **Neutraliseur `xhtml-neutralizer@v2` (L05b)** : un élément retiré du corps laisse un élément inerte (vide, sans attribut) au même rang, de sorte que les positions de lecture d'un EPUB restent stables d'une version à l'autre (ADR-0055) ; version du filtre exposée pour le locator (`content-filter@2`). Les dérivés `@v1` existants se régénèrent par la migration nommée `shelfhold content reneutralize` (aperçu, puis `--confirm`), qui garde l'original et la chaîne `derived_chain` ; rien n'est réécrit sans cette commande.
-- **Connexion par OpenID Connect (M5 L03, EF-USR-004)** : avec `SHELFHOLD_OIDC_ISSUER`, `SHELFHOLD_OIDC_CLIENT_ID` (et un secret facultatif), la page de connexion offre un lien vers le fournisseur d'identité ; le mot de passe et les clés d'accès restent. Flux « authorization code » avec PKCE (S256), `state` et `nonce` vérifiés, jeton d'identité signé vérifié (clés lues par le Fetcher et sa garde réseau, `iss`, `aud`, `exp`, `nonce`). Le compte est lié par `(émetteur, sub)` à un compte qui existe déjà : **aucun compte n'est créé par une connexion**, un profil enfant n'est jamais lié. On lie depuis sa propre session fraîche (`POST /api/v1/auth/oidc/link`, action réservée `oidc.link_own`) après une page de confirmation de Shelfhold (« lier l'identité X au compte Y ? », écrite par un `POST` de la session qui a lancé le flux), ou par l'administrateur pour son propre compte ou un membre adulte, jamais un autre administrateur (`PUT /api/v1/profiles/{id}/oidc`, action réservée `oidc.link_account`) ; le titulaire voit ses liens (`GET /api/v1/auth/oidc/identities`) et chaque liaison est à l'audit. La connexion par le fournisseur est suspendue tant que l'avis de restauration est actif, comme les clés d'accès. Une session ouverte par OIDC n'est jamais « fraîche » : une action réservée redemande un mot de passe ou une clé d'accès (le renvoi au fournisseur avec `prompt=login` et `max_age` suit avec L04). Le forward-auth reste refusé sur `/opds`, `/kosync`, `/kobo` et `/lite`. Migration 0101 (ligne 1.2) ; nouvelle dépendance : `Authlib` (et `joserfc`, sa bibliothèque JOSE). Voir `docs/admin/oidc.md`.
+- **Connexion par OpenID Connect (M5 L03, EF-USR-004)** : avec `SHELFHOLD_OIDC_ISSUER`, `SHELFHOLD_OIDC_CLIENT_ID` (et un secret facultatif), la page de connexion offre un lien vers le fournisseur d'identité ; le mot de passe et les clés d'accès restent. Flux « authorization code » avec PKCE (S256), `state` et `nonce` vérifiés, jeton d'identité signé vérifié (clés lues par le Fetcher et sa garde réseau, `iss`, `aud`, `exp`, `nonce`). Le compte est lié par `(émetteur, sub)` à un compte qui existe déjà : **aucun compte n'est créé par une connexion**, un profil enfant n'est jamais lié. On lie depuis sa propre session fraîche (`POST /api/v1/auth/oidc/link`, action réservée `oidc.link_own`) après une page de confirmation de Shelfhold (« lier l'identité X au compte Y ? », écrite par un `POST` de la session qui a lancé le flux), ou par l'administrateur pour son propre compte ou un membre adulte, jamais un autre administrateur (`PUT /api/v1/profiles/{id}/oidc`, action réservée `oidc.link_account`) ; le titulaire voit ses liens (`GET /api/v1/auth/oidc/identities`) et chaque liaison est à l'audit. La connexion par le fournisseur est suspendue tant que l'avis de restauration est actif, comme les clés d'accès. Une session ouverte par OIDC n'est jamais « fraîche » : une action réservée redemande un mot de passe ou une clé d'accès (le renvoi au fournisseur avec `prompt=login` et `max_age` suit avec L04). Le forward-auth reste refusé sur `/opds`, `/kosync`, `/kobo` et `/lite`. Migration 0101 (ligne 0.5) ; nouvelle dépendance : `Authlib` (et `joserfc`, sa bibliothèque JOSE). Voir `docs/admin/oidc.md`.
 - **Images converties pour un client sans le format (M5 L20a)** : une image AVIF ou WebP peut être servie en JPEG ou en PNG, faite une fois par le bac à sable de décodage sans réseau (taille, format et pixels bornés dans l'en-tête avant tout décodage), gardée sous `/data/cache/renditions` par le hash du résultat et effacée avec sa source par `purge --now`. JPEG XL est refusé (pas de décodeur). Un processeur qui envoie des octets hors de l'hôte ne reçoit jamais un fichier tatoué. Migration 0104 (cache régénérable, hors de l'export).
 - **KEPUB pour liseuse Kobo (M5 L20b)** : un EPUB exporté se télécharge en KEPUB (`.kepub.epub`, spans `koboSpan`, sommaire et ordre de lecture intacts), par un lien d'acquisition du flux OPDS d'une Œuvre et par la page `/lite` de l'Œuvre. La conversion est faite en Python seul, sans binaire externe, depuis la copie neutralisée (jamais l'original), gardée dans le même cache que les images (`/data/cache/renditions`, par le hash du résultat) et effacée avec sa source par `purge --now`. Le lien n'existe que pour un volume exporté d'une Œuvre que le profil voit et qu'il ne lit pas déjà là où elle a été envoyée ; une Œuvre cachée donne la même réponse « introuvable » qu'une Œuvre absente. Au plus 8 préparations en même temps pour l'instance, 2 par profil, au-delà `429` avec `Retry-After`. Migration 0108 (le cache accepte le type `kepub`).
 - **Sélections enregistrées (M5 L21)** : une requête enregistrée (état de lecture, type, étagère, langue, ajout récent), recalculée à chaque lecture dans la portée du profil qui la lit, jamais un résultat figé ; privée au profil, exportée avec lui, une entrée par sélection dans OPDS et un écran dans la bibliothèque. Migration `0105`.
@@ -165,15 +178,15 @@ Détail et raisons dans `docs/decisions/M5.md` (section de clôture) : relais de
 
 - **Essais sur appareil réel** : KOReader, `/lite` depuis une Kobo et la lecture d'un EPUB sur téléphone ne sont prouvés en CI que par des vecteurs de requêtes et un navigateur sans JavaScript ; le porteur les fait sur la candidate avant la release.
 - **Publication du SDK sur PyPI** : le workflow de publication de confiance est prêt et essayé à blanc ; la première publication de `shelfhold-sdk` 2.0.0 est faite par le porteur (compte PyPI).
-- **Second registre et miroir (ENF-GOV-004)** : le code est livré (1.1.0), la poussée réelle attend le compte et le secret ; la release part sur GHCR seul.
+- **Second registre et miroir (ENF-GOV-004)** : le code est livré (0.4.0), la poussée réelle attend le compte et le secret ; la release part sur GHCR seul.
 - **Lecteur EPUB** : exige Safari 16.4 ou plus (héritage de la politique de sécurité par les `blob:`) ; un navigateur plus ancien est refusé par le registre du moteur.
 - **Copies hors ligne** : pas de verrou entre onglets (une base orpheline d'un profil est possible, jamais ouverte par un autre profil) ; `/hors-ligne` lit sa liste à l'ouverture seulement.
 
-Migration : oui (0100 à 0108 depuis la 1.1.0), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer).
+Migration : oui (0100 à 0108 depuis la 0.4.0), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer).
 
-## 1.1.0 - 2026-11-18
+## 0.4.0 - 2026-11-18
 
-Clôture de M4 : plusieurs destinations par étagère, synchronisation de la progression avec Kavita et les liseuses, ouverture vers l'écosystème, métadonnées enrichies. Reprend les changements des candidates `1.1.0-rc.1` et `1.1.0-rc.2` (sections ci-dessous). La date est celle de la release.
+Clôture de M4 : plusieurs destinations par étagère, synchronisation de la progression avec Kavita et les liseuses, ouverture vers l'écosystème, métadonnées enrichies. Reprend les changements des candidates `0.4.0-rc.1` et `0.4.0-rc.2` (sections ci-dessous). La date est celle de la release.
 
 ### Ajouté
 
@@ -236,11 +249,11 @@ Clôture de M4 : plusieurs destinations par étagère, synchronisation de la pro
 - **Ancre kosync après un redémarrage (C3)** : si la progression a changé de chapitre entre le `GET` et le `PUT` qui suit un redémarrage, l'écho n'est pas reconnu et le `PUT` compte comme une position ordinaire (les règles de vitesse et de session le bornent). Prévu en M5.
 - **Image de base** : à la date de la version, l'analyse de `python:3.13-slim` signale deux CVE OpenSSL « high » (CVE-2026-107493, CVE-2026-124709) et quelques « medium » sans correctif publié par Debian. Shelfhold n'utilise OpenSSL que par Python (TLS sortant vers les sources et les destinations) ; l'image sera reconstruite dès que Debian publie le correctif (Dependabot suit le digest).
 
-Migration : oui (0065 à 0098 depuis la 1.0.1 ; 0084 à 0098 depuis la 1.1.0-rc.2), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer, `docs/admin/retour-arriere.md`)
+Migration : oui (0065 à 0098 depuis la 0.3.1 ; 0084 à 0098 depuis la 0.4.0-rc.2), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer, `docs/admin/retour-arriere.md`)
 
-## 1.1.0-rc.2 - 2026-11-16
+## 0.4.0-rc.2 - 2026-11-16
 
-Candidate de la 1.1.0 : pré-version GitHub `v1.1.0-rc.2` (version du paquet `1.1.0rc2`), sans tag d'image de version. Porte les lots M4 fusionnés depuis la 1.1.0-rc.1.
+Candidate de la 0.4.0 : pré-version GitHub `v0.4.0-rc.2` (version du paquet `0.4.0rc2`), sans tag d'image de version. Porte les lots M4 fusionnés depuis la 0.4.0-rc.1.
 
 ### Ajouté
 
@@ -257,9 +270,9 @@ Candidate de la 1.1.0 : pré-version GitHub `v1.1.0-rc.2` (version du paquet `1.
 
 Migration : oui (0078 à 0083)
 
-## 1.1.0-rc.1 - 2026-11-15
+## 0.4.0-rc.1 - 2026-11-15
 
-Candidate de la 1.1.0 : pré-version GitHub `v1.1.0-rc.1` (version du paquet `1.1.0rc1`), sans tag d'image de version. Porte les lots M4 fusionnés depuis la 1.0.1.
+Candidate de la 0.4.0 : pré-version GitHub `v0.4.0-rc.1` (version du paquet `0.4.0rc1`), sans tag d'image de version. Porte les lots M4 fusionnés depuis la 0.3.1.
 
 ### Ajouté
 
@@ -272,39 +285,39 @@ Candidate de la 1.1.0 : pré-version GitHub `v1.1.0-rc.1` (version du paquet `1.
 
 Migration : oui (0065, 0076 et 0077)
 
-## 1.0.1 - 2026-11-15
+## 0.3.1 - 2026-11-15
 
-Correctif de publication, sans changement de comportement : l'image `1.0.0` a été publiée, mais son job `schema-assets` a échoué (deux migrations de M4 n'étaient pas figées) et `release-proofs` a été sauté. Cette version fige ces migrations, ajoute la garde manquante à la CI de PR, et porte les preuves de la 1.0.0.
+Correctif de publication, sans changement de comportement : l'image `0.3.0` a été publiée, mais son job `schema-assets` a échoué (deux migrations de M4 n'étaient pas figées) et `release-proofs` a été sauté. Cette version fige ces migrations, ajoute la garde manquante à la CI de PR, et porte les preuves de la 0.3.0.
 
 ### Corrigé
 
 - **Une liseuse retrouve un fichier dès son premier export (L47)** : l'export écrit la ligne `document_alias` du fichier qu'il produit (empreintes KOReader et Kavita comprises), dans la transaction qui ferme sa ligne du manifeste, une seule fois par fichier ; une copie octet pour octet n'en reçoit pas, et l'alias suit l'effacement de son document. Avant, `GET /kosync/syncs/progress/{empreinte}` d'un fichier tout juste exporté répondait `{}`. Aucune migration.
-- **Migrations figées** : `0064_m4_schema.py` et `0071_provider_quota.py`, déjà livrées dans l'image 1.0.0, entrent dans `tools/published-migrations.toml` avec `since = "1.0"`. `check_patch_migrations.py --tag v1.0.1` passe.
-- **Garde en CI de PR** : le job `lint` lance `tools/check_patch_migrations.py` sans `--tag` (donc dans `ci-success`). Une PR qui ajoute une migration la fige elle-même, avec la prochaine mineure (`--freeze 1.1`) ; `docs/releasing.md` et `CONTRIBUTING.md` le décrivent, et un test tient la liste complète.
+- **Migrations figées** : `0064_m4_schema.py` et `0071_provider_quota.py`, déjà livrées dans l'image 0.3.0, entrent dans `tools/published-migrations.toml` avec `since = "0.3"`. `check_patch_migrations.py --tag v0.3.1` passe.
+- **Garde en CI de PR** : le job `lint` lance `tools/check_patch_migrations.py` sans `--tag` (donc dans `ci-success`). Une PR qui ajoute une migration la fige elle-même, avec la prochaine mineure (`--freeze 0.4`) ; `docs/releasing.md` et `CONTRIBUTING.md` le décrivent, et un test tient la liste complète.
 
 Migration : non
 
-## 1.0.0 - 2026-11-15
+## 0.3.0 - 2026-11-15
 
-1.0.0 regroupe les jalons M1b, M2 et M3 ; aucune version 0.3 à 0.5 n'a été publiée ; on passe de 0.2.0 à 1.0.0.
+0.3.0 regroupe les jalons M1b, M2 et M3 ; on passe de 0.2.0 à 0.3.0 (elle a d'abord été numérotée 1.0.0, voir la note de renumérotation en tête).
 
 Mise à jour depuis 0.2.0 : les migrations 0013 à 0063 (détail par jalon ci-dessous) s'appliquent au démarrage et ne sont pas réversibles automatiquement. `shelfhold migrate` sauvegarde la base avant de migrer (`/data/backups/pre-migration`) ; un retour à la 0.2.0 passe par cette sauvegarde et par `shelfhold reconcile --adopt-after-restore` (`docs/admin/retour-arriere.md`, `docs/admin/sauvegarde.md`). Version minimale de Kavita : 0.9.1.
 
-Précisions ajoutées avec la 1.0.1 (l'histoire de la 1.0.0 n'est pas réécrite) : l'image `1.0.0` contient aussi les premiers lots de M4 déjà fusionnés sur `main` au moment du tag : L02 (schéma partagé de M4, migration 0064), L03 (contrat de destination 1.4), L13 (empreintes KOReader et Kavita, alias de document), L20 (AniList en lecture seule et MangaUpdates, migration 0071), L38 (sous-chemin Kavita dans le QR de l'appareil) et L40 (navigateur clôturé des tests de bout en bout). Les migrations 0064 et 0071 s'ajoutent donc à 0013 à 0063. Les preuves de la 1.0.0 (SBOM, provenance, rapport de tests) n'ont pas pu être jointes à sa release (`release-proofs` sauté) : elles sont jointes à la 1.0.1.
+Précisions ajoutées avec la 0.3.1 (l'histoire de la 0.3.0 n'est pas réécrite) : l'image `0.3.0` contient aussi les premiers lots de M4 déjà fusionnés sur `main` au moment du tag : L02 (schéma partagé de M4, migration 0064), L03 (contrat de destination 1.4), L13 (empreintes KOReader et Kavita, alias de document), L20 (AniList en lecture seule et MangaUpdates, migration 0071), L38 (sous-chemin Kavita dans le QR de l'appareil) et L40 (navigateur clôturé des tests de bout en bout). Les migrations 0064 et 0071 s'ajoutent donc à 0013 à 0063. Les preuves de la 0.3.0 (SBOM, provenance, rapport de tests) n'ont pas pu être jointes à sa release (`release-proofs` sauté) : elles sont jointes à la 0.3.1.
 
 Migration : oui, réversible : non
 
-### 1.0.0-rc.1 - 2026-11-15
+### 0.3.0-rc.1 - 2026-11-15
 
-Première candidate de la 1.0.0 : pré-version GitHub `v1.0.0-rc.1` (version du paquet `1.0.0rc1`), sans tag d'image de version (`docs/releasing.md`, « Candidate de version »). Elle porte le contenu de 1.0.0 décrit ici, sans rien y ajouter ; la section `1.0.0` a été datée avec le tag final.
+Première candidate de la 0.3.0 : pré-version GitHub `v0.3.0-rc.1` (version du paquet `0.3.0rc1`), sans tag d'image de version (`docs/releasing.md`, « Candidate de version »). Elle porte le contenu de 0.3.0 décrit ici, sans rien y ajouter ; la section `0.3.0` a été datée avec le tag final.
 
-Migration : oui, réversible : non (les migrations 0013 à 0063 de 1.0.0, voir les paragraphes de mise à jour ci-dessus et ci-dessous ; `shelfhold migrate` sauvegarde la base avant de migrer, retour à la 0.2.0 par cette sauvegarde, `docs/admin/retour-arriere.md`).
+Migration : oui, réversible : non (les migrations 0013 à 0063 de 0.3.0, voir les paragraphes de mise à jour ci-dessus et ci-dessous ; `shelfhold migrate` sauvegarde la base avant de migrer, retour à la 0.2.0 par cette sauvegarde, `docs/admin/retour-arriere.md`).
 
 ### M3
 
 Migration : oui (de 0046 à 0063 : 0046, 0047, 0053, 0054, 0055, 0056, 0057, 0059, 0060, 0062 et 0063), réversible : non automatiquement. `shelfhold migrate` sauvegarde la base avant de migrer (`/data/backups/pre-migration`) ; un retour à la 0.2.0 passe par cette sauvegarde (`docs/admin/retour-arriere.md`). Version minimale de Kavita : 0.9.1, inchangée.
 
-Cette section est figée avec la 1.0.0 (2026-11-15).
+Cette section est figée avec la 0.3.0 (2026-11-15).
 
 Migrations de M3 :
 
@@ -359,9 +372,9 @@ Migrations de M3 :
 
 ### M2
 
-Migration : oui (de 0020 à 0040 : 0020, 0021, 0025, 0026, 0027, 0028, 0035, 0037 et 0040 ; les 0013 à 0017 sont celles de M1b), réversible : non automatiquement. `shelfhold migrate` sauvegarde la base avant de migrer (`/data/backups/pre-migration`) ; un retour à la 0.2.0 passe par cette sauvegarde (`docs/admin/retour-arriere.md`). Les migrations 0020 et suivantes sont publiées avec le tag v1.0.0 (`tools/published-migrations.toml`) : à partir de là, une version corrective n'en modifie ni n'en ajoute aucune (ENF-OPS-002). Version minimale de Kavita : 0.9.1, inchangée.
+Migration : oui (de 0020 à 0040 : 0020, 0021, 0025, 0026, 0027, 0028, 0035, 0037 et 0040 ; les 0013 à 0017 sont celles de M1b), réversible : non automatiquement. `shelfhold migrate` sauvegarde la base avant de migrer (`/data/backups/pre-migration`) ; un retour à la 0.2.0 passe par cette sauvegarde (`docs/admin/retour-arriere.md`). Les migrations 0020 et suivantes sont publiées avec le tag v0.3.0 (`tools/published-migrations.toml`) : à partir de là, une version corrective n'en modifie ni n'en ajoute aucune (ENF-OPS-002). Version minimale de Kavita : 0.9.1, inchangée.
 
-Cette section est figée avec la 1.0.0 (2026-11-15).
+Cette section est figée avec la 0.3.0 (2026-11-15).
 
 Migrations de M2 :
 
@@ -472,7 +485,7 @@ Migrations de M2 que l'image taggée depuis `main` applique aussi (voir « Avant
 
 #### Connu
 
-- **Le second registre d'images et le miroir du dépôt sont à venir** (ENF-GOV-004) : reportés en M4 (accord du porteur 2026-11-14). La 1.0.0 est publiée sur GHCR seulement.
+- **Le second registre d'images et le miroir du dépôt sont à venir** (ENF-GOV-004) : reportés en M4 (accord du porteur 2026-11-14). La 0.3.0 est publiée sur GHCR seulement.
 - Sur le Suwayomi épinglé, `excludeUnreadChapters` et `excludeNotStarted` sont activés par défaut : `source add` est refusé tant qu'ils ne sont pas désactivés (`docs/admin/suwayomi-multi-comptes.md`).
 - Une étagère en mode conservation créée par `POST /api/v1/shelves` n'est pas liée à une bibliothèque Kavita : la lier par la CLI.
 - Certains chemins du journal structuré (`fsops.write_atomic`, `export.op_done`) contiennent encore le titre.

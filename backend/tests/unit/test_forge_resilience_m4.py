@@ -549,7 +549,7 @@ def test_update_check_cli_is_off_by_default_and_makes_no_connection(
     ("status", "body", "code", "stream", "key"),
     [
         (200, OK, 0, "out", "update.newer"),
-        (200, json.dumps({"version": "1.0.0"}).encode(), 0, "out", "update.current"),
+        (200, json.dumps({"version": "0.6.0"}).encode(), 0, "out", "update.current"),
         (500, b"down", 1, "err", "update.failed"),
         (200, b"[" * 16_000, 1, "err", "update.failed"),
     ],

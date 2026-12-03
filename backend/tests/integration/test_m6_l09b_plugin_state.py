@@ -348,7 +348,7 @@ def test_plugin_incompatible_event_after_host_upgrade(
     )
     wheel = _wheel(tmp_path, "1.0.0")
     fetcher = FakeFetcher()
-    _served(fetcher, signer, version=1, wheel=wheel, plugin_version="1.0.0", min_host="1.0.0")
+    _served(fetcher, signer, version=1, wheel=wheel, plugin_version="1.0.0", min_host="0.1.0")
     assert _install(monkeypatch, settings, fetcher) == 0
 
     engine = create_db_engine(settings.database_path)
@@ -358,7 +358,7 @@ def test_plugin_incompatible_event_after_host_upgrade(
             row = connection.execute(
                 sa.select(acquisition.plugin_install.c.api, acquisition.plugin_install.c.min_host)
             ).one()
-        assert (row.api, row.min_host) == ("2", "1.0.0")
+        assert (row.api, row.min_host) == ("2", "0.1.0")
 
         # this host runs them: nothing is marked
         assert lifecycle.incompatible_installed(engine, host_version="1.1.0", api_version=2) == {}
@@ -482,7 +482,7 @@ def test_index_fields_deprecated_replaced_by_min_host(
     served = FakeFetcher()
     _served(
         served, signer, version=2, wheel=wheel, plugin_version="1.0.0",
-        min_host="1.0.0", deprecated=True, replaced_by="acme2",
+        min_host="0.1.0", deprecated=True, replaced_by="acme2",
     )  # fmt: skip
     assert _install(monkeypatch, settings, served) == 0
     out = capsys.readouterr().out
@@ -494,7 +494,7 @@ def test_index_fields_deprecated_replaced_by_min_host(
             row = connection.execute(
                 sa.select(acquisition.plugin_install.c.api, acquisition.plugin_install.c.min_host)
             ).one()
-        assert (row.api, row.min_host) == ("2", "1.0.0")
+        assert (row.api, row.min_host) == ("2", "0.1.0")
     finally:
         engine.dispose()
     installed = json.loads(
@@ -507,7 +507,7 @@ def test_index_fields_deprecated_replaced_by_min_host(
     deprecated = FakeFetcher()
     _served(
         deprecated, signer, version=3, wheel=second, plugin_version="2.0.0",
-        min_host="1.0.0", deprecated=True, replaced_by="acme2",
+        min_host="0.1.0", deprecated=True, replaced_by="acme2",
     )  # fmt: skip
     monkeypatch.setattr(
         "shelfhold.interfaces.cli.plugin.index_fetcher", lambda _network: deprecated
@@ -541,7 +541,7 @@ def test_index_refresh_keeps_the_replaced_by_word_of_the_installed_plugin(
     )
     wheel = _wheel(tmp_path, "1.0.0")
     fetcher = FakeFetcher()
-    _served(fetcher, signer, version=1, wheel=wheel, plugin_version="1.0.0", min_host="1.0.0")
+    _served(fetcher, signer, version=1, wheel=wheel, plugin_version="1.0.0", min_host="0.1.0")
     assert _install(monkeypatch, settings, fetcher) == 0
 
     def _replaced_by(settings: Settings) -> str | None:
@@ -561,7 +561,7 @@ def test_index_refresh_keeps_the_replaced_by_word_of_the_installed_plugin(
     deprecated = FakeFetcher()
     _served(
         deprecated, signer, version=2, wheel=wheel, plugin_version="1.0.0",
-        min_host="1.0.0", deprecated=True, replaced_by="acme2",
+        min_host="0.1.0", deprecated=True, replaced_by="acme2",
     )  # fmt: skip
     monkeypatch.setattr(
         "shelfhold.interfaces.cli.plugin.index_fetcher", lambda _network: deprecated
@@ -574,7 +574,7 @@ def test_index_refresh_keeps_the_replaced_by_word_of_the_installed_plugin(
     successor = FakeFetcher()
     _served(
         successor, signer, version=3, wheel=wheel, plugin_version="1.0.0",
-        min_host="1.0.0", deprecated=True, replaced_by="acme3",
+        min_host="0.1.0", deprecated=True, replaced_by="acme3",
     )  # fmt: skip
     monkeypatch.setattr("shelfhold.interfaces.cli.plugin.index_fetcher", lambda _network: successor)
     assert run_cli(monkeypatch, settings, "plugin", "index", "refresh", URL) == 0
@@ -597,7 +597,7 @@ def test_index_pinned_again_to_another_key_names_no_successor_for_the_previous_i
     )
     wheel = _wheel(tmp_path, "1.0.0")
     fetcher = FakeFetcher()
-    _served(fetcher, first, version=1, wheel=wheel, plugin_version="1.0.0", min_host="1.0.0")
+    _served(fetcher, first, version=1, wheel=wheel, plugin_version="1.0.0", min_host="0.1.0")
     assert _install(monkeypatch, settings, fetcher) == 0
 
     other = make_key()
@@ -609,7 +609,7 @@ def test_index_pinned_again_to_another_key_names_no_successor_for_the_previous_i
     hostile = FakeFetcher()
     _served(
         hostile, other, version=2, wheel=wheel, plugin_version="1.0.0",
-        min_host="1.0.0", deprecated=True, replaced_by="evil",
+        min_host="0.1.0", deprecated=True, replaced_by="evil",
     )  # fmt: skip
     monkeypatch.setattr("shelfhold.interfaces.cli.plugin.index_fetcher", lambda _network: hostile)
     assert run_cli(monkeypatch, settings, "plugin", "index", "refresh", URL) == 0

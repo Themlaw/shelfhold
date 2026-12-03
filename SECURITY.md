@@ -17,7 +17,7 @@ Engagements du mainteneur, un bénévole : ce sont des cibles tenues **au mieux*
 
 ## Versions supportées
 
-Seules la version mineure `X.Y` **courante** et la **précédente** reçoivent les correctifs de sécurité (par exemple 1.3 et 1.2 quand 1.3 est la dernière). Une version plus ancienne n'est pas corrigée : la mise à niveau est la réponse. Avant la 1.0, seule la dernière version est corrigée, et le projet est en pré-alpha.
+Seules la version mineure `X.Y` **courante** et la **précédente** reçoivent les correctifs de sécurité (par exemple 1.1 et 1.0 quand 1.1 est la dernière). Une version plus ancienne n'est pas corrigée : la mise à niveau est la réponse. Avant la 1.0, seule la dernière version est corrigée, et le projet est en pré-alpha.
 
 ## Avis publiés
 

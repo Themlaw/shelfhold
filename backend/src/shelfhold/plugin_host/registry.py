@@ -605,7 +605,7 @@ class PluginRegistry:
                     f"{session.protocol}",
                 )
             if manifest is not None and manifest.kind is PluginKind.TRACKER:
-                manifest = None  # refused in 1.3.0: the Tracker contract stays in-process
+                manifest = None  # refused in 0.6.0: the Tracker contract stays in-process
                 verdict = ApiVerdict(
                     PluginStatus.INCOMPATIBLE, "tracker plugins have no contract before L13"
                 )

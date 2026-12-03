@@ -75,7 +75,7 @@ def test_pre_mortem_is_reread_at_m5() -> None:
 @pytest.mark.req("ENF-GOV-005", "ENF-GOV-003")
 def test_roadmap_reports_the_closure_of_m5() -> None:
     text = _read("ROADMAP.md")
-    assert re.search(r"^\| M5 \|.*`v1\.2\.0`", text, re.M)
+    assert re.search(r"^\| M5 \|.*`v0\.6\.0`", text, re.M)
     assert "## Bilan de M5" in text
     bilan = _section(text, "## Bilan de M5")
     for word in ("Livré", "Coupes", "Reporté en M6", "Encore ouvert"):
@@ -109,11 +109,11 @@ def test_m5_decisions_close_the_milestone() -> None:
 
 
 @pytest.mark.req("ENF-DOC-001")
-def test_changelog_1_2_0_is_shipped_by_1_3_0() -> None:
+def test_changelog_0_5_0_is_shipped_by_0_6_0() -> None:
     text = _read("CHANGELOG.md")
-    head = re.search(r"^## 1\.2\.0 - (.*)$", text, re.M)
-    assert head and "1.3.0" in head.group(1), "1.2.0 is never released alone"
-    block = _section(text, "## 1.2.0")
+    head = re.search(r"^## 0\.5\.0 - (.*)$", text, re.M)
+    assert head and "0.6.0" in head.group(1), "0.5.0 is never released alone"
+    block = _section(text, "## 0.5.0")
     for word in (
         "/content",
         "kosync",
