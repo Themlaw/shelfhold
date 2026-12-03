@@ -23,10 +23,10 @@ describe('the chapter that follows', () => {
   });
 
   // req: EF-LEC-011
-  it('is nothing after the last unit, for an unknown unit, or when the list cannot be read', async () => {
+  it('is null after the last unit, and unknown (undefined) for an unknown unit or a list that cannot be read', async () => {
     expect(await nextReadableUnit('E', 'b', lister([unit('a'), unit('b')]) as never)).toBeNull();
-    expect(await nextReadableUnit('E', 'x', lister([unit('a')]) as never)).toBeNull();
-    expect(await nextReadableUnit('E', 'a', (async () => ({ data: undefined })) as never)).toBeNull();
-    expect(await nextReadableUnit('E', 'a', (async () => { throw new Error('offline'); }) as never)).toBeNull();
+    expect(await nextReadableUnit('E', 'x', lister([unit('a')]) as never)).toBeUndefined();
+    expect(await nextReadableUnit('E', 'a', (async () => ({ data: undefined })) as never)).toBeUndefined();
+    expect(await nextReadableUnit('E', 'a', (async () => { throw new Error('offline'); }) as never)).toBeUndefined();
   });
 });

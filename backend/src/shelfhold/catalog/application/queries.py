@@ -430,7 +430,7 @@ def count_visible_works(
         *extra,
     ]
     if poor_titles:
-        return len(ranked_by_title(connection, conditions, (catalog.work.c.id,), only=True))
+        return len(ranked_by_title(connection, scope, conditions, (catalog.work.c.id,), only=True))
     if cap is not None:
         capped = sa.select(sa.literal(1)).select_from(catalog.work).where(*conditions)
         return int(
@@ -532,7 +532,7 @@ def list_visible_works(
             .offset(offset)
         ).all()
     else:
-        ranked = ranked_by_title(connection, conditions, order, only=titles == "only")
+        ranked = ranked_by_title(connection, scope, conditions, order, only=titles == "only")
         chosen = ranked[offset : offset + size]
         found_rows = {
             str(r.id): r
@@ -558,8 +558,9 @@ def list_visible_works(
 CONTRIBUTORS_FIELD: Final = "contributors"
 
 
-def _unnamed(connection: sa.Connection, work_ids: Sequence[str]) -> set[str]:
-    """The ones of `work_ids` with no contributor named, on the Work or on any Edition."""
+def _unnamed(connection: sa.Connection, scope: ReaderScope, work_ids: Sequence[str]) -> set[str]:
+    """The ones of `work_ids` with no contributor named, on the Work or on an Edition this reader
+    may see (an Edition hidden from her lends nothing)."""
     field, edition = catalog.metadata_field.c, catalog.edition.c
     named: set[str] = set()
     for chunk in _chunks(work_ids):
@@ -581,6 +582,7 @@ def _unnamed(connection: sa.Connection, work_ids: Sequence[str]) -> set[str]:
                 field.field == CONTRIBUTORS_FIELD,
                 field.entity_type == "edition",
                 edition.work_id.in_(chunk),
+                visible_editions_clause(scope),
             )
         ):
             if names_in(row.value):
@@ -590,6 +592,7 @@ def _unnamed(connection: sa.Connection, work_ids: Sequence[str]) -> set[str]:
 
 def ranked_by_title(
     connection: sa.Connection,
+    scope: ReaderScope,
     conditions: Sequence[sa.ColumnElement[bool]],
     order: Sequence[sa.ColumnElement[Any]],
     *,
@@ -605,7 +608,7 @@ def ranked_by_title(
     poor = {str(r.id) for r in rows if is_poor_title(r.title)}
     if only:
         return [str(r.id) for r in rows if str(r.id) in poor]
-    unnamed = _unnamed(connection, [str(r.id) for r in rows])
+    unnamed = _unnamed(connection, scope, [str(r.id) for r in rows])
     last = poor | unnamed
     ids = [str(r.id) for r in rows]
     return [i for i in ids if i not in last] + [i for i in ids if i in last]

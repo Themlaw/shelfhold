@@ -122,7 +122,8 @@
   let left = false;
   // Nothing is written before the reader moved: opening a book is not a reading position, and the
   // place another device holds must not be replaced by the first page just because the book opened.
-  let moved = false;
+  let moved = $state(false);
+  let restored = $state(false); // the book opened on a place saved before
 
   const asksExcerpt = $derived(scope === 'excerpt');
   const isExcerpt = $derived(view?.scope === 'excerpt');
@@ -155,9 +156,17 @@
   const atFirst = $derived(at?.type === 'page' && at.count > 1 && at.index === 0);
   const atLast = $derived(at?.type === 'page' && at.count > 1 && at.index === at.count - 1);
   // how far the reading went, 0 to 1 (a book of pages by its page, an EPUB by its own measure)
-  // (the first page is 0 %: a book never read does not open on a third of itself)
   const progress = $derived(
-    !at ? 0 : at.type === 'page' ? (at.count > 1 ? at.index / (at.count - 1) : 0) : at.totalProgression
+    !at
+      ? 0
+      : at.type === 'page'
+        ? // what the server stores for a place ((page + 1) / pages), so the sheet says the same; 0 until a page was turned
+          finished
+          ? 1
+          : moved || restored
+            ? (at.index + 1) / Math.max(at.count, 1)
+            : 0
+        : at.totalProgression
   );
   const loading = $derived((!at || !shown) && !failed);
   // a chapter of a series ends a chapter, a lone book ends the book
@@ -169,7 +178,7 @@
   );
   // the last page of the last chapter (or of a lone book): the end of the whole reading, said as such
   const finale = $derived(
-    finished && !isExcerpt && !nextAddress && (nextChecked || !chapterOfSeries || offline)
+    finished && !isExcerpt && !nextAddress && (nextChecked || !chapterOfSeries)
   );
   // the words of a refusal: the kind follows the status, a domain refusal (409) reads as « nothing here »
   // no file of the book may be read here (409): a sentence for a person, the technical text for the administrator
@@ -287,7 +296,10 @@
     ];
     await engine.open({ ...view, readingDirection: direction }, host);
     if (view.kind === 'pages') at = keep ?? { v: 1, type: 'page', index: 0, count: view.pages.length };
-    if (keep) engine.goTo(keep);
+    if (keep) {
+      restored = true;
+      engine.goTo(keep);
+    }
   }
 
   async function open(): Promise<void> {
@@ -533,7 +545,7 @@
     lookedFor = true;
     const edition = view.editionId;
     void nextReadableUnit(edition, carrierId).then((found) => {
-      if (left) return;
+      if (left || found === undefined) return; // not known (a failed read): never taken for the end
       nextUnit = found;
       nextChecked = true;
     });

@@ -243,3 +243,24 @@ def test_only_the_administrator_may_ask_for_the_titles_to_check(world: World) ->
     assert found["total"] == 1
     assert world.kid.get(WORKS, params={"check": "titles"}).status_code == 403
     assert world.mum.get(WORKS, params={"check": "titles"}).status_code == 403
+
+
+def test_an_author_named_only_on_an_edition_hidden_from_a_child_does_not_count(
+    world: World,  # noqa: F811
+) -> None:
+    seed = world.seed
+    target = seed.works["mixed"]
+    for item in listing(world.kid)["items"]:
+        if item["work_id"] != target:
+            _author(world, item["work_id"], "Ana")
+    with write_transaction(seed.engine) as connection:
+        connection.execute(
+            sa.insert(catalog.metadata_field).values(
+                entity_type="edition", entity_id=seed.editions["mixed_new"],
+                field="contributors", lang="und", value=json.dumps(["Hidden Writer"]),
+                provider="source-a", provenance="provider",
+                fetched_at=datetime(2026, 11, 25, 9, 0, tzinfo=UTC),
+            )
+        )  # fmt: skip
+    items = listing(world.kid)["items"]
+    assert items[-1]["work_id"] == target  # no author she may see: after the others

@@ -750,6 +750,33 @@ describe('the reader of images', () => {
     expect(screen.getByRole('link', { name: 'Choisir une autre BD' })).toHaveAttribute('href', '/bibliotheque');
   });
 
+  // req: EF-LEC-011
+  it('when the next chapter cannot be looked up, the end of the chapter is not taken for the end of the series', async () => {
+    server.use(...serve(publication()), http.get(`${BASE}/api/v1/editions/E1/units`, () => HttpResponse.error()));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('{End}{ArrowRight}');
+    expect(await screen.findByText('Fin du chapitre')).toBeInTheDocument();
+    expect(screen.queryByText(/Bravo/)).toBeNull();
+  });
+
+  // req: EF-LEC-002
+  it('the bar says what the sheet will say: (page + 1) / pages once a page was turned, 100 % when finished', async () => {
+    server.use(...serve(publication()));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    const bar = () => screen.getByRole('progressbar', { name: 'Progression de la lecture' });
+    expect(bar()).toHaveAttribute('aria-valuenow', '0');
+    await user.keyboard('{ArrowRight}');
+    await screen.findByAltText('Page 2 sur 3');
+    expect(bar()).toHaveAttribute('aria-valuenow', '67');
+    await user.keyboard('{End}{ArrowRight}');
+    await screen.findByText(/Fin du chapitre|Bravo/);
+    expect(bar()).toHaveAttribute('aria-valuenow', '100');
+  });
+
   // req: EF-LEC-011, EF-USR-006
   it('a child who finishes the last chapter is congratulated in her words, with the way back and another comic', async () => {
     viewer = 'child';

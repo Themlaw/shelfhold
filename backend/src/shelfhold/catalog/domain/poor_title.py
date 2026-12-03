@@ -1,7 +1,7 @@
 """Titles that say nothing: the name a file was saved under, not the name of a book.
 
-The rule is deliberately small and readable: a title is poor when it is empty, made of one to
-three digits (and punctuation) only, or when every word of it is a filler word of a scan or a
+The rule is deliberately small and readable: a title is poor when it is empty, made of one or
+two digits (and punctuation) only, or when every word of it is a filler word of a scan or a
 camera (« IMG », « scan final », « Sans titre », « Croquis et brouillons »...). A title with one
 real word in it is never poor. Nothing is hidden or deleted because of it: the list only changes
 its order."""
@@ -17,8 +17,8 @@ __all__ = ["is_poor_title"]
 _FILLERS: Final = frozenset(
     {
         "img", "dsc", "dscn", "scan", "scans", "scanne", "scannes", "numerise", "page", "pages",
-        "image", "images", "pic", "photo", "file", "fichier", "doc", "document", "final", "finale",
-        "sans", "titre", "nom", "untitled", "no", "name", "new", "nouveau", "nouvelle", "brouillon",
+        "image", "images", "pic", "file", "fichier", "doc", "final", "finale",
+        "sans", "titre", "nom", "untitled", "no", "name", "new", "nouveau", "brouillon",
         "brouillons", "croquis", "et", "copie", "copy", "test", "tmp", "temp", "unknown", "inconnu",
         "de", "du", "le", "la", "un", "une", "volume", "vol", "tome", "tomes",
     }
@@ -45,7 +45,7 @@ def is_poor_title(title: str | None) -> bool:
         return True
     meaningful = [w for w in words if not w.isdigit()]
     if not meaningful:
-        return len("".join(words)) <= 3  # « 12 » is a file number, « 1984 » is a book
+        return len("".join(words)) <= 2  # « 12 » is a file number, « 300 » and « 1984 » are books
     if all(w in _FILLERS or _CAMERA.match(w) for w in meaningful):
         return not all(w in _ONLY_NUMBERING for w in meaningful)
     return False

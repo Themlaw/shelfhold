@@ -62,6 +62,17 @@ describe('the reader with no network', () => {
     expect(await screen.findByAltText('Page 1 sur 3')).toBeInTheDocument();
   });
 
+  // req: EF-LEC-011, EF-LEC-012
+  it('offline, the end of a chapter of a series is a chapter end, never « Bravo »', async () => {
+    await keepIt();
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('{End}{ArrowRight}');
+    expect(await screen.findByText('Fin du chapitre')).toBeInTheDocument();
+    expect(screen.queryByText(/Bravo/)).toBeNull();
+  });
+
   // req: EF-LEC-012, ENF-SEC-010
   it('no copy for this profile: says so, opens nothing', async () => {
     render(Page, { props });
