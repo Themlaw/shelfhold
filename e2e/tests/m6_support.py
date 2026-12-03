@@ -158,7 +158,7 @@ def entry_for(key: str, version: str, wheel: Wheel, *, sha256: str | None = None
         "rpc_protocol": 1,
         "wheel_url": WHEEL_BASE + wheel.name,
         "sha256": "sha256:" + (sha256 or wheel.sha256),
-        "min_host": "1.0.0",
+        "min_host": "0.1.0",
         "deprecated": False,
         "replaced_by": None,
     }
