@@ -20,6 +20,7 @@ from typing import Any
 
 import structlog
 
+from shelfhold.i18n import LANGUAGES
 from shelfhold.identity.application.delete_user import MAX_EXPORT_ROWS, build_export
 from shelfhold.identity.application.ports import (
     AuditEntry,
@@ -260,6 +261,29 @@ class ProfileService:
         )  # fmt: skip
         if before != after:
             self._log("profile.visibility_set", by)
+        return after
+
+    def set_language(
+        self, profile_id: str, language: object, *, by: Principal | None = None
+    ) -> str:
+        """Set the interface language of a child profile (ENF-I18N-001): a profile management
+        action (an admin session or the host, never a key), audited when it changes what holds.
+        The audit line holds the profile and the two language codes, nothing else."""
+        self._manager(by)
+        if not isinstance(language, str) or language not in LANGUAGES:
+            raise ProfileError("invalid_language")
+        self._existing(profile_id)
+
+        def trace(before: str | None, after: str) -> AuditEntry | None:
+            if self._entry is None:
+                return None
+            return self._entry("profile.language_set", by, f"{profile_id}|{before}>{after}")
+
+        before, after = self._store.set_language(
+            profile_id, language, actor_id=self._actor_id(by), audit=trace
+        )
+        if before != after:
+            self._log("profile.language_set", by)
         return after
 
     def set_family_search(

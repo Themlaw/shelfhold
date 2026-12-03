@@ -3739,26 +3739,6 @@ export type KomgaIn = {
 };
 
 /**
- * LanguageIn
- */
-export type LanguageIn = {
-    /**
-     * Lang
-     */
-    lang: string;
-};
-
-/**
- * LanguageOut
- */
-export type LanguageOut = {
-    /**
-     * Lang
-     */
-    lang: string;
-};
-
-/**
  * LanguagesIn
  */
 export type LanguagesIn = {
@@ -5330,6 +5310,10 @@ export type ProfileOut = {
      * Id
      */
     id: string;
+    /**
+     * Language
+     */
+    language?: 'fr' | 'en' | null;
     /**
      * Max Age Rating
      */
@@ -10213,6 +10197,26 @@ export type ShelfholdInterfacesHttpApiLibraryRestoreIn = {
 };
 
 /**
+ * LanguageIn
+ */
+export type ShelfholdInterfacesHttpApiOpsLanguageIn = {
+    /**
+     * Lang
+     */
+    lang: string;
+};
+
+/**
+ * LanguageOut
+ */
+export type ShelfholdInterfacesHttpApiOpsLanguageOut = {
+    /**
+     * Lang
+     */
+    lang: string;
+};
+
+/**
  * ResolveIn
  */
 export type ShelfholdInterfacesHttpApiOpsResolveIn = {
@@ -10304,6 +10308,32 @@ export type ShelfholdInterfacesHttpApiPluginsSecretIn = {
      * Value
      */
     value: string;
+};
+
+/**
+ * LanguageIn
+ *
+ * The interface language of a child profile: one of the languages that ship, never null.
+ */
+export type ShelfholdInterfacesHttpApiProfilesLanguageIn = {
+    /**
+     * Language
+     */
+    language: 'fr' | 'en';
+};
+
+/**
+ * LanguageOut
+ */
+export type ShelfholdInterfacesHttpApiProfilesLanguageOut = {
+    /**
+     * Language
+     */
+    language: 'fr' | 'en';
+    /**
+     * Profile Id
+     */
+    profile_id: string;
 };
 
 /**
@@ -14577,7 +14607,7 @@ export type GapAckResponses = {
 export type GapAckResponse = GapAckResponses[keyof GapAckResponses];
 
 export type EditionSetLangData = {
-    body: LanguageIn;
+    body: ShelfholdInterfacesHttpApiOpsLanguageIn;
     path: {
         /**
          * Edition Id
@@ -14609,7 +14639,7 @@ export type EditionSetLangResponses = {
     /**
      * Successful Response
      */
-    200: LanguageOut;
+    200: ShelfholdInterfacesHttpApiOpsLanguageOut;
 };
 
 export type EditionSetLangResponse = EditionSetLangResponses[keyof EditionSetLangResponses];
@@ -18125,6 +18155,44 @@ export type SetKavitaAccountResponses = {
 };
 
 export type SetKavitaAccountResponse = SetKavitaAccountResponses[keyof SetKavitaAccountResponses];
+
+export type SetLanguageData = {
+    body: ShelfholdInterfacesHttpApiProfilesLanguageIn;
+    path: {
+        /**
+         * Profile Id
+         */
+        profile_id: string;
+    };
+    query?: never;
+    url: '/api/v1/profiles/{profile_id}/language';
+};
+
+export type SetLanguageErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SetLanguageError = SetLanguageErrors[keyof SetLanguageErrors];
+
+export type SetLanguageResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShelfholdInterfacesHttpApiProfilesLanguageOut;
+};
+
+export type SetLanguageResponse = SetLanguageResponses[keyof SetLanguageResponses];
 
 export type OidcUnlinkAccountData = {
     body?: never;

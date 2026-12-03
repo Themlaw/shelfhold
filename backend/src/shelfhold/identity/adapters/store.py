@@ -870,12 +870,13 @@ class SqlIdentityStore:
             visibility=row.visibility,
             hide_unrated_remote=row.hide_unrated_remote is not False,  # the safe side
             subject_filter=_words_of(row.subject_filter),
+            language=row.locale,
         )
 
     def profiles(self) -> Sequence[ProfileRecord]:
         columns = (_user.c.id, _user.c.username, _user.c.role, _user.c.max_age_rating,
                    _user.c.can_rate, _user.c.visibility, _user.c.hide_unrated_remote,
-                   _user.c.subject_filter)  # fmt: skip
+                   _user.c.subject_filter, _user.c.locale)  # fmt: skip
         with self._engine.connect() as conn:
             rows = conn.execute(sa.select(*columns).order_by(_user.c.created_at, _user.c.id)).all()
         return [self._profile_of(row) for row in rows]
@@ -1029,7 +1030,7 @@ class SqlIdentityStore:
             written = conn.execute(
                 sa.select(_user.c.id, _user.c.username, _user.c.role, _user.c.max_age_rating,
                           _user.c.can_rate, _user.c.visibility, _user.c.hide_unrated_remote,
-                          _user.c.subject_filter).where(_user.c.id == user_id)
+                          _user.c.subject_filter, _user.c.locale).where(_user.c.id == user_id)
             ).one()  # fmt: skip
             return self._profile_of(written)  # what this transaction wrote, never a later read
 
@@ -1111,6 +1112,30 @@ class SqlIdentityStore:
                 conn.execute(self._audit_insert(entry))
         return before, after
 
+    def set_language(
+        self, user_id: str, language: str, *, actor_id: str | None = None,
+        audit: Callable[[str | None, str], AuditEntry | None] | None = None,
+    ) -> tuple[str | None, str]:  # fmt: skip
+        """The language of a child profile and its audit entry stand or fall together; the admin
+        caller and the role of the profile are read under the lock that writes."""
+        immediate = self._engine.execution_options(shelfhold_begin="BEGIN IMMEDIATE")
+        with immediate.begin() as conn:
+            _require_admin_caller(conn, actor_id)
+            row = conn.execute(
+                sa.select(_user.c.role, _user.c.locale).where(_user.c.id == user_id)
+            ).first()
+            if row is None:
+                raise ProfileError("not_found")
+            if row.role != "child":  # an adult chooses their own, on the account page
+                raise ProfileError("language_only_for_child")
+            if row.locale == language:
+                return row.locale, language
+            conn.execute(sa.update(_user).where(_user.c.id == user_id).values(locale=language))
+            entry = None if audit is None else audit(row.locale, language)
+            if entry is not None:
+                conn.execute(self._audit_insert(entry))
+        return row.locale, language
+
     def set_family_search(
         self, user_id: str, hide_unrated_remote: bool, subject_filter: tuple[str, ...], *,
         actor_id: str | None = None,
@@ -1120,7 +1145,7 @@ class SqlIdentityStore:
         under the lock that writes."""
         columns = (_user.c.id, _user.c.username, _user.c.role, _user.c.max_age_rating,
                    _user.c.can_rate, _user.c.visibility, _user.c.hide_unrated_remote,
-                   _user.c.subject_filter)  # fmt: skip
+                   _user.c.subject_filter, _user.c.locale)  # fmt: skip
         immediate = self._engine.execution_options(shelfhold_begin="BEGIN IMMEDIATE")
         with immediate.begin() as conn:
             _require_admin_caller(conn, actor_id)

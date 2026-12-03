@@ -33,6 +33,7 @@ class ProfileRecord:
     visibility: str | None = None  # the stored choice; `effective_visibility` says what holds
     hide_unrated_remote: bool = True  # EF-USR-018: the child's family search hides the unrated
     subject_filter: tuple[str, ...] = ()  # the words the profile added (EF-USR-018)
+    language: str | None = None  # the stored language of the interface (ENF-I18N-001)
 
 
 @dataclass(frozen=True)
@@ -391,6 +392,20 @@ class IdentityStore(Protocol):
         """`(visibility that held, visibility that holds)`, the role read under the lock that
         writes; `ProfileError` of the rule that refuses; `not_allowed` when `by_admin` and the
         caller is no longer an admin."""
+        ...
+
+    def set_language(
+        self,
+        user_id: str,
+        language: str,
+        *,
+        actor_id: str | None = None,
+        audit: Callable[[str | None, str], AuditEntry | None] | None = None,
+    ) -> tuple[str | None, str]:
+        """Store the language of a child profile in one transaction with its audit entry:
+        `(language that held, language that holds)`. The admin caller is re-read under the lock
+        (`not_allowed`); `not_found` for a profile that is not there; `not_a_child` for any
+        other role."""
         ...
 
     def set_family_search(

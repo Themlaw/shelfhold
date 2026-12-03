@@ -37,7 +37,8 @@ PROFILE_ERRORS: Final = frozenset(
         "cannot_remove_self", "cannot_reset_self", "cannot_change_own_role", "changed_meanwhile",
         "invalid_visibility",
         "child_visibility_household", "not_a_child", "invalid_kavita_username",
-        "kavita_username_taken", "device_subject_is_admin",
+        "kavita_username_taken", "device_subject_is_admin", "invalid_language",
+        "language_only_for_child",
     }
 )  # fmt: skip
 

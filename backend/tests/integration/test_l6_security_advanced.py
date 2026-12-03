@@ -59,6 +59,33 @@ def configured_api(
         yield env
 
 
+@pytest.fixture
+def phrase_only_api(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
+) -> Iterator[AuthEnv]:
+    """A passphrase is given and no folder: nothing may be chosen for the admin."""
+    settings = settings.model_copy(
+        update={"backup_passphrase_file": write_passphrase(tmp_path / "secrets" / "pass")}
+    )
+    with auth_env(monkeypatch, settings) as env:
+        env.app.state.auth_gate.auth.profile_add(  # type: ignore[attr-defined]
+            "kid", PASSWORD, "child", max_age_rating=8
+        )
+        assert env.login().status_code == 200
+        yield env
+
+
+def _wait_for_run(env: AuthEnv) -> dict[str, Any]:
+    deadline = time.monotonic() + 60
+    body: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        body = env.client.get("/api/v1/backup").json()
+        if body["runs"] and body["runs"][0]["state"] != "running":
+            break
+        time.sleep(0.3)
+    return body
+
+
 def _member(api: AuthEnv) -> Any:
     client = api.other_client("10.0.0.21")
     assert api.login("member", client=client).status_code == 200
@@ -147,6 +174,56 @@ def test_a_backup_run_is_queued_and_ends_in_a_verified_archive(configured_api: A
     assert body["last_ok_at"] is not None and len(body["archives"]) == 1
     assert body["runs"][0]["file_name"] == body["archives"][0]
     assert PASSPHRASE not in str(body)
+
+
+def test_the_result_of_a_backup_now_names_the_archive_its_size_and_its_date(
+    configured_api: AuthEnv, tmp_path: Path
+) -> None:
+    """What the screen shows once the run is over: the name of the archive (never its path), its
+    size and when it ended, the very ones the folder holds; no secret anywhere, in the answer or
+    in the audit line of the act."""
+    assert configured_api.post("/api/v1/backup/run", json={}).status_code == 202
+    body = _wait_for_run(configured_api)
+    run = body["runs"][0]
+    assert run["state"] == "ok", body
+    archive = tmp_path / "backups" / run["file_name"]
+    assert run["size"] == archive.stat().st_size > 0
+    assert run["finished_at"] and body["last_ok_at"] == run["finished_at"]
+    assert "/" not in run["file_name"] and str(tmp_path) not in str(body)
+    lines = db_rows(configured_api.settings, "SELECT action, target FROM audit")
+    asked = [line for line in lines if line[0] == "backup.run"]
+    assert len(asked) == 1  # the act is audited, once
+    assert PASSPHRASE not in str(lines) and str(tmp_path) not in str(lines)
+
+
+@pytest.mark.req("EF-INT-015", "ENF-SEC-010")
+def test_a_child_is_refused_the_backup_and_it_leaves_no_trace(
+    phrase_only_api: AuthEnv, tmp_path: Path
+) -> None:
+    kid = phrase_only_api.other_client("10.0.0.41")
+    assert phrase_only_api.login("kid", client=kid).status_code == 200
+    headers = {"X-CSRF-Token": kid.cookies.get("shelfhold_csrf") or "x"}
+    for path in ("/api/v1/backup/run", "/api/v1/backup/verify"):
+        assert kid.post(path, json={}, headers=headers).status_code == 403, path
+    assert kid.get("/api/v1/backup").status_code == 403
+    assert phrase_only_api.client.get("/api/v1/backup").json()["runs"] == []
+    assert not [r for r in db_rows(phrase_only_api.settings, "SELECT action FROM audit")
+                if r[0] == "backup.run"]  # fmt: skip
+
+
+@pytest.mark.req("EF-INT-015")
+def test_without_a_folder_the_run_says_which_setting_is_missing_and_picks_none(
+    phrase_only_api: AuthEnv, tmp_path: Path
+) -> None:
+    state = phrase_only_api.client.get("/api/v1/backup").json()
+    assert (state["dir_set"], state["passphrase_set"], state["folder"]) == (False, True, "not_set")
+    assert "backup_not_configured" in state["warnings"]
+    assert phrase_only_api.post("/api/v1/backup/run", json={}).status_code == 202
+    run = _wait_for_run(phrase_only_api)["runs"][0]
+    assert (run["state"], run["cause"], run["file_name"]) == ("failed", "destination_missing", None)
+    # no folder was made or chosen anywhere: the data folder and the temp folder hold no archive
+    assert not list(tmp_path.rglob("shelfhold-backup-*"))
+    assert not list(phrase_only_api.settings.data_dir.rglob("shelfhold-backup-*"))
 
 
 def test_a_backup_verify_keeps_its_outcome_for_the_screen(configured_api: AuthEnv) -> None:

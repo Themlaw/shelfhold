@@ -9,6 +9,7 @@
     profilesOverview,
     removeProfile,
     setSourcePolicy,
+    setLanguage,
     setVisibility,
     sourcePolicies,
     updateProfile
@@ -319,6 +320,17 @@
     }, t('profiles.saved'));
   }
 
+  function chooseLanguage(profile: ProfileOut, language: 'fr' | 'en'): void {
+    void run(async () => {
+      await setLanguage({
+        headers: headers(),
+        path: { profile_id: profile.id },
+        body: { language },
+        throwOnError: true
+      });
+    }, t('profiles.saved'));
+  }
+
   function choosePolicy(profile: ProfileOut, source: string, policy: string): void {
     void run(async () => {
       await setSourcePolicy({
@@ -567,6 +579,22 @@
               />
             {/snippet}
           </SettingRow>
+
+          {#if profile.role === 'child'}
+            <SettingRow label={t('profiles.language')} help={t('profiles.language_help')}>
+              {#snippet children(control)}
+                <Select
+                  {...control}
+                  value={profile.language ?? 'fr'}
+                  options={[
+                    { value: 'fr', label: 'Français' },
+                    { value: 'en', label: 'English' }
+                  ]}
+                  onchange={(e) => chooseLanguage(profile, (e.target as HTMLSelectElement).value as 'fr' | 'en')}
+                />
+              {/snippet}
+            </SettingRow>
+          {/if}
 
           <SettingRow label={t('profiles.policy_title', { name: profile.username })} help={t('profiles.policy_help')}>
             {#if (policies[profile.id] ?? []).length === 0}

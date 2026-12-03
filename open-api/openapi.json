@@ -6406,33 +6406,6 @@
         "title": "KomgaIn",
         "type": "object"
       },
-      "LanguageIn": {
-        "properties": {
-          "lang": {
-            "minLength": 1,
-            "title": "Lang",
-            "type": "string"
-          }
-        },
-        "required": [
-          "lang"
-        ],
-        "title": "LanguageIn",
-        "type": "object"
-      },
-      "LanguageOut": {
-        "properties": {
-          "lang": {
-            "title": "Lang",
-            "type": "string"
-          }
-        },
-        "required": [
-          "lang"
-        ],
-        "title": "LanguageOut",
-        "type": "object"
-      },
       "LanguagesIn": {
         "additionalProperties": false,
         "properties": {
@@ -8976,6 +8949,21 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fr",
+                  "en"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "max_age_rating": {
             "anyOf": [
@@ -17110,6 +17098,33 @@
         "title": "RestoreIn",
         "type": "object"
       },
+      "shelfhold__interfaces__http_api__ops__LanguageIn": {
+        "properties": {
+          "lang": {
+            "minLength": 1,
+            "title": "Lang",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lang"
+        ],
+        "title": "LanguageIn",
+        "type": "object"
+      },
+      "shelfhold__interfaces__http_api__ops__LanguageOut": {
+        "properties": {
+          "lang": {
+            "title": "Lang",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lang"
+        ],
+        "title": "LanguageOut",
+        "type": "object"
+      },
       "shelfhold__interfaces__http_api__ops__ResolveIn": {
         "properties": {
           "action": {
@@ -17252,6 +17267,47 @@
           "value"
         ],
         "title": "SecretIn",
+        "type": "object"
+      },
+      "shelfhold__interfaces__http_api__profiles__LanguageIn": {
+        "additionalProperties": false,
+        "description": "The interface language of a child profile: one of the languages that ship, never null.",
+        "properties": {
+          "language": {
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageIn",
+        "type": "object"
+      },
+      "shelfhold__interfaces__http_api__profiles__LanguageOut": {
+        "properties": {
+          "language": {
+            "enum": [
+              "fr",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id",
+          "language"
+        ],
+        "title": "LanguageOut",
         "type": "object"
       },
       "shelfhold__interfaces__http_api__reader__HistoryOut": {
@@ -24356,7 +24412,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LanguageIn"
+                "$ref": "#/components/schemas/shelfhold__interfaces__http_api__ops__LanguageIn"
               }
             }
           },
@@ -24367,7 +24423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LanguageOut"
+                  "$ref": "#/components/schemas/shelfhold__interfaces__http_api__ops__LanguageOut"
                 }
               }
             },
@@ -30432,6 +30488,79 @@
           }
         },
         "summary": "Set Kavita Account",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/api/v1/profiles/{profile_id}/language": {
+      "put": {
+        "description": "Set the interface language of a child profile (reserved like the other profile\nchanges: a fresh admin session, never a key). The child has no such choice herself.",
+        "operationId": "set_language",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/shelfhold__interfaces__http_api__profiles__LanguageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shelfhold__interfaces__http_api__profiles__LanguageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Set Language",
         "tags": [
           "profiles"
         ]
@@ -42336,6 +42465,10 @@
     "/api/v1/problems/kosync-registration-disabled": {
       "code": "kosync_registration_disabled",
       "status": 402
+    },
+    "/api/v1/problems/language-change-child": {
+      "code": "language_change_child",
+      "status": 403
     },
     "/api/v1/problems/last-login-factor": {
       "code": "last_login_factor",

@@ -14,7 +14,7 @@ import json
 import sys
 from collections.abc import Callable
 
-from shelfhold.i18n import t
+from shelfhold.i18n import LANGUAGES, t
 from shelfhold.identity.domain.policy import SOURCE_POLICIES
 from shelfhold.identity.public import ProfileError, ProfileRecord
 from shelfhold.interfaces.cli.admin import PasswordMismatchError, _command, _read_password
@@ -60,6 +60,7 @@ def register(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
         "--source-policy", action="append", type=_source_policy, default=[],
         metavar="SOURCE=POLICY", help=t("cli.profile_source_policy_help"),
     )  # fmt: skip
+    change.add_argument("--language", choices=LANGUAGES, help=t("cli.profile_language_help"))
     change.set_defaults(handler=run_set)
 
     mapping = actions.add_parser(
@@ -106,6 +107,8 @@ _REFUSALS: dict[str, Callable[[], str]] = {
     "invalid_visibility": lambda: t("profiles.invalid_visibility"),
     "child_visibility_household": lambda: t("profiles.child_visibility_household"),
     "not_a_child": lambda: t("profiles.not_a_child"),
+    "invalid_language": lambda: t("profiles.invalid_language"),
+    "language_only_for_child": lambda: t("profiles.language_only_for_child"),
     "invalid_kavita_username": lambda: t("profiles.invalid_kavita_username"),
     "kavita_username_taken": lambda: t("profiles.kavita_username_taken"),
 }
@@ -183,6 +186,9 @@ def run_set(args: argparse.Namespace, auth: IdentityCommands) -> int:
             auth.profile_set(
                 profile.id, role=args.role, max_age_rating=args.max_age, can_rate=args.can_rate
             )
+        if args.language is not None:
+            auth.profile_set_language(profile.id, args.language)
+            print(t("profiles.language_set", username=profile.username, code=args.language))
         for source, policy in args.source_policy:
             auth.profile_policy_set(profile.id, source, policy)
             print(t("profiles.policy_set", username=profile.username, source=source, policy=policy))

@@ -108,6 +108,18 @@ class VisibilityIn(BaseModel):
     visibility: Literal["private", "household"]
 
 
+class LanguageIn(BaseModel):
+    """The interface language of a child profile: one of the languages that ship, never null."""
+
+    model_config = ConfigDict(extra="forbid")
+    language: Literal["fr", "en"]
+
+
+class LanguageOut(BaseModel):
+    profile_id: str
+    language: Literal["fr", "en"]
+
+
 class KavitaAccountIn(BaseModel):
     """The name of the Kavita account of a child, or null to clear it. Nothing else is accepted:
     no token, no key, no password (EF-USR-017: the mapping is declarative)."""
@@ -159,6 +171,7 @@ class ProfileOut(BaseModel):
     visibility: str  # what holds now (EF-USR-016): `private` for an adult, `household` for a child
     hide_unrated_remote: bool  # EF-USR-018: a child hides the unrated remote results (default)
     subject_filter: list[str]  # the words this profile adds to the default list
+    language: Literal["fr", "en"] | None = None  # the interface language held on the profile
 
 
 class ProfileList(BaseModel):
@@ -207,6 +220,7 @@ def _out(record: ProfileRecord) -> ProfileOut:
         visibility=effective_visibility(record.role, record.visibility),
         hide_unrated_remote=record.hide_unrated_remote,
         subject_filter=list(record.subject_filter),
+        language=record.language if record.language in ("fr", "en") else None,  # type: ignore[arg-type]
     )
 
 
@@ -312,6 +326,20 @@ def build_profiles_router(after_change: Callable[[], None] | None = None) -> API
             lambda auth: auth.profile_set_visibility(profile_id, body.visibility, by=principal),
         )
         return VisibilityOut(visibility=chosen)
+
+    @router.put("/{profile_id}/language", response_model=LanguageOut)
+    def set_language(
+        request: Request,
+        profile_id: str,
+        body: LanguageIn,
+        principal: Annotated[Principal, Depends(_UPDATE)],
+    ) -> Any:
+        """Set the interface language of a child profile (reserved like the other profile
+        changes: a fresh admin session, never a key). The child has no such choice herself."""
+        chosen = run(
+            request, lambda auth: auth.profile_set_language(profile_id, body.language, by=principal)
+        )
+        return LanguageOut(profile_id=profile_id, language=chosen)
 
     @router.put("/{profile_id}/kavita-account", response_model=KavitaAccountOut)
     def set_kavita_account(
