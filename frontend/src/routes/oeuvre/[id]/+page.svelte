@@ -155,7 +155,7 @@
         {/if}
         <p class="work__meta"><Badge>{t(`library.kind_${coverKind(sheet.kind)}` as MessageKey)}</Badge></p>
         <div class="btn-row work__actions">
-          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} progress={progress ?? undefined} {next} bind:scope={readScope} bind:settled />
+          <ReadButton unitId={sheet.read_unit_id} from={sheet.work_id} progress={progress ?? undefined} {next} single={coverKind(sheet.kind) === 'book' && unitCount !== null && unitCount <= 1} bind:scope={readScope} bind:settled />
           {#if admin && sheet.edition_id}
             <Button href="/serie/{sheet.edition_id}" variant="secondary" size="lg" icon="gear">{t('work.admin_sheet')}</Button>
           {/if}

@@ -19,6 +19,7 @@
     next = null,
     from,
     resume = false,
+    single = false,
     scope = $bindable(null),
     settled = $bindable(false)
   }: {
@@ -28,12 +29,18 @@
     next?: { unit_id: string; number: string } | null;
     from?: string;
     resume?: boolean;
+    /** a lone book (one file): « Reprendre » alone, no chapter to name */
+    single?: boolean;
     scope?: 'full' | 'excerpt' | null;
     /** The server has answered (a refusal included): nothing more will come for this unit. */
     settled?: boolean;
   } = $props();
 
   const resuming = $derived(progress?.state === 'in_progress' ? progress : null);
+  // how far the reading went in that chapter, when the position stored one (0..1)
+  const percent = $derived(
+    resuming?.percent != null && resuming.percent > 0 ? Math.min(100, Math.round(resuming.percent * 100)) : null
+  );
   const target = $derived(resuming?.unit_id ?? next?.unit_id ?? unitId);
   const address = $derived.by(() => {
     const query = new SvelteURLSearchParams();
@@ -74,8 +81,10 @@
   >
     {#if scope === 'excerpt'}
       {t('reader.read_excerpt')}
+    {:else if resuming && single}
+      {percent !== null ? t('sheet.resume_single', { percent }) : t('work.resume')}
     {:else if resuming}
-      {t('sheet.resume', { number: resuming.number })}
+      {percent !== null ? t('sheet.resume_percent', { number: resuming.number, percent }) : t('sheet.resume', { number: resuming.number })}
     {:else if next}
       {t('sheet.continue', { number: next.number })}
     {:else if resume}

@@ -388,7 +388,7 @@
 
     {#if status === 'empty' && isFamilyView && familyItems.length === 0 && local.length === 0}
       <!-- a child cannot ask for a title that is not one of her results: she is told who can -->
-      <EmptyState variant="filtered" title={t('search.empty')} query={query} onclear={clear}>
+      <EmptyState variant="filtered" title={t('search.empty_child', { query })} onclear={clear}>
         {t('search.ask_a_parent')}
       </EmptyState>
     {/if}

@@ -651,7 +651,8 @@ describe('Search screen, child', () => {
     answerSearch(() => HttpResponse.json(family({ items: [], local: [], state: 'empty' })));
     render(Page);
     await search('introuvable');
-    expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
+    // a simple word is not a missing book: « Rien trouvé pour … », and the way to ask only « if the book is not here »
+    expect(await screen.findByText('Rien trouvé pour « introuvable »')).toBeInTheDocument();
     expect(screen.getByText(/Dis-le à un parent pour qu’il l’ajoute, ou essaie un autre mot\./)).toBeInTheDocument();
     expect(screen.getByText(/tu ne peux pas le demander d’ici/)).toBeInTheDocument();
     expect(screen.queryByTestId('searched-source')).toBeNull();

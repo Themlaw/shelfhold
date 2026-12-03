@@ -103,6 +103,20 @@ describe('Compte et sécurité', () => {
     expect(screen.getAllByText(/127\.0\.0\.1/).length).toBeGreaterThan(0);
   });
 
+  // req: EF-USR-006
+  it('promises passkeys in the subtitle only to the administrator, who has the section', async () => {
+    as('member', 1);
+    server.use(http.get(`${BASE}/api/v1/household`, () => HttpResponse.json({ admins: ['Camille'], children: [] })));
+    const { unmount } = render(Page);
+    await screen.findByRole('link', { name: 'Changer le mot de passe' });
+    expect(document.body.textContent).not.toMatch(/clés d.accès/);
+    unmount();
+    as('admin', 1);
+    render(Page);
+    await screen.findByRole('link', { name: 'Changer le mot de passe' });
+    expect(document.body.textContent).toMatch(/clés d.accès/);
+  });
+
   // req: EF-USR-005, EF-USR-006
   it('tells a parent who is not the administrator who settles what the children see, and what each sees', async () => {
     as('member');

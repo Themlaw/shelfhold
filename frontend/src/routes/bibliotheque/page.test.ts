@@ -100,9 +100,9 @@ describe('Library screen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // her saved selections, and the sheet of each book: never the administration sheet
     const hrefs = screen.queryAllByRole('link').map((l) => l.getAttribute('href') ?? '');
-    expect(hrefs.filter((h) => h.endsWith('/selections'))).toHaveLength(1);
-    // in her words: her saved searches, her books (r3: « Sélections enregistrées », « ce profil »)
-    expect(screen.getByRole('link', { name: 'Mes recherches gardées' })).toBeInTheDocument();
+    // a child is offered no saved searches (a grown-up's form: states, genres, languages, days)
+    expect(hrefs.filter((h) => h.endsWith('/selections'))).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: /recherches gardées|Sélections enregistrées/ })).toBeNull();
     expect(screen.getByText('Tous tes livres, rangés par série.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Sélections enregistrées|ce profil/);
     expect(hrefs.filter((h) => h.startsWith('/oeuvre/'))).toEqual(['/oeuvre/W1', '/oeuvre/W2']);
@@ -307,6 +307,38 @@ describe('Library screen', () => {
       expect(hrefs).toContain('/oeuvre/W1');
       expect(hrefs).toContain('/oeuvre/W2'); // no file to read: the card still leads somewhere
       expect(hrefs.some((h) => h?.startsWith('/lire/') || h?.startsWith('/serie/'))).toBe(false);
+      unmount();
+    }
+  });
+
+  // req: EF-BIB-020
+  it('lets the administrator list the titles to check, and opens each on its administration sheet', async () => {
+    const user = userEvent.setup();
+    server.use(
+      me('admin'),
+      shelves([SHELF]),
+      works((url) =>
+        url.searchParams.get('check') === 'titles'
+          ? { items: [{ ...work(7), title: 'IMG' }], total: 1, series: [], since: 's', removed: [] }
+          : { items: [work(1), work(2)], total: 2, series: [], since: 's', removed: [] }
+      )
+    );
+    render(Page);
+    await screen.findByText('2 livres');
+    await user.click(screen.getByRole('button', { name: 'Titres à vérifier' }));
+    await screen.findByText('1 livre');
+    expect(seen.at(-1)?.searchParams.get('check')).toBe('titles');
+    expect(screen.getByRole('link', { name: /IMG/ })).toHaveAttribute('href', '/serie/E7');
+    expect(screen.getByTestId('check-titles-hint')).toHaveTextContent(/titre/);
+  });
+
+  // req: EF-BIB-020
+  it('offers the titles to check to the administrator only', async () => {
+    for (const role of ['member', 'child']) {
+      server.use(me(role), shelves(null), works(() => ({ items: [work(1)], total: 1, series: [], since: 's', removed: [] })));
+      const { unmount } = render(Page);
+      await screen.findByText('1 livre');
+      expect(screen.queryByRole('button', { name: 'Titres à vérifier' })).toBeNull();
       unmount();
     }
   });

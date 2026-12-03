@@ -45,6 +45,8 @@
   } = $props();
 
   let chosen = $derived<string>(scheme);
+  // a new instance with nobody signed in: the house is not named yet
+  const neutral = $derived(needsAdmin && !user);
 
   const roleLabel = (role: HeaderUser['role']) =>
     role === 'admin' ? t('ui.role.admin') : role === 'child' ? t('ui.role.child') : t('ui.role.adult');
@@ -64,16 +66,21 @@
 </script>
 
 <header class="masthead">
-  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
-  <a class="brand" href="/">
-    <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><Shapes shapes={MARK} /></svg>
-    <span class="brand__text">
-      <span class="brand__name">Shelfhold</span>
-      <span class="brand__house">
-        {user?.role === 'child' ? t('ui.header.house_child', { name: user.name }) : t('ui.header.house')}
+  {#if neutral}
+    <!-- the first launch, before anyone is signed in: no name and no mark, like the sign-in page -->
+    <span class="brand brand--neutral" data-testid="neutral-brand"></span>
+  {:else}
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+    <a class="brand" href="/">
+      <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><Shapes shapes={MARK} /></svg>
+      <span class="brand__text">
+        <span class="brand__name">Shelfhold</span>
+        <span class="brand__house">
+          {user?.role === 'child' ? t('ui.header.house_child', { name: user.name }) : t('ui.header.house')}
+        </span>
       </span>
-    </span>
-  </a>
+    </a>
+  {/if}
 
   {#if user && !loading}
     <SearchBar

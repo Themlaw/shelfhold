@@ -47,6 +47,17 @@ describe('Assistant : le premier compte', () => {
     expect(screen.getByRole('button', { name: 'Créer le compte' })).toBeInTheDocument();
   });
 
+  // req: EF-UX-001
+  it('test_the_first_screen_is_neutral_before_anyone_is_signed_in', async () => {
+    server.use(signedOut, status(true));
+    render(Page);
+    await screen.findByLabelText("Nom d'utilisateur");
+    expect(screen.getByRole('heading', { level: 1, name: 'Configuration' })).toBeInTheDocument();
+    expect(document.title).toBe('Configuration');
+    expect(document.body.textContent).not.toMatch(/Shelfhold est neuf|premier lancement/);
+    expect(document.body.textContent?.replace(/SHELFHOLD_SETUP_TOKEN/g, '')).not.toMatch(/shelfhold/i);
+  });
+
   // req: EF-UX-001, ENF-UX-001
   it('test_the_account_is_made_one_submission_signs_in_and_the_getting_started_list_follows', async () => {
     let body: unknown = null;

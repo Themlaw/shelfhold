@@ -79,3 +79,49 @@ def test_the_migration_rewrites_an_existing_library_and_goes_back(settings: Sett
     assert _keys(database) == {title: title.casefold() for title in TITLES}
     migrate(settings)
     assert _keys(database) == keys
+
+
+def _library(settings: Settings, titles: list[str], named: set[str]) -> object:
+    migrate(settings)
+    engine = create_db_engine(settings.database_path)
+    with engine.begin() as connection:
+        store = SqlWorkStore(connection)
+        connection.exec_driver_sql(
+            "INSERT OR IGNORE INTO work_kind (key, label_fr) VALUES ('manga', 'Manga')"
+        )
+        for title in titles:
+            work_id = store.insert_work("manga", title, None, "")
+            if title in named:
+                connection.exec_driver_sql(
+                    "INSERT INTO metadata_field (entity_type, entity_id, field, lang, value,"
+                    " provider, provenance, locked, fetched_at) VALUES ('work', ?, 'contributors',"
+                    " 'und', '[\"Ana\"]', 'test', 'manual', 0, '2026-01-01T00:00:00+00:00')",
+                    (work_id,),
+                )
+    return engine
+
+
+@pytest.mark.req("EF-BIB-020")
+def test_poor_titles_and_unnamed_authors_come_last_and_none_is_hidden(settings: Settings) -> None:
+    titles = ["12", "Archipel", "IMG", "Bleu Nuit", "Sans auteur"]
+    engine = _library(settings, titles, named={"12", "Archipel", "IMG", "Bleu Nuit"})  # type: ignore[arg-type]
+    try:
+        with engine.connect() as connection:  # type: ignore[attr-defined]
+            scope = scope_of("member", None)
+            plain = [w.title for w in list_visible_works(connection, scope, limit=50, offset=0)]
+            last = [
+                w.title
+                for w in list_visible_works(connection, scope, limit=50, offset=0, titles="last")
+            ]
+            only = [
+                w.title
+                for w in list_visible_works(connection, scope, limit=50, offset=0, titles="only")
+            ]
+            second = list_visible_works(connection, scope, limit=2, offset=2, titles="last")
+        assert plain[0] == "12"  # title order alone leaves the file numbers in front
+        assert last == ["Archipel", "Bleu Nuit", "12", "IMG", "Sans auteur"]
+        assert sorted(last) == sorted(titles)  # nothing is hidden
+        assert only == ["12", "IMG"]
+        assert [w.title for w in second] == ["12", "IMG"]
+    finally:
+        engine.dispose()  # type: ignore[attr-defined]

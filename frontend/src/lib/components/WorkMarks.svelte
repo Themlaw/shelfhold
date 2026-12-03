@@ -63,7 +63,7 @@
   <section class="marks" aria-label={t('work.marks')}>
     <div class="btn-row">
       <Button
-        icon="bookmark"
+        icon="heart"
         variant={marks.favorite ? 'primary' : 'secondary'}
         loading={busy === 'favorite'}
         onclick={() => void toggle('favorite')}

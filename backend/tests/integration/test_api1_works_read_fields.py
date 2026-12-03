@@ -210,3 +210,57 @@ def test_q_reads_the_decoded_names_not_the_json_text(world: World) -> None:  # n
     assert ids(world.admin, q="name") == set()  # the key of an object is no author
     assert ids(world.admin, q="u00e9") == set()  # nor the escape of a letter
     assert ids(world.kid, q="hervé") == {seed.works["ok"]}
+
+
+def _retitle(world: World, work: str, title: str) -> None:  # noqa: F811
+    with write_transaction(world.seed.engine) as connection:
+        connection.execute(
+            sa.update(catalog.work)
+            .where(catalog.work.c.id == work)
+            .values(title=title, sort_title=title.casefold())
+        )
+
+
+def test_a_child_gets_the_poor_titles_last_and_loses_none(world: World) -> None:  # noqa: F811
+    seed = world.seed
+    before = listing(world.kid)["items"]
+    for item in before:
+        _author(world, item["work_id"], "Ana")
+    poor = before[-1]["work_id"] if len(before) > 1 else seed.works["ok"]
+    first = before[0]["work_id"]
+    _retitle(world, first, "12")  # the first by title becomes a file number
+    after = listing(world.kid)["items"]
+    assert after[-1]["work_id"] == first  # last, not hidden
+    assert {i["work_id"] for i in after} == {i["work_id"] for i in before}
+    assert poor in {i["work_id"] for i in after}
+
+
+def test_only_the_administrator_may_ask_for_the_titles_to_check(world: World) -> None:  # noqa: F811
+    seed = world.seed
+    _retitle(world, seed.works["ok"], "scan final")
+    found = listing(world.admin, check="titles")
+    assert [i["work_id"] for i in found["items"]] == [seed.works["ok"]]
+    assert found["total"] == 1
+    assert world.kid.get(WORKS, params={"check": "titles"}).status_code == 403
+    assert world.mum.get(WORKS, params={"check": "titles"}).status_code == 403
+
+
+def test_an_author_named_only_on_an_edition_hidden_from_a_child_does_not_count(
+    world: World,  # noqa: F811
+) -> None:
+    seed = world.seed
+    target = seed.works["mixed"]
+    for item in listing(world.kid)["items"]:
+        if item["work_id"] != target:
+            _author(world, item["work_id"], "Ana")
+    with write_transaction(seed.engine) as connection:
+        connection.execute(
+            sa.insert(catalog.metadata_field).values(
+                entity_type="edition", entity_id=seed.editions["mixed_new"],
+                field="contributors", lang="und", value=json.dumps(["Hidden Writer"]),
+                provider="source-a", provenance="provider",
+                fetched_at=datetime(2026, 11, 25, 9, 0, tzinfo=UTC),
+            )
+        )  # fmt: skip
+    items = listing(world.kid)["items"]
+    assert items[-1]["work_id"] == target  # no author she may see: after the others

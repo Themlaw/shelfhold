@@ -124,6 +124,8 @@ const CHILD_LABELS: Partial<Record<PlaceId, MessageKey>> = {
 // their address is told, in her words, that the page is for the parents, and the screen is not
 // drawn (it would only ask the server things it refuses her). The server refuses every route behind
 // them to a child in any case (backend `test_child_surfaces.py`): this is the words, not the lock.
+// The saved selections are the exception: the server does not refuse them to a child, but her
+// screen is not hers to use (a grown-up's form), so she is told it is for the parents all the same.
 // Under `/reglages`, her own two (the appearance, the notifications) stay hers, and so does the hub
 // that leads to them.
 const ADULT_SCREENS = [
@@ -132,6 +134,7 @@ const ADULT_SCREENS = [
   '/sante',
   '/a-classer',
   '/a-ranger',
+  '/bibliotheque/selections',
   '/a-approuver',
   '/corbeille',
   '/sources',

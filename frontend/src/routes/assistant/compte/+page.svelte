@@ -4,6 +4,7 @@
   // the server wrote to its log at start-up (the log of the container, never the page). One
   // submission, and it signs in; the getting-started list follows. Otherwise the screen says who
   // is signed in and sends whoever is not to the sign-in page.
+  import { invalidateAll } from '$app/navigation';
   import { onDestroy, onMount } from 'svelte';
   import { firstRunStatus, makeFirstAdmin, me } from '#lib/api/index.ts';
   import ProblemAlert from '#lib/ui/molecules/ProblemAlert.svelte';
@@ -78,6 +79,7 @@
       fresh = null;
       password = '';
       setupToken = '';
+      await invalidateAll(); // the shell reads who is signed in: the house shows its name from here on
       cancelAdvance = advanceTo(NEXT);
     } catch (error) {
       problem = problemView(error);

@@ -39,7 +39,7 @@ from shelfhold.catalog.public import (
 from shelfhold.events.since_key import SinceKey
 from shelfhold.export.application.shelves import list_shelf_settings
 from shelfhold.identity.public import Principal, reader_scope
-from shelfhold.interfaces.http_api.auth import require_principal
+from shelfhold.interfaces.http_api.auth import holds_admin_power, require_principal
 from shelfhold.interfaces.http_api.lists import (
     decode_since,
     encode_since,
@@ -163,9 +163,15 @@ def build_catalog_lists_router(get_engine: Callable[[], Engine], key: SinceKey) 
         series_id: Annotated[str | None, Query(min_length=26, max_length=26)] = None,
         facets: Annotated[bool, Query()] = False,
         q: Annotated[str | None, Query(max_length=200)] = None,
+        check: Annotated[Literal["titles"] | None, Query()] = None,
     ) -> WorksPageOut:
+        if check is not None and not holds_admin_power(principal):
+            raise ProblemError("forbidden")  # titles to check: the administrator's to correct
         with get_engine().connect() as connection:
             scope = reader_scope(connection, principal.user_id)
+            titles = "only" if check else None
+            if titles is None and scope.kind == "ceiling" and sort == "title":
+                titles = "last"  # a child meets the books that have a name first
             editions: list[str] = []
 
             def read(seq: int) -> list[str]:
@@ -177,9 +183,15 @@ def build_catalog_lists_router(get_engine: Callable[[], Engine], key: SinceKey) 
             page = list_visible_works(
                 connection, scope, limit=limit, offset=offset, recent=sort == "recent",
                 shelf_id=shelf_id, series_id=series_id, extra=matching,
+                titles=titles,
             )  # fmt: skip
             total = count_visible_works(
-                connection, scope, shelf_id=shelf_id, series_id=series_id, extra=matching
+                connection,
+                scope,
+                shelf_id=shelf_id,
+                series_id=series_id,
+                extra=matching,
+                poor_titles=check is not None,
             )
             units = reading_units(connection, principal.user_id, [w.work_id for w in page])
             series = (

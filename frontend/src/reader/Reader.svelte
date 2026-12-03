@@ -112,6 +112,7 @@
   let help = $state(false); // the list of the shortcuts
   let pending = $state<PendingSetting | null>(null); // a change asked its portée
   let nextUnit = $state<string | null>(null); // the chapter that follows this one, looked for at the end of it
+  let nextChecked = $state(false); // the look for that chapter is over: there is none when `nextUnit` is still null
   let seriesTitle = $state<string | null>(null); // the title of the series, so that « Tome 1 » is never alone
   let hintGone = $state(false); // the reminder of the sens of reading is shown until the first page turn
   let endedAt = 0; // when the end of the chapter was said: a tap that comes right after it is the same tap
@@ -121,7 +122,8 @@
   let left = false;
   // Nothing is written before the reader moved: opening a book is not a reading position, and the
   // place another device holds must not be replaced by the first page just because the book opened.
-  let moved = false;
+  let moved = $state(false);
+  let restored = $state(false); // the book opened on a place saved before
 
   const asksExcerpt = $derived(scope === 'excerpt');
   const isExcerpt = $derived(view?.scope === 'excerpt');
@@ -155,7 +157,16 @@
   const atLast = $derived(at?.type === 'page' && at.count > 1 && at.index === at.count - 1);
   // how far the reading went, 0 to 1 (a book of pages by its page, an EPUB by its own measure)
   const progress = $derived(
-    !at ? 0 : at.type === 'page' ? (at.count > 0 ? (at.index + 1) / at.count : 0) : at.totalProgression
+    !at
+      ? 0
+      : at.type === 'page'
+        ? // what the server stores for a place ((page + 1) / pages), so the sheet says the same; 0 until a page was turned
+          finished
+          ? 1
+          : moved || restored
+            ? (at.index + 1) / Math.max(at.count, 1)
+            : 0
+        : at.totalProgression
   );
   const loading = $derived((!at || !shown) && !failed);
   // a chapter of a series ends a chapter, a lone book ends the book
@@ -164,6 +175,10 @@
   const atEnd = $derived(finished || (at?.type === 'cfi' && at.totalProgression >= 0.98));
   const nextAddress = $derived(
     nextUnit ? `/lire/unit/${nextUnit}${from ?? view?.workId ? `?from=${from ?? view?.workId}` : ''}` : null
+  );
+  // the last page of the last chapter (or of a lone book): the end of the whole reading, said as such
+  const finale = $derived(
+    finished && !isExcerpt && !nextAddress && (nextChecked || !chapterOfSeries)
   );
   // the words of a refusal: the kind follows the status, a domain refusal (409) reads as « nothing here »
   // no file of the book may be read here (409): a sentence for a person, the technical text for the administrator
@@ -281,7 +296,10 @@
     ];
     await engine.open({ ...view, readingDirection: direction }, host);
     if (view.kind === 'pages') at = keep ?? { v: 1, type: 'page', index: 0, count: view.pages.length };
-    if (keep) engine.goTo(keep);
+    if (keep) {
+      restored = true;
+      engine.goTo(keep);
+    }
   }
 
   async function open(): Promise<void> {
@@ -527,7 +545,9 @@
     lookedFor = true;
     const edition = view.editionId;
     void nextReadableUnit(edition, carrierId).then((found) => {
-      if (!left) nextUnit = found;
+      if (left || found === undefined) return; // not known (a failed read): never taken for the end
+      nextUnit = found;
+      nextChecked = true;
     });
   });
 
@@ -732,7 +752,19 @@
         </nav>
         <div class="foot__progress">
           <p role="status" class="folio foot__status">{status}</p>
-          {#if finished}
+          {#if finale}
+            <!-- the end of the whole reading: said warmly, with the two ways on (the sheet, another book) -->
+            <div class="finale" data-reader-finale>
+              <p class="end" data-reader-end>
+                <Icon name="check" />
+                {tFor(child, 'reader.finished')}
+              </p>
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
+              <a class="finale__link" href={leaveTo}>{tFor(child, 'reader.finished_back')}</a>
+              <a class="finale__link" href="/bibliotheque">{view?.kind === 'pages' ? t('reader.finished_other_comic') : t('reader.finished_other_book')}</a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
+            </div>
+          {:else if finished}
             <!-- beside the folio, never above the buttons: at 200 % a line more pushed them off the screen -->
             <p class="end" data-reader-end>
               <Icon name="check" />
@@ -1033,6 +1065,17 @@
   }
   .foot__rule {
     flex: 1 1 100%;
+  }
+  .finale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+  .finale__link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target);
   }
   .end {
     display: flex;
