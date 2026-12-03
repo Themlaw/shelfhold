@@ -17,6 +17,12 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 
 ## Non publié
 
+## 1.0.0 - 2026-12-03
+
+Première version stable de Shelfhold. Elle est issue de plusieurs tours de tests d'usage menés sur une installation réelle (les candidates `1.0.0-rc.1` et `1.0.0-rc.2`, puis les essais en navigateur) : ce qui suit corrige ce que ces essais ont montré, de la mise en route à la lecture, et resserre la portée des clés d'API. C'est la première version que l'on peut installer et utiliser au quotidien.
+
+Migration : oui (0119 depuis la 0.6.0), réversible : non (`shelfhold migrate` sauvegarde la base avant de migrer).
+
 ### Ajouté
 
 - **Sources et lecteurs depuis l'écran** : liste complète des sources avec leur état et fiche par source (réglages, secrets, cookies, revérifier, reconnecter, droits du compte de service), ajout de Suwayomi avec test de connexion sans écriture, bibliothèques libres et recherche par la famille ; lecteurs (Kavita, Komga, Calibre-Web Automated, Kobo, dossier, ou aucun) avec fiche (revérifier, reconnecter, renouveler la clé, progression). Nouvelles routes : `GET /api/v1/sources`, `POST /api/v1/sources/suwayomi/test`, `POST /api/v1/sources/suwayomi/confirm-roles` ; `GET /api/v1/targets` donne l'adresse, le compte, l'expiration de la clé et les dossiers.

@@ -10,7 +10,7 @@
       "rpc_protocol": 1,
       "wheel_url": "https://index.example.org/wheels/demo-plug-1.0.0-py3-none-any.whl",
       "sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "min_host": "0.6.0",
+      "min_host": "1.0.0",
       "deprecated": false,
       "replaced_by": null
     }
