@@ -1,4 +1,4 @@
-**Project status: active, pre-release.** Latest release: 0.6.0 (versions renumbered on 2026-12-03, see [CHANGELOG.md](CHANGELOG.md)). Next: 1.0.0 (release candidates `v1.0.0-rc.N`). Plan: [ROADMAP.md](ROADMAP.md).
+**Project status: active.** Latest release: 1.0.0, the first stable version (versions renumbered on 2026-12-03, see [CHANGELOG.md](CHANGELOG.md)). Plan: [ROADMAP.md](ROADMAP.md).
 
 # Shelfhold
 
