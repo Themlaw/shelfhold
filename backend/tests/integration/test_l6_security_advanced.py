@@ -217,7 +217,9 @@ def test_without_a_folder_the_run_says_which_setting_is_missing_and_picks_none(
 ) -> None:
     state = phrase_only_api.client.get("/api/v1/backup").json()
     assert (state["dir_set"], state["passphrase_set"], state["folder"]) == (False, True, "not_set")
-    assert "backup_not_configured" in state["warnings"]
+    # a passphrase and no folder is a half setting, whatever the environment: never "nothing set"
+    assert "backup_incomplete" in state["warnings"]
+    assert "backup_not_configured" not in state["warnings"]
     assert phrase_only_api.post("/api/v1/backup/run", json={}).status_code == 202
     run = _wait_for_run(phrase_only_api)["runs"][0]
     assert (run["state"], run["cause"], run["file_name"]) == ("failed", "destination_missing", None)
