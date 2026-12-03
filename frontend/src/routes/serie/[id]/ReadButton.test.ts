@@ -122,7 +122,7 @@ describe('the read button of the series sheet', () => {
     };
     server.use(answer(() => HttpResponse.json(publication('full')), 'U7'), answer(() => HttpResponse.json(publication('full'))));
     const first = render(ReadButton, { unitId: 'U1', progress });
-    const link = await screen.findByRole('link', { name: 'Reprendre au chapitre 7' });
+    const link = await screen.findByRole('link', { name: 'Reprendre au chapitre 7 (40 %)' });
     expect(link).toHaveAttribute('href', '/lire/unit/U7');
     first.unmount();
 

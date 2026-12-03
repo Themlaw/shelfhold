@@ -23,6 +23,7 @@ export const ICONS = {
   "download":[{"tag":"path","d":"M12 4v11"},{"tag":"path","d":"m7 10 5 5 5-5"},{"tag":"path","d":"M5 20h14"}],
   "send":[{"tag":"path","d":"M21 3 10 14"},{"tag":"path","d":"m21 3-7 18-4-7-7-4z"}],
   "read":[{"tag":"path","d":"M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1V19c-3-1-6-1-9 1-3-2-6-2-9-1z"},{"tag":"path","d":"M12 6.5V20"}],
+  "heart":[{"tag":"path","d":"M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"}],
   "bookmark":[{"tag":"path","d":"M7 3h10v18l-5-4-5 4z"}],
   "left":[{"tag":"path","d":"m15 5-7 7 7 7"}],
   "right":[{"tag":"path","d":"m9 5 7 7-7 7"}],

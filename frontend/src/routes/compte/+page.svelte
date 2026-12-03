@@ -76,7 +76,7 @@
 <svelte:head><title>{t('nav.account')}</title></svelte:head>
 
 <main class="page">
-  <PageHead title={t('nav.account')} lede={child ? t('account.lede_child') : t('account.lede')} />
+  <PageHead title={t('nav.account')} lede={child ? t('account.lede_child') : admin ? t('account.lede') : t('account.lede_adult')} />
 
   {#if guard.state === 'signed_out'}
     <ErrorState kind="signed-out" title={t('admin.signed_out_title')} headingLevel={2}>{t('admin.signed_out')}</ErrorState>

@@ -30,6 +30,7 @@ from typing import Any, Final, Protocol
 import sqlalchemy as sa
 from shelfhold_sdk.age import is_family_ceiling
 
+from shelfhold.catalog.domain.poor_title import is_poor_title
 from shelfhold.catalog.domain.provenance import encode_value
 from shelfhold.infrastructure.schema import catalog, export
 
@@ -414,10 +415,12 @@ def count_visible_works(
     series_id: str | None = None,
     extra: Sequence[sa.ColumnElement[bool]] = (),
     cap: int | None = None,
+    poor_titles: bool = False,
 ) -> int:
     """How many Works this reader may see: the same condition as the list, filters included, so a
-    total cannot say more than the pages do. `extra`: more conditions, added to the one filter
-    (a saved selection, M5 L21), never instead of it. `cap`: the count stops there (it never reads
+    total cannot say more than the pages do. `poor_titles`: only the ones whose title says nothing.
+    `extra`: more conditions, added to the one filter (a saved selection, M5 L21), never instead of
+    it. `cap`: the count stops there (it never reads
     more than `cap` rows), for a caller that bounds its work."""
     if series_id is not None and not visible_series_ids(connection, scope, [series_id]):
         return 0
@@ -426,6 +429,8 @@ def count_visible_works(
         *_filtered(scope, shelf_id=shelf_id, series_id=series_id),
         *extra,
     ]
+    if poor_titles:
+        return len(ranked_by_title(connection, conditions, (catalog.work.c.id,), only=True))
     if cap is not None:
         capped = sa.select(sa.literal(1)).select_from(catalog.work).where(*conditions)
         return int(
@@ -498,28 +503,44 @@ def list_visible_works(
     shelf_id: str | None = None,
     series_id: str | None = None,
     extra: Sequence[sa.ColumnElement[bool]] = (),
+    titles: str | None = None,
 ) -> list[VisibleWork]:
     """A page of the Works this reader may see, in title order, or newest first (`recent`: the
     order of creation; the same filter, so the pages of a child hold no hidden Work). A negative
     offset or limit is no page; a page is never longer than `MAX_PAGE`. A filter by shelf or by
-    series, or an `extra` condition (a saved selection), only adds a condition to the one filter."""
+    series, or an `extra` condition (a saved selection), only adds a condition to the one filter.
+    `titles`: `last` puts the Works with a poor title or no author after the others, `only` keeps
+    the ones with a poor title; nothing is hidden by either (see `ranked_by_title`)."""
     if limit <= 0 or offset < 0:
         return []
     if series_id is not None and not visible_series_ids(connection, scope, [series_id]):
         return []  # a series with a hidden member shows no member: it is as if it did not exist
     work = catalog.work.c
     order = (work.created_seq.desc(), work.id.desc()) if recent else (work.sort_title, work.id)
-    rows = connection.execute(
-        sa.select(work.id, work.title, work.kind)
-        .where(
-            visible_works_clause(scope),
-            *_filtered(scope, shelf_id=shelf_id, series_id=series_id),
-            *extra,
-        )
-        .order_by(*order)
-        .limit(min(limit, MAX_PAGE))
-        .offset(offset)
-    ).all()
+    conditions = [
+        visible_works_clause(scope),
+        *_filtered(scope, shelf_id=shelf_id, series_id=series_id),
+        *extra,
+    ]
+    size = min(limit, MAX_PAGE)
+    if titles is None:
+        rows = connection.execute(
+            sa.select(work.id, work.title, work.kind)
+            .where(*conditions)
+            .order_by(*order)
+            .limit(size)
+            .offset(offset)
+        ).all()
+    else:
+        ranked = ranked_by_title(connection, conditions, order, only=titles == "only")
+        chosen = ranked[offset : offset + size]
+        found_rows = {
+            str(r.id): r
+            for r in connection.execute(
+                sa.select(work.id, work.title, work.kind).where(work.id.in_(chosen))
+            ).all()
+        }
+        rows = [found_rows[i] for i in chosen if i in found_rows]
     covers = _first_covers(connection, scope, [str(r.id) for r in rows]) if rows else {}
     authors = _first_authors(connection, covers) if rows else {}
     found: list[VisibleWork] = []
@@ -535,6 +556,59 @@ def list_visible_works(
 
 
 CONTRIBUTORS_FIELD: Final = "contributors"
+
+
+def _unnamed(connection: sa.Connection, work_ids: Sequence[str]) -> set[str]:
+    """The ones of `work_ids` with no contributor named, on the Work or on any Edition."""
+    field, edition = catalog.metadata_field.c, catalog.edition.c
+    named: set[str] = set()
+    for chunk in _chunks(work_ids):
+        for row in connection.execute(
+            sa.select(field.entity_id, field.value).where(
+                field.field == CONTRIBUTORS_FIELD,
+                field.entity_type == "work",
+                field.entity_id.in_(chunk),
+            )
+        ):
+            if names_in(row.value):
+                named.add(str(row.entity_id))
+        for row in connection.execute(
+            sa.select(edition.work_id, field.value)
+            .select_from(
+                catalog.edition.join(catalog.metadata_field, field.entity_id == edition.id)
+            )
+            .where(
+                field.field == CONTRIBUTORS_FIELD,
+                field.entity_type == "edition",
+                edition.work_id.in_(chunk),
+            )
+        ):
+            if names_in(row.value):
+                named.add(str(row.work_id))
+    return set(work_ids) - named
+
+
+def ranked_by_title(
+    connection: sa.Connection,
+    conditions: Sequence[sa.ColumnElement[bool]],
+    order: Sequence[sa.ColumnElement[Any]],
+    *,
+    only: bool,
+) -> list[str]:
+    """The ids of the Works under `conditions`, in `order`, with the ones whose title says nothing
+    (`is_poor_title`) or who have no author after the others; with `only`, just the poor titles.
+    A library is read in one pass of its ids and titles: nothing is hidden, only moved."""
+    work = catalog.work.c
+    rows = connection.execute(
+        sa.select(work.id, work.title).where(*conditions).order_by(*order)
+    ).all()
+    poor = {str(r.id) for r in rows if is_poor_title(r.title)}
+    if only:
+        return [str(r.id) for r in rows if str(r.id) in poor]
+    unnamed = _unnamed(connection, [str(r.id) for r in rows])
+    last = poor | unnamed
+    ids = [str(r.id) for r in rows]
+    return [i for i in ids if i not in last] + [i for i in ids if i in last]
 
 
 def _first_name(raw: str) -> str | None:

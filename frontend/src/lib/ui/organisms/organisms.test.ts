@@ -78,6 +78,17 @@ describe("AppHeader", () => {
     expect(screen.queryByRole("link", { name: "Se connecter" })).toBeNull();
   });
 
+  // req: EF-UX-001
+  it("names the house only once someone is signed in: a new instance shows neither the name nor the mark", () => {
+    const { container, unmount } = render(AppHeader, { user: null, needsAdmin: true });
+    expect(screen.queryByText("Shelfhold")).toBeNull();
+    expect(container.querySelector(".brand__mark")).toBeNull();
+    expect(screen.getByTestId("neutral-brand")).toBeInTheDocument();
+    unmount();
+    render(AppHeader, { user: { name: "Claire", role: "admin" }, needsAdmin: true });
+    expect(screen.getByText("Shelfhold")).toBeInTheDocument();
+  });
+
   // req: EF-UX-012
   it("the scheme button opens a menu of three choices, the current one checked", async () => {
     render(AppHeader, { user: null, scheme: "dark" });

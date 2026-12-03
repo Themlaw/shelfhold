@@ -226,7 +226,7 @@ describe('root layout load sets the language before any render', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'en']);
     const data = await load({ fetch: nobody(), url: new URL('http://x/assistant/compte') } as never);
     expect(data.language).toBe('en');
-    expect(t('admin.wizard.title')).toBe('First Launch Wizard');
+    expect(t('admin.wizard.title')).toBe('Setup');
     vi.restoreAllMocks();
   });
 
@@ -241,7 +241,7 @@ describe('root layout load sets the language before any render', () => {
     });
     const data = await load({ fetch } as never);
     expect(data.language).toBe('fr');
-    expect(t('admin.wizard.title')).toBe('Assistant de premier lancement');
+    expect(t('admin.wizard.title')).toBe('Configuration');
     vi.restoreAllMocks();
   });
 });

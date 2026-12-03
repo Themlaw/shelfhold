@@ -17,6 +17,8 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 
 ## Non publié
 
+- **Confort de lecture et de première utilisation (1.0.1)** : les œuvres au titre pauvre (« 12 », « IMG », « scan final », « Sans titre »…) ou sans auteur passent en fin de liste pour un compte enfant (rien n'est caché), et l'administrateur les retrouve dans « Titres à vérifier » (`GET /api/v1/works?check=titles`, réservé à l'administrateur) pour corriger le titre sur la fiche d'administration. Les favoris ont un cœur, distinct de « Mettre de côté », et un texte qui ne renvoie plus d'un bouton à l'autre. « Mes recherches gardées » disparaît pour un enfant (bouton et écran). La fiche dit « Reprendre au chapitre N (67 %) » (« Reprendre (67 %) » pour un livre seul), et le lecteur d'un livre jamais lu part de 0 %. À la dernière page du dernier chapitre ou tome, le lecteur dit « Bravo, tu as fini ! » (« vous avez fini ») avec le retour à la fiche et un lien pour choisir une autre lecture. Le sous-titre de « Compte et sécurité » ne promet les clés d'accès qu'à l'administrateur, qui les a. Avant toute connexion, l'assistant de premier lancement s'appelle « Configuration » et ne montre ni le nom ni le logo ; la marque apparaît une fois connecté. Pour un enfant, une recherche sans résultat dit « Rien trouvé pour « … » ».
+
 ## 1.0.0 - 2026-12-03
 
 Première version stable de Shelfhold. Elle est issue de plusieurs tours de tests d'usage menés sur une installation réelle (les candidates `1.0.0-rc.1` et `1.0.0-rc.2`, puis les essais en navigateur) : ce qui suit corrige ce que ces essais ont montré, de la mise en route à la lecture, et resserre la portée des clés d'API. C'est la première version que l'on peut installer et utiliser au quotidien.

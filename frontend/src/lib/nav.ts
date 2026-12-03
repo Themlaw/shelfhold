@@ -132,6 +132,7 @@ const ADULT_SCREENS = [
   '/sante',
   '/a-classer',
   '/a-ranger',
+  '/bibliotheque/selections',
   '/a-approuver',
   '/corbeille',
   '/sources',

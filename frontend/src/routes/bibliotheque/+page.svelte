@@ -35,9 +35,9 @@
   const PAGE = 24;
   type Sort = 'title' | 'recent';
   type Layout = 'grid' | 'list';
-  type View = { q: string; series: string; shelf: string; sort: Sort; layout: Layout | null; page: number };
+  type View = { q: string; series: string; shelf: string; sort: Sort; layout: Layout | null; page: number; check: boolean };
 
-  /** The view the address describes: `q`, `series`, `etagere`, `tri` (`recent`), `vue` (`liste`), `page`. */
+  /** The view the address describes: `q`, `series`, `etagere`, `tri` (`recent`), `vue` (`liste`), `page`, `verifier` (`titres`: the titles to check, the administrator's). */
   function parse(params: Pick<URLSearchParams, 'get'>): View {
     const n = Number.parseInt(params.get('page') ?? '', 10);
     const vue = params.get('vue');
@@ -47,12 +47,13 @@
       shelf: params.get('etagere') ?? '',
       sort: params.get('tri') === 'recent' ? 'recent' : 'title',
       layout: vue === 'liste' ? 'list' : vue === 'grille' ? 'grid' : null,
-      page: Number.isFinite(n) && n > 1 ? n : 1
+      page: Number.isFinite(n) && n > 1 ? n : 1,
+      check: params.get('verifier') === 'titres'
     };
   }
 
   const same = (a: View, b: View): boolean =>
-    a.q === b.q && a.series === b.series && a.shelf === b.shelf && a.sort === b.sort && a.layout === b.layout && a.page === b.page;
+    a.q === b.q && a.series === b.series && a.shelf === b.shelf && a.sort === b.sort && a.layout === b.layout && a.page === b.page && a.check === b.check;
 
   let meRole = $state<string | null>(null); // the role `/me` answered: the words of the screen follow it
   const child = $derived((page.data as { user?: { role?: unknown } } | undefined)?.user?.role === 'child' || meRole === 'child');
@@ -71,7 +72,10 @@
 
   const layout = $derived<Layout>(view.layout ?? themeLayout);
   const pages = $derived(Math.max(1, Math.ceil(total / PAGE)));
-  const filtered = $derived(view.q !== '' || view.series !== '' || view.shelf !== '');
+  const filtered = $derived(view.q !== '' || view.series !== '' || view.shelf !== '' || view.check);
+  const admin = $derived(meRole === 'admin');
+  // the titles to check are corrected on the administration sheet (the rename of the title is there)
+  const checking = $derived(view.check && admin);
   const from = $derived((view.page - 1) * PAGE + 1);
   const to = $derived((view.page - 1) * PAGE + works.length);
   const seriesName = $derived(series.find((s) => s.id === view.series)?.title ?? '');
@@ -88,7 +92,8 @@
   const thumb = (hash: string | null | undefined, size: 160 | 320): string | null =>
     hash && /^[0-9a-f]{64}$/.test(hash) ? `/api/v1/thumbnails/${hash}/${size}` : null;
   // every volume opens the sheet of its book, whoever asks (the server already chose what she sees)
-  const href = (work: WorkItemOut): string => `/oeuvre/${work.work_id}`;
+  const href = (work: WorkItemOut): string =>
+    checking && work.edition_id ? `/serie/${work.edition_id}` : `/oeuvre/${work.work_id}`;
   const kindLabel = (work: WorkItemOut): string => t(`library.kind_${coverKind(work.kind)}` as MessageKey);
 
   function address(v: View): string {
@@ -97,6 +102,7 @@
     if (v.series) params.set('series', v.series);
     if (v.shelf) params.set('etagere', v.shelf);
     if (v.sort !== 'title') params.set('tri', v.sort);
+    if (v.check) params.set('verifier', 'titres');
     if (v.layout) params.set('vue', v.layout === 'list' ? 'liste' : 'grille');
     if (v.page > 1) params.set('page', String(v.page));
     const query = params.toString();
@@ -113,6 +119,7 @@
         ...(view.q ? { q: view.q } : {}),
         ...(view.series ? { series_id: view.series } : {}),
         ...(view.shelf ? { shelf_id: view.shelf } : {}),
+        ...(checking ? { check: 'titles' as const } : {}),
         ...(facets ? { facets: true } : {})
       }
     });
@@ -141,7 +148,7 @@
 
   function clearFilters(): void {
     draft = '';
-    change({ q: '', series: '', shelf: '' });
+    change({ q: '', series: '', shelf: '', check: false });
   }
 
   // the search follows the typing after a short pause, and at once on Enter
@@ -160,7 +167,7 @@
     const next = wanted;
     untrack(() => {
       if (!ready || same(next, view)) return;
-      const reload = next.q !== view.q || next.series !== view.series || next.shelf !== view.shelf || next.sort !== view.sort || next.page !== view.page;
+      const reload = next.q !== view.q || next.series !== view.series || next.shelf !== view.shelf || next.sort !== view.sort || next.page !== view.page || next.check !== view.check;
       view = next;
       draft = next.q;
       if (reload) void load();
@@ -190,7 +197,8 @@
 <main class="page">
   <PageHead title={t('library.title')} lede={tFor(child, 'library.lede')}>
     {#snippet actions()}
-      <Button href="{page.url.pathname}/selections" icon="bookmark">{tFor(child, 'library.selections')}</Button>
+      {#if admin && !view.check}<Button variant="secondary" icon="filter" onclick={() => change({ check: true })}>{t('library.check_titles')}</Button>{/if}
+      {#if !child}<Button href="{page.url.pathname}/selections" icon="bookmark">{t('library.selections')}</Button>{/if}
     {/snippet}
   </PageHead>
 
@@ -253,12 +261,21 @@
     </div>
   </div>
 
-  {#if view.series || view.shelf}
+  {#if view.series || view.shelf || view.check}
     <ul class="chips" aria-label={t('library.active_filters')}>
       {#if view.series}
         <li>
           <button type="button" class="chip" onclick={() => change({ series: '' })}>
             <span class="chip__text">{t('library.filter_series')} : {seriesName || view.series}</span>
+            <Icon name="x" size="sm" />
+            <span class="visually-hidden">{t('library.remove_filter')}</span>
+          </button>
+        </li>
+      {/if}
+      {#if view.check}
+        <li>
+          <button type="button" class="chip" onclick={() => change({ check: false })}>
+            <span class="chip__text">{t('library.check_titles')}</span>
             <Icon name="x" size="sm" />
             <span class="visually-hidden">{t('library.remove_filter')}</span>
           </button>
@@ -276,6 +293,8 @@
       <li><Button variant="ghost" onclick={clearFilters}>{t('library.clear_filters')}</Button></li>
     </ul>
   {/if}
+
+  {#if checking}<p class="hint check-hint" data-testid="check-titles-hint">{t('library.check_titles_hint')}</p>{/if}
 
   {#if !loaded}
     <div aria-busy="true" class="library-shelf">
@@ -365,6 +384,10 @@
 </main>
 
 <style>
+  .check-hint {
+    margin: 0 0 var(--space-4);
+    max-width: var(--measure);
+  }
   .loading {
     margin: 0 0 var(--space-4);
   }

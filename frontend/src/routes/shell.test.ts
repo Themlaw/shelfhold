@@ -125,7 +125,7 @@ describe('table of contents by role (EF-UX-005)', () => {
 
   // req: EF-USR-006, EF-UX-005
   it('a child who types the address of a screen of the grown-ups is told it is for the parents', () => {
-    for (const path of ['/import', '/reglages/etageres', '/sante', '/compte/sessions']) {
+    for (const path of ['/import', '/reglages/etageres', '/sante', '/compte/sessions', '/bibliotheque/selections']) {
       window.history.replaceState(null, '', path);
       const { unmount } = shell(MEMBER, { name: 'Louise', role: 'child' });
       expect(screen.getByRole('heading', { level: 1, name: 'Cette page est pour les parents' })).toBeInTheDocument();

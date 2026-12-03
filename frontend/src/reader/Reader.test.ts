@@ -605,7 +605,8 @@ describe('the reader of images', () => {
     render(Page, { props });
     await screen.findByAltText('Page 1 sur 3');
     expect(screen.getByText('Première page')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Progression de la lecture' })).toHaveAttribute('aria-valuenow', '33');
+    // a book never read opens on 0 %, not on a third of itself
+    expect(screen.getByRole('progressbar', { name: 'Progression de la lecture' })).toHaveAttribute('aria-valuenow', '0');
     await user.keyboard('{End}');
     await screen.findByAltText('Page 3 sur 3');
     expect(screen.getByText('Dernière page')).toBeInTheDocument();
@@ -736,11 +737,30 @@ describe('the reader of images', () => {
     const navigate = vi.fn();
     server.use(...serve(publication()), units([['U0', true], ['U1', true]]));
     const user = userEvent.setup();
-    render(Page, { props: { ...props, navigate } });
-    await endOfChapter(user);
+    render(Page, { props: { ...props, navigate, from: 'W1' } });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('{End}{ArrowRight}');
+    await screen.findByText('Bravo, vous avez fini !');
     await user.keyboard('{ArrowRight}');
     expect(screen.queryByRole('button', { name: 'Chapitre suivant' })).toBeNull();
+    expect(screen.queryByText('Fin du chapitre')).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
+    // two ways on, in the adult's words: back to the sheet, and another book
+    expect(screen.getByRole('link', { name: 'Retour à la fiche' })).toHaveAttribute('href', '/oeuvre/W1');
+    expect(screen.getByRole('link', { name: 'Choisir une autre BD' })).toHaveAttribute('href', '/bibliotheque');
+  });
+
+  // req: EF-LEC-011, EF-USR-006
+  it('a child who finishes the last chapter is congratulated in her words, with the way back and another comic', async () => {
+    viewer = 'child';
+    server.use(...serve(publication()), units([['U0', true], ['U1', true]]));
+    const user = userEvent.setup();
+    render(Page, { props });
+    await screen.findByAltText('Page 1 sur 3');
+    await user.keyboard('{End}{ArrowRight}');
+    expect(await screen.findByText('Bravo, tu as fini !')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Retour à mon livre' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choisir une autre BD' })).toBeInTheDocument();
   });
 
   // req: EF-LEC-011

@@ -23239,6 +23239,10 @@ export type ListWorksData = {
          */
         q?: string | null;
         /**
+         * Check
+         */
+        check?: 'titles' | null;
+        /**
          * Since
          */
         since?: string | null;

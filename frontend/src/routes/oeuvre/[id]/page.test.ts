@@ -122,10 +122,17 @@ describe('Sheet of a book', () => {
 
   // req: EF-USR-015
   it('says where to resume when a reading is under way, from the progress of this book, never a list of every series', async () => {
+    serve('member', sheet(), [unit('U1', true, 'in_progress'), unit('U2', true)], true);
+    render(Page);
+    expect(await screen.findByRole('link', { name: 'Reprendre au chapitre 4 (50 %)' })).toHaveAttribute('href', '/lire/unit/U1?from=W1');
+    expect(askedProgress).toBe(1);
+  });
+
+  // req: EF-USR-015
+  it('says how far the reading went on the button, and plainly « Reprendre (n %) » for a lone book', async () => {
     serve('member', sheet(), [unit('U1', true, 'in_progress')], true);
     render(Page);
-    expect(await screen.findByRole('link', { name: 'Reprendre au chapitre 4' })).toHaveAttribute('href', '/lire/unit/U1?from=W1');
-    expect(askedProgress).toBe(1);
+    expect(await screen.findByRole('link', { name: 'Reprendre (50 %)' })).toHaveAttribute('href', '/lire/unit/U1?from=W1');
   });
 
   // req: EF-USR-015
@@ -295,7 +302,7 @@ describe('Sheet of a book', () => {
     const user = userEvent.setup();
     render(Page);
     expect(await screen.findByText(/« Mettre de côté » garde la série sous la main pour plus tard/)).toBeInTheDocument();
-    expect(screen.getByText('« Ajouter aux favoris » marque les livres que vous aimez.')).toBeInTheDocument();
+    expect(screen.getByText(/Le cœur marque les livres que vous aimez/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Mettre de côté' }));
     await screen.findByRole('button', { name: 'Ne plus mettre de côté' });
     expect(notices.current).toMatchObject({ title: 'Série mise de côté', action: { label: 'Voir mes favoris', href: '/favoris' } });
@@ -312,7 +319,10 @@ describe('Sheet of a book', () => {
     render(Page);
     expect(await screen.findByRole('button', { name: 'Retirer des favoris' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mettre de côté' })).toBeNull(); // her words are not an adult's
-    expect(screen.getByText('« Garder pour plus tard » met la série de côté. Tu la retrouves dans « Mes favoris ».')).toBeInTheDocument();
+    expect(screen.getByText('« Garder pour plus tard » garde la série sous la main pour la lire une autre fois.')).toBeInTheDocument();
+    // one sentence per mark: none sends from one button to the other, and the favourite is a heart
+    expect(document.body.textContent).not.toMatch(/met la série de côté|Tu la retrouves/);
+    expect(screen.getByRole('button', { name: 'Retirer des favoris' }).querySelector('[data-icon="heart"]')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/suivi|Suivre/);
     await user.click(screen.getByRole('button', { name: 'Garder pour plus tard' }));
     expect(await screen.findByRole('button', { name: 'Ne plus garder pour plus tard' })).toBeInTheDocument();
