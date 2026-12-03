@@ -182,6 +182,10 @@ def run_set(args: argparse.Namespace, auth: IdentityCommands) -> int:
         profile = _profile(auth, args.username)
         if profile is None:
             return _fail(t("profiles.unknown", username=args.username))
+        if args.language is not None and profile.role != "child":
+            # refused before any write, so that `--role` or `--ceiling` given with it never
+            # applies by halves
+            raise ProfileError("language_only_for_child")
         if args.role is not None or args.max_age is not None or args.can_rate is not None:
             auth.profile_set(
                 profile.id, role=args.role, max_age_rating=args.max_age, can_rate=args.can_rate

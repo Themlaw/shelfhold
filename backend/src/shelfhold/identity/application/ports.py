@@ -404,8 +404,8 @@ class IdentityStore(Protocol):
     ) -> tuple[str | None, str]:
         """Store the language of a child profile in one transaction with its audit entry:
         `(language that held, language that holds)`. The admin caller is re-read under the lock
-        (`not_allowed`); `not_found` for a profile that is not there; `not_a_child` for any
-        other role."""
+        (`not_allowed`); `not_found` for a profile that is not there; `language_only_for_child`
+        for any other role."""
         ...
 
     def set_family_search(

@@ -143,6 +143,11 @@ def test_the_command_line_sets_it_through_the_same_service(
     assert _locale(api, "kid") == "en"
     assert run_cli(monkeypatch, s, "profile", "set", "mum", "--language", "en") == 1
     assert _locale(api, "mum") == "fr"
+    # nothing is applied by halves: the language refused, the role stays
+    assert (
+        run_cli(monkeypatch, s, "profile", "set", "mum", "--role", "admin", "--language", "en") == 1
+    )
+    assert db_rows(s, 'SELECT role FROM "user" WHERE username = ?', "mum")[0][0] == "member"
     with pytest.raises(SystemExit):  # a language that does not ship
         run_cli(monkeypatch, s, "profile", "set", "kid", "--language", "de")
     assert len(_audit(api)) == 1
