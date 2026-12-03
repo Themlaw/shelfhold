@@ -292,6 +292,11 @@ def _profile_kavita(auth: LocalAuth, by: Principal, params: Params) -> object:
     return None
 
 
+def _profile_language(auth: LocalAuth, by: Principal, params: Params) -> object:
+    auth.profile_set_language(str(_text(params, "profile_id")), params.get("language"), by=by)
+    return None
+
+
 # method -> (implementation, the reserved action it is, if any). A key is a credential: managing
 # credentials is reserved (EF-USR-024), and `local_cli` is one of the two channels allowed to.
 METHODS: Mapping[str, tuple[Method, str | None]] = {
@@ -315,6 +320,7 @@ METHODS: Mapping[str, tuple[Method, str | None]] = {
     "identity.profile_remove": (_profile_remove, "profile.remove"),
     "identity.profile_export": (_profile_export, "profile.export"),
     "identity.profile_policy": (_profile_policy, "profile.source_policy"),
+    "identity.profile_language": (_profile_language, "profile.update"),
     "identity.profile_kavita": (_profile_kavita, "profile.kavita_mapping"),  # EF-USR-017
 }
 

@@ -183,6 +183,7 @@
   profile_role_help = "Role: member (default), child or admin (two at most)."
   profile_max_age_help = "Maximum age of a child (0 to 99, mandatory for a child)."
   profile_can_rate_help = "Right to classify (never for a child)."
+  profile_language_help = "Interface language of a child profile (fr or en): a parent sets it, the child does not change it."
   profile_map_kavita_help = "Name the Kavita account of a child profile, for read-only auditing (reserved action; a name, never a token)."
   profile_kavita_user_help = "Account name in Kavita (Kavita is not case sensitive)."
   profile_kavita_clear_help = "Remove the correspondence: the profile is no longer audited by their Kavita account."
@@ -890,6 +891,9 @@
   cannot_remove_self = "A profile does not delete itself."
   cannot_change_own_role = "A profile does not change its own role."
   changed_meanwhile = "The profile has changed in the meantime: reread it and then start again."
+  invalid_language = "The language must be “fr” or “en”."
+  language_only_for_child = "Only a child profile has its language set by a parent; an adult chooses their own from their account."
+  language_set = "The language of the profile “{username}” is set to “{code}”."
   invalid_visibility = "Visibility must be “private” or “household”."
   not_a_child = "Only a child profile has a Kavita account to audit."
   invalid_kavita_username = "The Kavita account name must fit on one line (1 to 128 characters)."
@@ -1123,6 +1127,11 @@
     title = "A child profile has no password to change."
     action = "Ask a parent or the administrator to do it from the profile management."
     cause = "The password of a child profile is handled by the household, not by the child."
+
+  [errors.language_change_child]
+    title = "A child profile does not change its own language."
+    action = "Ask a parent or the administrator to set it from the profile management."
+    cause = "The language of a child profile is set by the household, not by the child."
 
   [errors.no_local_password]
     title = "This account has no password on Shelfhold."

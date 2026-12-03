@@ -38,6 +38,22 @@ que pour les adultes. Un adulte n'est jamais borné par une étagère.
 
 Conséquence pour les demandes : **la demande d'un enfant n'apparaît chez lui qu'une fois l'Édition rangée sur une étagère qui lui est ouverte.** Tant qu'elle attend (« À classer », sans étagère, ou sur l'étagère d'un autre profil), elle n'est pas dans son catalogue. Une Édition qui attend un classement (âge suggéré au-dessus de son âge) ne porte pas non plus l'Œuvre jusqu'à lui. Quand l'étagère change (liste de profils, ou Édition déplacée), un client hors ligne de l'enfant reçoit le retrait à sa prochaine synchronisation (`?since=`).
 
+## La langue d'un profil enfant
+
+Un profil enfant garde le choix du thème clair ou sombre, mais pas celui de la langue : une demande de
+l'enfant qui nomme une langue est refusée (`language_change_child`), et rien d'autre n'est modifié.
+La langue se règle par l'administrateur, depuis **Réglages, Profils** (le profil de l'enfant, ligne
+« Langue de l'interface »), ou en ligne de commande :
+
+```
+shelfhold profile set lea --language en
+```
+
+L'équivalent HTTP est `PUT /api/v1/profiles/{id}/language`, une **action réservée** comme les autres
+changements de profil : une session d'administrateur de moins de 15 minutes, ou la CLI de l'hôte ;
+jamais une clé d'API. Le changement est tracé (`profile.language_set`, le profil et les deux codes de
+langue). Un profil adulte choisit sa langue lui-même, depuis son compte.
+
 ## Notifications : une destination par adulte
 
 Le canal partagé de l'instance est lu par tous, enfants compris : il ne porte **jamais** de titre. Un

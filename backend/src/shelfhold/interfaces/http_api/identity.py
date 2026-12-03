@@ -1,6 +1,9 @@
 """`/api/v1/me/preferences`: the theme, the colour scheme and the language of the signed-in person
 (EF-UX-012, ENF-I18N-001).
 
+A child profile can change her theme and colour scheme but not her language: a parent sets it
+(`PUT /api/v1/profiles/{id}/language`), and a `language` in her request is refused whole.
+
 They live on the server, on the `user` row, so that another device shows the same UI. A session
 only: a key or a token is a program, it has no appearance. The rules are the application
 service's; this module only carries them over HTTP. Nothing else on the user is writable here.
@@ -80,6 +83,9 @@ def build_identity_router(service: Callable[[], PreferencesService]) -> APIRoute
         body: PreferencesIn, principal: Annotated[Principal, Depends(require_session)]
     ) -> PreferencesOut:
         changes = {name: getattr(body, name) for name in body.model_fields_set}
+        if "language" in changes and principal.role == "child":
+            # nothing is changed, not even the theme sent along: the household sets it
+            raise ProblemError("language_change_child")
         return _out(service().change(principal.user_id, changes))
 
     return router

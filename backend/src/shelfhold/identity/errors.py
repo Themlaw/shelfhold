@@ -20,6 +20,8 @@ CODES: tuple[ErrorCode, ...] = (
     # here; the current one was wrong (400, not 401: the screen must not read it as a lost
     # session); the new one is refused, the rule is in the `reason` extension
     ErrorCode("password_change_child", 403, "user"),
+    # the language of a child profile is set by an adult, never by the child (ENF-I18N-001)
+    ErrorCode("language_change_child", 403, "user"),
     ErrorCode("no_local_password", 409, "user"),
     ErrorCode("wrong_password", 400, "user"),
     ErrorCode("password_refused", 422, "user"),

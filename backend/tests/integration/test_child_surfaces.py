@@ -427,6 +427,7 @@ CLOSED = (
     "GET /api/v1/profiles/{profile_id}/source-policies",
     "PUT /api/v1/profiles/{profile_id}/source-policies/{source_key}",
     "PUT /api/v1/profiles/{profile_id}/family-search",
+    "PUT /api/v1/profiles/{profile_id}/language",  # a parent sets hers: she cannot change it
     "PUT /api/v1/profiles/{profile_id}/kavita-account",  # M3 L10: reserved, a name, never a token
     # M4 L12 (EF-USR-012): a member's Kavita key: her own, a parent's for a child; never a child's
     "GET /api/v1/profiles/{user_id}/destination-accounts",
@@ -595,6 +596,7 @@ CLOSED = (
 # The one route whose body is read before its guard answers: it is given a valid one, so that the
 # refusal under test is the child's, not a validation error.
 BODIES = {
+    "PUT /api/v1/profiles/{profile_id}/language": {"language": "en"},
     "POST /api/v1/reconcile/forget-root": {"root_id": "x", "confirm": "x"},
     "POST /api/v1/destinations/{destination_id}/removal": {"mode": "keep_files", "typed": "x"},
     "POST /api/v1/destinations/{destination_id}/removal-preview": {"mode": "keep_files"},
@@ -872,6 +874,29 @@ def test_routes_behind_the_parents_screens_refuse_a_child(world: World) -> None:
             failures.append((route, answer.status_code))
         world.clean(answer.text)
     assert not failures, failures
+
+
+@pytest.mark.req("EF-USR-006", "ENF-I18N-001")
+def test_child_cannot_change_her_language_but_keeps_her_theme(world: World) -> None:
+    """The language of a child is her parents' to set: a `language` in her request is refused as a
+    child's refusal, the whole request with it, and a request about the theme alone still works."""
+    path = f"{ME}/preferences"
+    before = world.kid.get(path).json()
+    refused = world.kid.patch(
+        path, json={"language": "en"}, headers={CSRF_HEADER: world.env.csrf(world.kid)}
+    )
+    assert (refused.status_code, refused.json()["code"]) == (403, "language_change_child")
+    both = world.kid.patch(
+        path, json={"language": "en", "color_scheme": "dark"},
+        headers={CSRF_HEADER: world.env.csrf(world.kid)},
+    )  # fmt: skip
+    assert both.status_code == 403
+    assert world.kid.get(path).json() == before  # nothing changed, not even the scheme sent along
+    scheme = world.kid.patch(
+        path, json={"color_scheme": "dark"}, headers={CSRF_HEADER: world.env.csrf(world.kid)}
+    )
+    assert scheme.status_code == 200 and scheme.json()["color_scheme"] == "dark"
+    assert scheme.json()["language"] == before["language"]
 
 
 @pytest.mark.req("EF-USR-006", "EF-USR-011", "ENF-SEC-010")

@@ -129,6 +129,29 @@ describe('Profils', () => {
     expect(put).toEqual({ url: '/api/v1/profiles/p2/visibility', body: { visibility: 'household' } });
   });
 
+  // req: ENF-I18N-001, EF-USR-006
+  it('sets the language of a child profile, and offers it for no adult profile', async () => {
+    list([profile('p3', 'Max', 'child', { max_age_rating: 7, language: 'fr' }), profile('p4', 'Eve', 'member')]);
+    let put: { url: string; body: unknown } | null = null;
+    server.use(
+      http.put(`${BASE}/api/v1/profiles/p3/language`, async ({ request }) => {
+        put = { url: new URL(request.url).pathname, body: await request.json() };
+        return HttpResponse.json({ profile_id: 'p3', language: 'en' });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Eve' }));
+    expect(screen.queryByLabelText("Langue de l'interface")).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Max' }));
+    const editor = await screen.findByTestId('profile-editor');
+    const select = within(editor).getByLabelText("Langue de l'interface") as HTMLSelectElement;
+    expect(select.value).toBe('fr');
+    await user.selectOptions(select, 'en');
+    await screen.findByText('Enregistré.');
+    expect(put).toEqual({ url: '/api/v1/profiles/p3/language', body: { language: 'en' } });
+  });
+
   // req: EF-USR-001
   it('changes the age ceiling and the rating right of a profile', async () => {
     list([profile('p3', 'Max', 'child', { max_age_rating: 7 })]);

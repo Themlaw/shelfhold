@@ -617,6 +617,11 @@ class LocalAuth:
     ) -> str:
         return self._profiles.set_visibility(profile_id, visibility, by=by)
 
+    def profile_set_language(
+        self, profile_id: str, language: object, *, by: Principal | None = None
+    ) -> str:
+        return self._profiles.set_language(profile_id, language, by=by)
+
     def profile_set_family_search(
         self,
         profile_id: str,

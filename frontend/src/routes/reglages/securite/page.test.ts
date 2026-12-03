@@ -112,6 +112,40 @@ describe('Sécurité', () => {
   });
 
   // req: EF-INT-015
+  it('shows, once the backup is over, the name of the archive, its size and its date', async () => {
+    let done = false;
+    server.use(
+      http.get(`${BASE}/api/v1/backup`, () =>
+        HttpResponse.json(backup(done
+          ? { runs: [{ id: 'R1', state: 'ok', cause: null, file_name: ARCHIVE, size: 3145728,
+                       started_at: '2026-11-08T01:40:00Z', finished_at: '2026-11-08T01:41:00Z' }] }
+          : {}))
+      ),
+      http.post(`${BASE}/api/v1/backup/run`, () => {
+        done = true;
+        return HttpResponse.json({ job_id: 'J1', status: 'queued' }, { status: 202 });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Sauvegarder maintenant' }));
+    const result = await screen.findByTestId('backup-result', {}, { timeout: 5000 });
+    expect(result.textContent).toContain(ARCHIVE);
+    expect(result.textContent).toMatch(/3\s?Mo/);
+    expect(result.textContent).toMatch(/2026/);
+  });
+
+  // req: EF-INT-015
+  it('says which setting is missing when only the passphrase is', async () => {
+    as('admin', backup({
+      passphrase_set: false, passphrase_readable: false, warnings: ['backup_not_configured']
+    }));
+    render(Page);
+    expect((await screen.findByTestId('backup-missing')).textContent).toMatch(/phrase de passe/);
+    expect(screen.queryByRole('button', { name: 'Sauvegarder maintenant' })).toBeNull();
+  });
+
+  // req: EF-INT-015
   it('checks an archive of the folder by its name and says when the check failed, in words', async () => {
     let asked: unknown = null;
     let verified = false;

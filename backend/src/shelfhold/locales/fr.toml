@@ -182,6 +182,7 @@ profile_username_help = "Identifiant du profil."
 profile_role_help = "Rôle : member (défaut), child ou admin (deux au plus)."
 profile_max_age_help = "Âge maximal d'un enfant (0 à 99, obligatoire pour un enfant)."
 profile_can_rate_help = "Droit de classer (jamais pour un enfant)."
+profile_language_help = "Langue de l'interface d'un profil enfant (fr ou en) : un parent la règle, l'enfant ne la change pas."
 profile_map_kavita_help = "Nomme le compte Kavita d'un profil enfant, pour l'audit en lecture seule (action réservée ; un nom, jamais un jeton)."
 profile_kavita_user_help = "Nom du compte dans Kavita (Kavita ne distingue pas les majuscules)."
 profile_kavita_clear_help = "Retire la correspondance : le profil n'est plus audité par son compte Kavita."
@@ -888,6 +889,9 @@ last_admin = "C'est le dernier administrateur : l'instance ne peut pas s'en pass
 cannot_remove_self = "Un profil ne se supprime pas lui-même."
 cannot_change_own_role = "Un profil ne change pas son propre rôle."
 changed_meanwhile = "Le profil a changé entre-temps : relisez-le puis recommencez."
+invalid_language = "La langue doit être « fr » ou « en »."
+language_only_for_child = "Seul un profil enfant a sa langue réglée par un parent ; un adulte choisit la sienne depuis son compte."
+language_set = "La langue du profil « {username} » est réglée sur « {code} »."
 invalid_visibility = "La visibilité doit être « private » ou « household »."
 not_a_child = "Seul un profil enfant a un compte Kavita à auditer."
 invalid_kavita_username = "Le nom du compte Kavita doit tenir sur une ligne (1 à 128 caractères)."
@@ -1092,6 +1096,11 @@ cause = "Cette action est réservée à une session ouverte par une personne, pa
 title = "Un profil enfant n'a pas de mot de passe à changer."
 action = "Demandez à un parent ou à l'administrateur de le faire depuis la gestion des profils."
 cause = "Le mot de passe d'un profil enfant est géré par le foyer, pas par l'enfant."
+
+[errors."language_change_child"]
+title = "Un profil enfant ne change pas sa langue lui-même."
+action = "Demandez à un parent ou à l'administrateur de la régler depuis la gestion des profils."
+cause = "La langue d'un profil enfant est réglée par le foyer, pas par l'enfant."
 
 [errors."no_local_password"]
 title = "Ce compte n'a pas de mot de passe sur Shelfhold."

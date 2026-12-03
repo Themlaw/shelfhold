@@ -9,6 +9,7 @@
   import type { BackupOut } from '#lib/api/types.gen.ts';
   import { archiveDate, BACKUP_WARNINGS, causeText } from '#lib/adminAdvanced.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import { formatBytes } from '#lib/bytes.ts';
   import { formatDateTime } from '#lib/i18n/format.ts';
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
@@ -181,6 +182,11 @@
 
     {#if !configured}
       <Alert tone="info" title={t('security.backup.none_title')}>
+        <p data-testid="backup-missing">
+          {#if !info.dir_set && !info.passphrase_set}{t('security.backup.missing_both')}
+          {:else if !info.dir_set}{t('security.backup.missing_dir')}
+          {:else}{t('security.backup.missing_phrase')}{/if}
+        </p>
         <p>{t('security.backup.none_body')}</p>
         <p>{t('security.backup.compose_intro')}</p>
         <pre class="compose" data-testid="backup-compose"><code>{COMPOSE}</code></pre>
@@ -234,7 +240,17 @@
           <p>{t(causeText(newest.cause))}</p>
         </Alert>
       {:else if newest && newest.state === 'ok' && !waiting}
-        <p class="muted" role="status">{t('security.backup.done', { when: stamp(newest.finished_at) })}</p>
+        <p class="muted" role="status" data-testid="backup-result">
+          {#if newest.file_name && newest.size != null}
+            {t('security.backup.done_with', {
+              when: stamp(newest.finished_at),
+              name: newest.file_name,
+              size: formatBytes(newest.size)
+            })}
+          {:else}
+            {t('security.backup.done', { when: stamp(newest.finished_at) })}
+          {/if}
+        </p>
       {/if}
 
       <h3>{t('security.backup.archives')}</h3>
