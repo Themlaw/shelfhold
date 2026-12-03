@@ -255,7 +255,7 @@ def _named(env: Any, replacement: str, *, installed: bool = True) -> None:
             sa.insert(acquisition.plugin_install).values(
                 plugin_id=PLUGIN, version="1.0.0", api="2", origin="local",
                 sha256="sha256:" + "a" * 64, index_url="https://index.example.org/index.json",
-                signer_pubkey="k", min_host="1.0.0", replaced_by=replacement,
+                signer_pubkey="k", min_host="0.1.0", replaced_by=replacement,
             )
         )  # fmt: skip
         if installed:
@@ -264,7 +264,7 @@ def _named(env: Any, replacement: str, *, installed: bool = True) -> None:
                 sa.insert(acquisition.plugin_install).values(
                     plugin_id=replacement, version="1.0.0", api="2", origin="local",
                     sha256="sha256:" + "b" * 64, index_url="https://index.example.org/index.json",
-                    signer_pubkey="k", min_host="1.0.0",
+                    signer_pubkey="k", min_host="0.1.0",
                 )
             )  # fmt: skip
     if installed:

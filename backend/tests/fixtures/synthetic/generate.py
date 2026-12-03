@@ -139,7 +139,7 @@ PLUGIN_INDEX_JSON = (
     '      "rpc_protocol": 1,\n'
     '      "wheel_url": "https://index.example.org/wheels/demo-plug-1.0.0-py3-none-any.whl",\n'
     '      "sha256": "sha256:0000000000000000000000000000000000000000000000000000000000000000",\n'
-    '      "min_host": "1.3.0",\n'
+    '      "min_host": "0.6.0",\n'
     '      "deprecated": false,\n'
     '      "replaced_by": null\n'
     "    }\n"

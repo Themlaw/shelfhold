@@ -47,7 +47,7 @@ Utilisez de préférence l'adresse **noreply** de GitHub (`<id>+<pseudo>@users.n
 ## Migrations Alembic
 
 Une migration publiée ne change jamais. Une PR qui en ajoute une la fige elle-même, avec la prochaine mineure :
-`python3 tools/check_patch_migrations.py --freeze 1.1` (remplacer `1.1` par la mineure qui la livrera), puis commiter
+`python3 tools/check_patch_migrations.py --freeze 1.0` (remplacer `1.0` par la mineure qui la livrera), puis commiter
 `tools/published-migrations.toml`. La CI de PR lance `python3 tools/check_patch_migrations.py` et échoue sinon (`docs/releasing.md`).
 
 ## Fixtures synthétiques uniquement

@@ -42,7 +42,7 @@ def _named(env: object, replacement: str, *, installed: bool = True) -> None:
             sa.insert(acquisition.plugin_install).values(
                 plugin_id=PLUGIN, version="1.0.0", api="2", origin="local",
                 sha256="sha256:" + "a" * 64, index_url="https://index.example.org/index.json",
-                signer_pubkey="k", min_host="1.0.0", replaced_by=replacement,
+                signer_pubkey="k", min_host="0.1.0", replaced_by=replacement,
             )
         )  # fmt: skip
         if installed:
@@ -51,7 +51,7 @@ def _named(env: object, replacement: str, *, installed: bool = True) -> None:
                 sa.insert(acquisition.plugin_install).values(
                     plugin_id=replacement, version="1.0.0", api="2", origin="local",
                     sha256="sha256:" + "b" * 64, index_url="https://index.example.org/index.json",
-                    signer_pubkey="k", min_host="1.0.0",
+                    signer_pubkey="k", min_host="0.1.0",
                 )
             )  # fmt: skip
     if installed:
@@ -141,7 +141,7 @@ def test_migration_refuses_a_replacement_that_is_not_installed_or_not_the_same_s
                 sa.insert(acquisition.plugin_install).values(
                     plugin_id=REPLACEMENT, version="1.0.0", api="2", origin="local",
                     sha256="sha256:" + "b" * 64, index_url="https://index.example.org/index.json",
-                    signer_pubkey="someone-else", min_host="1.0.0",
+                    signer_pubkey="someone-else", min_host="0.1.0",
                 )
             )  # fmt: skip
         install_plugin_wheel(env.inst.settings.data_dir, "dist-plugin-b", REPLACEMENT)

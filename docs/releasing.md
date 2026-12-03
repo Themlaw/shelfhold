@@ -6,7 +6,7 @@ Une release est une action manuelle du mainteneur, en quatre étapes. Aucun jeto
    - `CHANGELOG.md` : nouvelle section `## X.Y.Z - AAAA-MM-JJ` avec les changements, et la ligne
      `Migration : oui|non, réversible : oui|non` (ENF-OPS-002) ;
    - `tools/published-migrations.toml` : toute migration est déjà figée ; la CI de PR (étape du job `lint`, sans `--tag`) échoue sinon.
-     Une PR qui ajoute une migration la fige elle-même : `python3 tools/check_patch_migrations.py --freeze 1.1`, où `1.1` est la
+     Une PR qui ajoute une migration la fige elle-même : `python3 tools/check_patch_migrations.py --freeze 1.0`, où `1.0` est la
      prochaine mineure (la ligne qui la livrera) ; une release `X.Y.Z` avec Z > 0 refuse toute migration dont `since` dépasse `X.Y` ;
    - la version dans `backend/pyproject.toml` et `backend/src/shelfhold/__init__.py` (`__version__`) ;
    - le champ `info.version` de `open-api/openapi.json` (sinon le job `openapi` échoue).
@@ -46,6 +46,28 @@ Une release est une action manuelle du mainteneur, en quatre étapes. Aucun jeto
 **Reprise** : si le job a échoué (CI encore rouge, image absente, erreur du registre), relancer le workflow `release` depuis l'onglet
 Actions (`workflow_dispatch`, entrée `tag` = `vX.Y.Z`). Le script est idempotent.
 
+## Règle de version
+
+- **Correctif `x.y.Z`** (Z > 0), **sans candidate** : corrections seulement, ni nouvelle migration (`tools/check_patch_migrations.py` refuse), ni changement de contrat (API, CLI, événements, plugins).
+- **Mineure `x.Y.0`**, **avec une candidate** `x.Y.0-rc.N` d'abord : nouvelles fonctions, migrations, changements de contrat additifs.
+- **Majeure `2.0`** seulement pour une rupture (contrat public retiré ou changé de façon incompatible).
+- `1.0.0` est la première version stable issue des tests d'usage ; la ligne `0.x` d'avant est celle des pré-versions.
+
+## Anciennes étiquettes
+
+Le 2026-12-03, les anciennes 1.0 à 1.4-rc, qui étaient des pré-versions, ont été renumérotées (`CHANGELOG.md`). Les étiquettes Git, les versions GitHub et les images publiées sous les anciens numéros sont refaites à part ; cette table sert à les retrouver.
+
+| Ancienne étiquette | Nouvelle étiquette |
+|---|---|
+| `v0.1.0`, `v0.2.0` | inchangées |
+| `v1.0.0-rc.1`, `v1.0.0`, `v1.0.1` | `v0.3.0-rc.1`, `v0.3.0`, `v0.3.1` |
+| `v1.1.0-rc.1`, `v1.1.0-rc.2`, `v1.1.0` | `v0.4.0-rc.1`, `v0.4.0-rc.2`, `v0.4.0` |
+| `v1.2.0-rc.1`, `v1.2.0-rc.2` (jamais sortie en finale) | `v0.5.0-rc.1`, `v0.5.0-rc.2` |
+| `v1.3.0-rc.1`, `v1.3.0` | `v0.6.0-rc.1`, `v0.6.0` |
+| `v1.4.0-rc.1`, `v1.4.0-rc.2` | `v1.0.0-rc.1`, `v1.0.0-rc.2` |
+
+Les images portent les étiquettes `X.Y.Z` et `X.Y` correspondantes (l'ancienne `1.3` devient `0.6`, la prochaine finale sera `1.0.0`, `1.0` et `latest`). Les documents de décision (`docs/decisions/`, `docs/adr/`) et les raisons des fichiers `tools/*.toml` gardent les anciens numéros : ils datent de l'époque.
+
 ## Candidate de version (`vX.Y.Z-rc.N`)
 
 Une rc est une **pré-version GitHub** : `gh release create vX.Y.Z-rc.N --target main --prerelease --title vX.Y.Z-rc.N --notes ...`.
@@ -69,7 +91,7 @@ Sans `--prerelease`, elle deviendrait la « Latest release » ; le workflow `rel
 ## Publier le SDK (`sdk-vX.Y.Z`)
 
 Le SDK `shelfhold-sdk` est un composant séparé de l'application ([ADR-0056](adr/0056-plugins-tiers-isoles-index-signe.md),
-D10 et D24) : l'application sort en `v1.3.0`, le SDK en `2.0.0`. Sa publication ([D-P2](adr/0056-plugins-tiers-isoles-index-signe.md),
+D10 et D24) : l'application sortait alors en `v0.6.0` (ancienne `v1.3.0`), le SDK en `2.0.0`. Sa publication ([D-P2](adr/0056-plugins-tiers-isoles-index-signe.md),
 ENF-SEC-007) est **de confiance** : le jeton OIDC du job `publish` de `publish-sdk.yml` est la seule
 crédential, **aucun jeton longue durée** — aucun `secrets.*` n'est référencé, aucun jeton d'API n'est créé — et l'action
 officielle `pypa/gh-action-pypi-publish`, épinglée par SHA, signe les **attestations PEP 740** (la page du projet
@@ -109,5 +131,5 @@ d'auteur (`docs/plugins/gabarit`) — et sur le plugin d'exemple dès qu'il exis
 7. **Un numéro publié ne se republie jamais** : relancer le workflow sur une étiquette déjà publiée échoue (PyPI le
    refuse) ; un correctif sort sous un nouveau numéro, jamais en écrasant.
 
-Rappel de versions : la publication ne change pas celle de l'application (`v1.3.0` à M6, D24) ; le shim `api` 1 de
+Rappel de versions : la publication ne change pas celle de l'application (`v0.6.0` à M6, ancienne `v1.3.0`, D24) ; le shim `api` 1 de
 l'hôte (`shelfhold.sdk`) charge les deux numéros pendant 12 mois après la publication (D11, ENF-OPS-008).
