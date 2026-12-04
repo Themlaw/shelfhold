@@ -19,6 +19,7 @@ describe('problem view (EF-UX-003)', () => {
   it('keeps the code, the text, the cause, the action and the request id of a problem', () => {
     expect(problemView(problem)).toEqual({
       code: 'not_found',
+      reason: null,
       title: 'Page introuvable.',
       cause: 'L’élément n’existe pas.',
       action: 'Vérifiez le lien.',
@@ -37,6 +38,7 @@ describe('problem view (EF-UX-003)', () => {
     for (const body of bodies) {
       expect(problemView(body)).toEqual({
         code: null,
+        reason: null,
         title: GENERIC,
         cause: null,
         action: null,
@@ -60,6 +62,13 @@ describe('problem view (EF-UX-003)', () => {
   // req: EF-UX-003
   it('bounds a text so that a hostile answer cannot flood the screen', () => {
     expect(problemView({ ...problem, cause: 'a'.repeat(5000) }).cause).toHaveLength(500);
+  });
+
+  // req: EF-UX-003
+  it('keeps the closed word a code refuses for, and drops anything else', () => {
+    expect(problemView({ ...problem, reason: 'key_refused' })).toMatchObject({ reason: 'key_refused' });
+    expect(problemView({ ...problem, reason: 'Not a reason!' }).reason).toBeNull();
+    expect(problemView(problem).reason).toBeNull();
   });
 
   // req: EF-UX-003

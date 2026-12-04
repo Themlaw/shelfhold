@@ -7,6 +7,9 @@ import { t } from '#lib/i18n/index.ts';
 export interface ProblemView {
   /** The stable code of the catalog; null when the answer carried none we can trust. */
   code: string | null;
+  /** The closed word a code carries when it refuses for one reason among several
+   * (`target.exchange_failed`: `unreachable`, `key_refused`…); null when there is none. */
+  reason?: string | null;
   title: string;
   cause: string | null;
   action: string | null;
@@ -17,6 +20,7 @@ export interface ProblemView {
 }
 
 const CODE = /^[a-z][a-z0-9_.]{0,63}$/;
+const REASON = /^[a-z0-9_]+$/;
 const MAX_TEXT = 500;
 const REQUEST_ID_HEADER = 'X-Request-ID';
 
@@ -34,6 +38,7 @@ function statusOf(value: unknown): number | null {
 export function genericProblem(requestId: string | null = null): ProblemView {
   return {
     code: null,
+    reason: null,
     title: t('problem.generic'),
     cause: null,
     action: null,
@@ -48,7 +53,19 @@ export function problemView(body: unknown, headerRequestId: string | null = null
   const code = text(record.code);
   const title = text(record.title);
   if (code === null || !CODE.test(code) || title === null) return genericProblem(requestId);
-  return { code, title, cause: text(record.cause), action: text(record.action), requestId, status: statusOf(record.status) };
+  // the closed word of a refusal that has more than one (`target.exchange_failed`): the server
+  // sends it as an extension, never free text
+  const rawReason = text(record.reason);
+  const reason = rawReason !== null && REASON.test(rawReason) ? rawReason : null;
+  return {
+    code,
+    reason,
+    title,
+    cause: text(record.cause),
+    action: text(record.action),
+    requestId,
+    status: statusOf(record.status)
+  };
 }
 
 /** The refusals of a request that a person can do something about, told in a sentence of ours
@@ -61,7 +78,9 @@ export function requestProblem(view: ProblemView): ProblemView {
       : view.code === 'request.unresolved'
         ? t('problem.request_unresolved')
         : null;
-  return sentence === null ? view : { code: null, title: sentence, cause: null, action: null, requestId: null, status: view.status };
+  return sentence === null
+    ? view
+    : { code: null, reason: null, title: sentence, cause: null, action: null, requestId: null, status: view.status };
 }
 
 /** The view of a failed response: reads the body only when it is a problem+json, never throws. */

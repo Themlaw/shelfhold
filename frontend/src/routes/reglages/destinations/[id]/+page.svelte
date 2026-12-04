@@ -8,8 +8,9 @@
   import { onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
   import { wizardShelf } from '#lib/api/index.ts';
-  import { listTargets, reconnectTarget, recheckTarget, rotateKey, setSyncProgress } from '#lib/admin/api.ts';
+  import { listTargets, reconnectTarget, recheckTarget, setSyncProgress } from '#lib/admin/api.ts';
   import DestinationDelivery from '#lib/components/DestinationDelivery.svelte';
+  import KavitaConnect from '#lib/components/KavitaConnect.svelte';
   import { openLink, readerName, targetLabel, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
@@ -36,10 +37,8 @@
   let loaded = $state(false);
   let problem = $state<ProblemView | null>(null);
   let notice = $state<string | null>(null);
+  let signedOut = $state(false);
   let busy = $state(false);
-  let way = $state<'key' | 'password'>('key');
-  let apiKey = $state('');
-  let password = $state('');
   const reauth = new Reauth();
   // a shelf linked to this Kavita: `shelf create --target --subpath`, the same route and guards as
   // the first run had (a fresh admin session, the age ceiling, the audit of the Kavita accounts)
@@ -57,8 +56,6 @@
     name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '');
   const alike = $derived(shelves.find((shelf) => plain(shelf.name) !== '' && plain(shelf.name) === plain(shelfName)));
   const shelfReady = $derived(shelfName.trim() !== '' && SHELF_FOLDER.test(shelfFolder.trim()));
-
-  const kavitaLink = $derived(target?.url ? openLink(target.url, 'kavita') : null);
 
   /** The shelves Shelfhold has, to link one of them: a failure only means none is offered. */
   async function readShelves(): Promise<ShelfRow[]> {
@@ -109,15 +106,9 @@
     act(async () => {
       await reconnectTarget(id);
     }, t('readers.sheet.reconnected'));
-  function rotate(): Promise<void> {
-    // The secret leaves the fields at once; the call keeps its own copy, to send it again if the
-    // session has to be confirmed first.
-    const body = way === 'key' ? { api_key: apiKey.trim() } : { password };
-    apiKey = '';
-    password = '';
-    return act(async () => {
-      await rotateKey(id, body);
-    }, t('readers.sheet.rotated'));
+  async function rotated(): Promise<void> {
+    notice = t('readers.sheet.rotated');
+    await load();
   }
   function pickExisting(name: string): void {
     existing = name;
@@ -145,6 +136,12 @@
       existing = '';
       existingFolder = '';
     }, t('admin.wizard.dossier.link_done'));
+  /** the sheet lets the person open their reader where it is (the two that have an address) */
+  const sheetLink = $derived(
+    target && target.url && (target.kind === 'kavita' || target.kind === 'komga')
+      ? openLink(target.url, target.kind)
+      : null
+  );
   const makeShelf = () =>
     act(async () => {
       if (!target) return;
@@ -178,6 +175,9 @@
     <ReauthPrompt methods={reauth.reauthMethods} ondone={() => reauth.afterReauth()} oncancel={() => reauth.cancelReauth()} />
   {/if}
   {#if notice}<Alert tone="success" title={notice} live="polite" />{/if}
+  {#if signedOut}
+    <Alert tone="warning" title={t('readers.add.signed_out')} live="assertive" />
+  {/if}
 
   {#if !loaded}
     <div aria-busy="true"><Skeleton /><Skeleton short /></div>
@@ -189,8 +189,7 @@
       </Alert>
     {/if}
   {:else}
-    <section aria-labelledby="about-h">
-      <h2 id="about-h">{readerName(target.kind)}</h2>
+    <section>
       <dl class="facts">
         {#if target.url}<dt>{t('readers.sheet.url')}</dt><dd><code>{target.url}</code></dd>{/if}
         {#if target.account}<dt>{t('readers.sheet.account')}</dt><dd>{target.account}</dd>{/if}
@@ -205,6 +204,13 @@
         <p>{t('readers.sheet.shelves', { names: target.shelves.join(', ') })}</p>
       {:else}
         <p class="hint">{t('readers.sheet.no_shelves')}</p>
+      {/if}
+      {#if sheetLink}
+        <p>
+          <Button href={sheetLink} target="_blank" rel="noopener noreferrer" size="sm" icon="external">
+            {t(target.kind === 'kavita' ? 'readers.kavita.open' : 'readers.komga.open')}
+          </Button>
+        </p>
       {/if}
     </section>
 
@@ -229,45 +235,17 @@
     {#if target.kind === 'kavita'}
       <section aria-labelledby="rotate-h">
         <h2 id="rotate-h">{t('readers.sheet.rotate')}</h2>
-        <p>{t('readers.sheet.rotate_help')}</p>
-        <fieldset class="way">
-          <label><input type="radio" name="rotate-way" value="key" bind:group={way} /> {t('readers.kavita.way_key')}</label>
-          <label><input type="radio" name="rotate-way" value="password" bind:group={way} /> {t('readers.kavita.way_password')}</label>
-        </fieldset>
-        {#if way === 'key' && kavitaLink}
-          <p><Button href={kavitaLink} target="_blank" rel="noopener noreferrer" size="sm" icon="send">{t('readers.kavita.open')}</Button></p>
-        {/if}
-        <form
-          class="form"
-          autocomplete="off"
-          onsubmit={(event) => {
-            event.preventDefault();
-            void rotate();
-          }}
-        >
-          {#if way === 'key'}
-            <Field label={t('readers.kavita.key')} hint={t('readers.kavita.key_hint')}>
-              {#snippet children(control)}
-                <Input {...control} type="password" bind:value={apiKey} autocomplete="off" mono />
-              {/snippet}
-            </Field>
-          {:else}
-            <Field label={t('admin.wizard.kavita.password')}>
-              {#snippet children(control)}
-                <Input {...control} type="password" bind:value={password} autocomplete="new-password" />
-              {/snippet}
-            </Field>
-          {/if}
-          <div class="btn-row">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={busy || (way === 'key' ? apiKey.trim() === '' : password === '')}
-            >
-              {t('readers.sheet.rotate_do')}
-            </Button>
-          </div>
-        </form>
+        <!-- the same conversation as the connection, without the address (the reader has one) and
+             without the admin-rights question (it was answered when the reader was connected);
+             the how of the renewal is said by the conversation itself, once -->
+        <KavitaConnect
+          mode="rotate"
+          targetId={id}
+          knownUrl={target.url}
+          askLevel={3}
+          onrotated={rotated}
+          onsignedout={() => (signedOut = true)}
+        />
       </section>
 
       {#if linkable.length > 0}
@@ -392,12 +370,5 @@
   .facts dd {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-  .way {
-    border: 0;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: var(--space-2);
   }
 </style>

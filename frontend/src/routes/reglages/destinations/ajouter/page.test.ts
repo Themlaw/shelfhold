@@ -13,7 +13,15 @@ vi.mock('$app/state', () => ({ page: { get url() { return address.url; } } }));
 
 const BASE = 'http://shelfhold.test';
 const KEY = ['synthetic', 'komga', 'key', '0046'].join('-');
-const server = setupServer();
+// the journey as the server tells it: every step done unless a test says otherwise, so the screen
+// stands alone as a settings page (the frame of the journey is drawn only while readers waits)
+const steps = (readers: 'done' | 'todo' = 'done') => ({
+  remaining: readers === 'done' ? 0 : 1,
+  steps: ['account', 'sources', 'readers', 'shelves', 'devices', 'profiles', 'backup', 'keyring', 'jurisdiction'].map(
+    (id) => ({ id, state: id === 'readers' ? readers : 'done' })
+  )
+});
+const server = setupServer(http.get(`${BASE}/api/v1/setup/steps`, () => HttpResponse.json(steps())));
 const problem = (status: number, extra: Record<string, unknown> = {}) =>
   HttpResponse.json({ type: '/api/v1/problems/x', title: 'Refusé.', status, code: 'x', ...extra }, { status });
 
@@ -92,12 +100,25 @@ describe('Add a reader', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('radio', { name: /^Kavita/ }));
     await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+    // the way is a question of its own: the key field appears only once it is answered
+    await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
     await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
-    await user.click(screen.getByLabelText(/J'ai compris/));
+    await user.click(screen.getByLabelText(/j'ai compris/));
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect((screen.getByLabelText(/Clé Kavita/) as HTMLInputElement).value).toBe(KEY);
     expect(screen.getByRole('button', { name: 'Connecter Kavita' })).not.toBeDisabled();
+  });
+
+  // req: EF-UX-001
+  it('stands in the frame of the journey while the reader step waits, alone once it is done', async () => {
+    server.use(http.get(`${BASE}/api/v1/setup/steps`, () => HttpResponse.json(steps('todo'))));
+    const { unmount } = render(Page);
+    expect(await screen.findByText('Sommaire')).toBeInTheDocument();
+    unmount();
+    render(Page);
+    await screen.findByText('Avec quoi lisez-vous ?', { selector: 'legend' });
+    expect(screen.queryByText('Sommaire')).toBeNull();
   });
 
   // req: EF-UX-001, EF-USR-022

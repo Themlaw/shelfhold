@@ -3,8 +3,9 @@
 // answered that they read in Shelfhold (`chosen`); this file only adds the words and the place
 // each step leads to. Only the account is required: every other step can wait.
 import type { GettingStartedOut } from '#lib/api/types.gen.ts';
-import type { MessageKey } from '#lib/i18n/index.ts';
+import { t, type MessageKey } from '#lib/i18n/index.ts';
 import type { IconName } from '#lib/ui/atoms/icons.ts';
+import type { SummaryStep } from '#lib/ui/organisms/JourneySummary.svelte';
 
 export type StepId = GettingStartedOut['steps'][number]['id'];
 export type StepState = GettingStartedOut['steps'][number]['state'];
@@ -124,4 +125,42 @@ export function stepsRemaining(answer: GettingStartedOut): number {
  * settled, only set aside. */
 export function isSettled(state: StepState): boolean {
   return state === 'done' || state === 'chosen';
+}
+
+/** The word of a state as the summary tells it. */
+function stateLabelKey(state: SummaryStep['state']): MessageKey {
+  return state === 'current'
+    ? 'setup.state.current'
+    : state === 'chosen'
+      ? 'setup.state.chosen'
+      : state === 'later'
+        ? 'setup.state.later'
+        : state === 'done'
+          ? 'setup.state.done'
+          : 'setup.state.todo';
+}
+
+/** The steps as the « Sommaire » of the journey tells them: the title, the state and its word,
+ * one row per step, `current` for the one in hand. Shared by the getting-started page and the
+ * screens the journey leads to (the reader, the adoption), so the frame says the same thing
+ * wherever the person stands. */
+export function journeySteps(answer: GettingStartedOut, current: StepId | null): SummaryStep[] {
+  return stepViews(answer).map((step) => {
+    const state: SummaryStep['state'] = step.id === current ? 'current' : step.state;
+    return {
+      id: step.id,
+      title: t(step.titleKey),
+      state,
+      stateLabel: t(stateLabelKey(state)),
+      href: step.href
+    };
+  });
+}
+
+/** « 8 réglées sur 9, 1 remise à plus tard »: a step set aside is never counted as done. */
+export function journeyCount(steps: SummaryStep[]): string {
+  const settled = steps.filter((step) => step.state === 'done' || step.state === 'chosen').length;
+  const later = steps.filter((step) => step.state === 'later').length;
+  const count = t('setup.summary.count', { done: settled, total: steps.length });
+  return later > 0 ? `${count}, ${t('setup.summary.later', { count: later })}` : count;
 }

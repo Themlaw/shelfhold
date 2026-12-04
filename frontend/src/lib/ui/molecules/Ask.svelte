@@ -1,12 +1,14 @@
 <script lang="ts">
   // The question of a guided screen: one sentence, asked in the large serif of the direction, with
   // the reason it is asked just under it. The screen focuses it when its question changes (the
-  // heading is not tabbable; the control under it is).
+  // heading is not tabbable; the control under it is). Level 3 asks the same question under a
+  // section title of the page (the renewal of a key on the sheet of a reader): never bigger than
+  // the title it stands under.
   let {
     title,
     why = null,
     level = 1
-  }: { title: string; why?: string | null; level?: 1 | 2 } = $props();
+  }: { title: string; why?: string | null; level?: 1 | 2 | 3 } = $props();
 </script>
 
 <svelte:element this={`h${level}`} class="ask" tabindex="-1">{title}</svelte:element>
@@ -20,6 +22,10 @@
     letter-spacing: -0.02em;
     line-height: 1.12;
     text-wrap: balance;
+  }
+  h3.ask {
+    font-size: var(--step-2);
+    letter-spacing: -0.01em;
   }
   .ask:focus {
     outline: none;

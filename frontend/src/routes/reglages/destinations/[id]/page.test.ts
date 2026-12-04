@@ -200,7 +200,9 @@ describe('Reader sheet', () => {
     );
     const { container } = render(Page);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('Clé Kavita'), KEY);
+    // the renewal asks its way first: the key field appears once the way is answered
+    await user.click(await screen.findByRole('radio', { name: /^J'ai une clé Kavita/ }));
+    await user.type(screen.getByLabelText('Clé Kavita'), KEY);
     await user.click(screen.getByRole('button', { name: 'Renouveler' }));
     await user.type(await screen.findByLabelText('Mot de passe'), 'portail');
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
@@ -217,7 +219,7 @@ describe('Reader sheet', () => {
     server.use(http.post(`${BASE}/api/v1/targets/T1/rotate-key`, async ({ request }) => ((body = await request.json()), HttpResponse.json({ ok: true }))));
     render(Page);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('radio', { name: /Avec un compte et son mot de passe/ }));
+    await user.click(await screen.findByRole('radio', { name: /^J'ai un compte et son mot de passe/ }));
     await user.type(screen.getByLabelText('Mot de passe Kavita'), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Renouveler' }));
     expect(await screen.findByText('La clé a été renouvelée.')).toBeInTheDocument();

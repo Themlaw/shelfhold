@@ -3,12 +3,20 @@
   // folder, or none (the built-in reader and the OPDS feed need nothing added). The server is the
   // gate: a Komga key and a folder map are reserved actions (a fresh password may be asked, and
   // the same call is sent again); the keys typed here live in memory for the time of the request.
+  // While the first-run journey is underway (the reader step still waits), the « Sommaire » of the
+  // journey stands in the margin as on the getting-started page, so the person knows where they
+  // are and how to come back; once the journey is over, the screen is a settings page like the
+  // others, without the frame.
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { gettingStarted } from '#lib/api/index.ts';
+  import type { GettingStartedOut } from '#lib/api/types.gen.ts';
   import { addFolderTarget, addKomga } from '#lib/admin/api.ts';
   import { cwaCompose, folderMap, openLink, READER_KINDS, type ReaderKind } from '#lib/admin/readers.ts';
   import KavitaConnect from '#lib/components/KavitaConnect.svelte';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import { journeyCount, journeySteps } from '#lib/gettingStarted.ts';
   import { Reauth } from '#lib/guard.svelte.ts';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -19,6 +27,7 @@
   import Field from '#lib/ui/molecules/Field.svelte';
   import ProblemAlert from '#lib/ui/molecules/ProblemAlert.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
+  import JourneySummary from '#lib/ui/organisms/JourneySummary.svelte';
 
   const asked = page.url.searchParams.get('kind');
   let kind = $state<ReaderKind | null>(
@@ -33,7 +42,22 @@
   let problem = $state<ProblemView | null>(null);
   let signedOut = $state(false);
   let badFolder = $state(false);
+  let journey = $state<GettingStartedOut | null>(null);
   const reauth = new Reauth();
+
+  // the frame of the journey is drawn only while its reader step still waits: later, from the
+  // settings, the same screen stands alone (the call may fail or say nothing: no frame then)
+  onMount(async () => {
+    const { data } = await gettingStarted({ throwOnError: false });
+    journey = data ?? null;
+  });
+  const summary = $derived.by(() => {
+    if (!journey) return null;
+    const readers = journey.steps.find((step) => step.id === 'readers');
+    if (!readers || readers.state === 'done' || readers.state === 'chosen') return null;
+    return journeySteps(journey, 'readers');
+  });
+  const countLine = $derived(summary ? journeyCount(summary) : '');
 
   const komgaLink = $derived(openLink(url, 'komga'));
   const isFolder = $derived(kind === 'cwa' || kind === 'kobo' || kind === 'native-folder');
@@ -82,43 +106,55 @@
 </svelte:head>
 
 <main class="page">
-  <PageHead
-    title={t('readers.add.title')}
-    crumbs={[
-      { label: t('settings.title'), href: '/reglages' },
-      { label: t('destinations.title'), href: '/reglages/destinations' },
-      { label: t('readers.add.title') }
-    ]}
-    lede={t('readers.add.lede')}
-  />
+  <div class="frame" class:frame--wide={summary !== null}>
+    {#if summary}
+      {@const steps = summary}
+      <JourneySummary
+        steps={steps}
+        title={t('setup.summary.title')}
+        folio={t('setup.summary.folio')}
+        count={countLine}
+        foot={t('setup.summary.foot')}
+        barTitle={t('setup.title')}
+        barSub={countLine}
+        navLabel={t('setup.summary.nav')}
+      />
+    {/if}
+    <div class="content">
+      <PageHead
+        title={t('readers.add.title')}
+        crumbs={[
+          { label: t('settings.title'), href: '/reglages' },
+          { label: t('destinations.title'), href: '/reglages/destinations' },
+          { label: t('readers.add.title') }
+        ]}
+        lede={t('readers.add.lede')}
+      />
 
-  <fieldset class="choice">
-    <legend>{t('readers.add.question')}</legend>
-    {#each READER_KINDS as option (option)}
-      <label class="choice__item">
-        <input type="radio" name="reader" value={option} checked={kind === option} onchange={() => choose(option)} />
-        <span>
-          <strong>{t(`readers.kind.${option}` as MessageKey)}</strong>
-          <span class="hint">{t(`readers.about.${option}` as MessageKey)}</span>
-        </span>
-      </label>
-    {/each}
-  </fieldset>
+      <fieldset class="choice">
+        <legend>{t('readers.add.question')}</legend>
+        {#each READER_KINDS as option (option)}
+          <label class="choice__item">
+            <input type="radio" name="reader" value={option} checked={kind === option} onchange={() => choose(option)} />
+            <span>
+              <strong>{t(`readers.kind.${option}` as MessageKey)}</strong>
+              <span class="hint">{t(`readers.about.${option}` as MessageKey)}</span>
+            </span>
+          </label>
+        {/each}
+      </fieldset>
 
-  {#if signedOut}
-    <Alert tone="warning" title={t('readers.add.signed_out')} />
-  {/if}
-  {#if reauth.reauthMethods}
-    <ReauthPrompt methods={reauth.reauthMethods} ondone={() => reauth.afterReauth()} oncancel={() => reauth.cancelReauth()} />
-  {/if}
-  {#if problem}<ProblemAlert {problem} />{/if}
+      {#if signedOut}
+        <Alert tone="warning" title={t('readers.add.signed_out')} />
+      {/if}
+      {#if reauth.reauthMethods}
+        <ReauthPrompt methods={reauth.reauthMethods} ondone={() => reauth.afterReauth()} oncancel={() => reauth.cancelReauth()} />
+      {/if}
+      {#if problem}<ProblemAlert {problem} />{/if}
 
-  {#if kind === 'kavita'}
-    <section aria-labelledby="form-h">
-      <h2 id="form-h">{t('readers.kind.kavita')}</h2>
-      <KavitaConnect onconnected={done} onsignedout={() => (signedOut = true)} />
-    </section>
-  {:else if kind === 'komga'}
+      {#if kind === 'kavita'}
+        <KavitaConnect askLevel={2} onsignedout={() => (signedOut = true)} />
+      {:else if kind === 'komga'}
     <section aria-labelledby="form-h">
       <h2 id="form-h">{t('readers.kind.komga')}</h2>
       <p>{t('readers.komga.help')}</p>
@@ -210,10 +246,30 @@
       </div>
     </section>
   {/if}
+    </div>
+  </div>
 </main>
 
 <style>
   .page {
+    display: grid;
+    gap: var(--space-5);
+  }
+  /* the notebook: while the journey is underway, the summary stands in the margin, sticky */
+  .frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+  @media (min-width: 60rem) {
+    .frame--wide {
+      grid-template-columns: 21.5rem minmax(0, 1fr);
+      gap: var(--space-7);
+      align-items: start;
+    }
+  }
+  .content {
+    min-width: 0;
     display: grid;
     gap: var(--space-5);
   }

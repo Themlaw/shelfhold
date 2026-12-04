@@ -19,7 +19,7 @@
     what: string;
     how?: string | null;
     live?: false | 'polite' | 'assertive';
-    /** sits right under the field it explains (no space between them) */
+    /** sits under the field it explains, a breath away (the gap is the parent's) */
     field?: boolean;
     /** the gesture that repairs, when there is one beyond what the main button already does */
     fix?: Snippet;
@@ -54,6 +54,9 @@
     grid-row: 1 / span 3;
     margin-top: 0.1rem;
     color: var(--color-err);
+    /* drawn thicker than the house icons: on the tinted ground of the refusal, a thin stroke
+       reads as if the colour failed the contrast, even when it measures far above 3:1 */
+    stroke-width: 2;
   }
   .say__what {
     grid-column: 2;
@@ -71,13 +74,27 @@
     gap: var(--space-2);
     margin-top: var(--space-2);
   }
+  /* the gestures read as links: no padding in front of their text, so it starts where the text
+     of the refusal starts (a short label is not centred in its 44 px target either) */
+  .say__fix :global(.btn) {
+    padding-inline-start: 0;
+    justify-content: flex-start;
+  }
   .say :global(.tech) {
     grid-column: 2;
     margin-top: var(--space-2);
+    /* the folded details take the colour of the refusal: no box of another colour inside it */
+    padding: var(--space-1) 0 0;
+    background: transparent;
+    border: 0;
+    border-top: var(--rule-hair) solid var(--color-err);
+    border-radius: 0;
   }
   .say--field {
-    margin-top: calc(-1 * var(--space-2));
     border-top: var(--rule-hair) solid var(--color-err);
+  }
+  .say--warning :global(.tech) {
+    border-top-color: var(--color-warn);
   }
   .say--warning {
     border-left-color: var(--color-warn);
@@ -92,5 +109,8 @@
   }
   .say--success > :global(.icon) {
     color: var(--color-ok);
+  }
+  .say--success :global(.tech) {
+    border-top-color: var(--color-ok);
   }
 </style>
