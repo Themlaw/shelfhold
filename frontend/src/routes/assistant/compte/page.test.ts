@@ -28,7 +28,7 @@ describe('Assistant : compte', () => {
     server.use(http.get(`${BASE}/api/v1/me`, () => me('admin')));
     render(Page);
     expect(await screen.findByText('Connecté en tant que alice.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Votre compte' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Bonjour alice/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Continuer vers la mise en route' })).toHaveAttribute('href', '/mise-en-route');
   });
 

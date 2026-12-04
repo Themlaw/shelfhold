@@ -14,6 +14,8 @@ export interface StepMeta {
   href: string | null; // null: the step is made on the page itself
   icon: IconName;
   titleKey: MessageKey;
+  /** the step asked as a question, on the card of the next step */
+  askKey?: MessageKey;
   whyKey: MessageKey;
   buttonKey: MessageKey | null;
   /** a step that can be answered without doing it ("I read in Shelfhold") */
@@ -28,6 +30,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'antenna',
     titleKey: 'setup.step.sources.title',
     whyKey: 'setup.step.sources.why',
+    askKey: 'setup.step.sources.ask',
     buttonKey: 'setup.step.sources.button'
   },
   {
@@ -35,6 +38,7 @@ export const STEPS: readonly StepMeta[] = [
     href: '/reglages/destinations/ajouter',
     icon: 'send',
     titleKey: 'setup.step.readers.title',
+    askKey: 'setup.step.readers.ask',
     whyKey: 'setup.step.readers.why',
     buttonKey: 'setup.step.readers.button',
     chooseKey: 'setup.step.readers.choose'
@@ -45,6 +49,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'books',
     titleKey: 'setup.step.shelves.title',
     whyKey: 'setup.step.shelves.why',
+    askKey: 'setup.step.shelves.ask',
     buttonKey: 'setup.step.shelves.button'
   },
   {
@@ -53,6 +58,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'device',
     titleKey: 'setup.step.devices.title',
     whyKey: 'setup.step.devices.why',
+    askKey: 'setup.step.devices.ask',
     buttonKey: 'setup.step.devices.button'
   },
   {
@@ -61,6 +67,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'users',
     titleKey: 'setup.step.profiles.title',
     whyKey: 'setup.step.profiles.why',
+    askKey: 'setup.step.profiles.ask',
     buttonKey: 'setup.step.profiles.button'
   },
   {
@@ -69,6 +76,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'drive',
     titleKey: 'setup.step.backup.title',
     whyKey: 'setup.step.backup.why',
+    askKey: 'setup.step.backup.ask',
     buttonKey: 'setup.step.backup.button'
   },
   {
@@ -77,6 +85,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'key',
     titleKey: 'setup.step.keyring.title',
     whyKey: 'setup.step.keyring.why',
+    askKey: 'setup.step.keyring.ask',
     buttonKey: 'setup.step.keyring.button'
   },
   {
@@ -85,6 +94,7 @@ export const STEPS: readonly StepMeta[] = [
     icon: 'stamp',
     titleKey: 'setup.step.jurisdiction.title',
     whyKey: 'setup.step.jurisdiction.why',
+    askKey: 'setup.step.jurisdiction.ask',
     buttonKey: 'setup.step.jurisdiction.button'
   }
 ];

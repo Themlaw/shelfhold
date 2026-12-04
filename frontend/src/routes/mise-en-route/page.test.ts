@@ -82,7 +82,8 @@ describe('Mise en route', () => {
     server.use(serve(answer()));
     render(Page);
     await screen.findByText(/Il reste \d+ étape/);
-    expect(screen.getByText(/Rien n’est obligatoire sauf le compte/)).toBeInTheDocument();
+    // the sentence stands under the title and at the foot of the summary
+    expect(screen.getAllByText(/Rien n’est obligatoire sauf le compte/).length).toBeGreaterThanOrEqual(1);
     expect(within(step('account')).queryByRole('button')).toBeNull();
     for (const id of IDS.slice(1)) {
       expect(within(step(id)).getByRole('button', { name: 'Plus tard' })).toBeInTheDocument();

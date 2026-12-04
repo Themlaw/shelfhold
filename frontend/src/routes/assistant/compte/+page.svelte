@@ -2,42 +2,33 @@
   // The first account of a new instance (EF-UX-001): the administrator account is made here, with
   // the secret the installer put in the compose or, when the compose has none, the one-time code
   // the server wrote to its log at start-up (the log of the container, never the page). One
-  // submission, and it signs in; the getting-started list follows. Otherwise the screen says who
-  // is signed in and sends whoever is not to the sign-in page.
+  // question at a time: the code or the secret, then the username, then the password; what was
+  // answered stays above, one « Modifier » away. One submission, and it signs in; the
+  // getting-started list follows. Otherwise the screen says who is signed in and sends whoever is
+  // not to the sign-in page.
   import { invalidateAll } from '$app/navigation';
   import { onDestroy, onMount } from 'svelte';
   import { firstRunStatus, makeFirstAdmin, me } from '#lib/api/index.ts';
-  import ProblemAlert from '#lib/ui/molecules/ProblemAlert.svelte';
-  import WizardSignedOut from '#lib/components/WizardSignedOut.svelte';
-  import { setUiLanguage, t, uiLanguage, type Language } from '#lib/i18n/index.ts';
+  import Ask from '#lib/ui/molecules/Ask.svelte';
+  import Say from '#lib/ui/molecules/Say.svelte';
+  import StepRule from '#lib/ui/molecules/StepRule.svelte';
+  import Trail, { type TrailItem } from '#lib/ui/molecules/Trail.svelte';
+  import { t } from '#lib/i18n/index.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import IconButton from '#lib/ui/atoms/IconButton.svelte';
+  import Icon from '#lib/ui/atoms/Icon.svelte';
   import Input from '#lib/ui/atoms/Input.svelte';
-  import Segmented, { type SegmentOption } from '#lib/ui/atoms/Segmented.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
-  import Alert from '#lib/ui/molecules/Alert.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import { advanceTo } from '#lib/wizard.ts';
 
-  // The language of this screen follows the browser (French when it says nothing else). Nobody has a
-  // profile yet to keep a choice in, so a visitor whose browser guesses wrong can switch here.
-  let lang = $state<Language>(uiLanguage());
-  function speak(next: Language): void {
-    setUiLanguage(next);
-    lang = next;
-  }
-  const LANGUAGES: readonly SegmentOption[] = [
-    { value: 'fr', label: 'Français' },
-    { value: 'en', label: 'English' }
-  ];
-  const pageTitle = $derived.by(() => {
-    void lang; // the catalogue is not reactive: the chosen language is what makes the title read again
-    return t('admin.wizard.title');
-  });
-
   // The place of this screen in the first-run journey: the account, then the getting-started list.
   const STEP = { n: 1, total: 2 };
+  // The questions of the account, in their order; the token is the secret of the compose, or the
+  // code of the logs when the compose has none.
+  type Question = 'token' | 'username' | 'password';
+  const QUESTIONS: readonly Question[] = ['token', 'username', 'password'];
 
   let name = $state<string | null>(null);
   let isAdmin = $state(false);
@@ -50,9 +41,18 @@
   let showPassword = $state(false);
   let busy = $state(false);
   let problem = $state<ProblemView | null>(null);
+  let question = $state<Question>('token');
+  /** the question the server's refusal is about: the error is drawn under its field */
+  let problemAt = $state<Question | null>(null);
+  /** the long way of the code, opened by the screen when the code is refused */
+  let helpOpen = $state(false);
   const NEXT = '/mise-en-route';
   let cancelAdvance = () => {};
   onDestroy(() => cancelAdvance());
+
+  const qIndex = $derived(QUESTIONS.indexOf(question));
+  const tokenConfigured = $derived(fresh?.tokenConfigured ?? false);
+  const tokenLabel = $derived(t(tokenConfigured ? 'admin.wizard.compte.token' : 'admin.wizard.compte.code'));
 
   // The clipboard is not there everywhere (an old browser, a page not on HTTPS): the button that
   // reads it is drawn only where it can work.
@@ -66,7 +66,8 @@
     }
   }
 
-  onMount(async () => {
+  async function read(): Promise<void> {
+    loaded = false;
     try {
       const { data } = await me({ throwOnError: true });
       name = data.username;
@@ -84,10 +85,50 @@
     } finally {
       loaded = true;
     }
+  }
+  onMount(read);
+
+  /** Move to another question: what was answered stays, the refusal of the last submission does not. */
+  function goTo(next: Question): void {
+    question = next;
+    problem = null;
+    problemAt = null;
+  }
+
+  /** Back to the question before, when there is one. */
+  function back(): void {
+    const previous = QUESTIONS[qIndex - 1];
+    if (previous) goTo(previous);
+  }
+
+  const trail = $derived.by(() => {
+    const items: TrailItem[] = [];
+    if (qIndex >= 1)
+      items.push({ id: 'token', label: tokenLabel, value: t('admin.wizard.compte.trail.received'), ok: true });
+    if (qIndex >= 2) items.push({ id: 'username', label: t('admin.wizard.compte.username'), value: username });
+    return items;
   });
 
-  async function createAccount(event: SubmitEvent): Promise<void> {
+  /** The technical details of a refusal, for a report: the stable code, the status, the request. */
+  const problemDetails = $derived.by(() => {
+    if (!problem) return null;
+    const rows: { label: string; value: string }[] = [];
+    if (problem.code) rows.push({ label: t('ui.tech.code'), value: problem.code });
+    if (problem.status) rows.push({ label: t('ui.tech.status'), value: String(problem.status) });
+    if (problem.requestId) rows.push({ label: t('ui.tech.request'), value: problem.requestId });
+    return rows.length > 0 ? rows : null;
+  });
+  const problemHow = $derived(
+    problem ? [problem.cause, problem.action].filter(Boolean).join(' ') || null : null
+  );
+
+  async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (question !== 'password') {
+      const next = QUESTIONS[qIndex + 1];
+      if (next) goTo(next);
+      return;
+    }
     busy = true;
     problem = null;
     try {
@@ -106,6 +147,14 @@
       cancelAdvance = advanceTo(NEXT);
     } catch (error) {
       problem = problemView(error);
+      // a refused token is repaired at its own question, where the long way of the code is
+      problemAt = problem.code && ['setup_token_invalid', 'setup_token_not_configured'].includes(problem.code)
+        ? 'token'
+        : 'password';
+      if (problemAt === 'token') {
+        question = 'token';
+        helpOpen = true;
+      }
     } finally {
       busy = false;
     }
@@ -113,59 +162,62 @@
 </script>
 
 <svelte:head>
-  <title>{pageTitle}</title>
+  <title>{t('admin.wizard.title')}</title>
 </svelte:head>
 
-{#key lang}
-<main class="setup" lang={lang}>
-  <div class="sheet">
-    <div class="sheet__head">
-      <p class="sheet__step">{t('admin.wizard.step', { ...STEP, name: t('admin.wizard.step.compte') })}</p>
-      {#if signedOut && fresh}
-        <Segmented
-          name="language"
-          legend={t('admin.wizard.language')}
-          hideLegend
-          options={LANGUAGES}
-          value={lang}
-          onchange={(value) => speak(value as Language)}
+<main class="setup">
+  <div class="conv">
+    {#if !loaded}
+      <p class="journey">{t('admin.wizard.step', { ...STEP, name: t('admin.wizard.step.compte') })}</p>
+      <h1 class="visually-hidden">{t('admin.wizard.compte.title')}</h1>
+      <div aria-busy="true">
+        <p class="visually-hidden" role="status">{t('admin.wizard.loading')}</p>
+        <Skeleton shape="block" /><Skeleton /><Skeleton short />
+      </div>
+    {:else if signedOut && fresh}
+      {#if fresh.tokenConfigured || fresh.codeInLogs}
+        <p class="journey">{t('admin.wizard.step', { ...STEP, name: t('admin.wizard.step.compte') })}</p>
+        <StepRule
+          line={t('admin.wizard.question', { n: qIndex + 1, total: QUESTIONS.length })}
+          name={t('admin.wizard.compte.title')}
+          total={QUESTIONS.length}
+          done={qIndex}
         />
-      {/if}
-    </div>
-    <h1 class="page-title">{t('admin.wizard.compte.title')}</h1>
-    {#if signedOut && fresh}
-      <p class="lede">{t('admin.wizard.compte.intro')}</p>
-    {/if}
-    <div class="body">
-      {#if !loaded}
-        <div aria-busy="true">
-          <p class="visually-hidden" role="status">{t('admin.wizard.loading')}</p>
-          <Skeleton /><Skeleton /><Skeleton short />
-        </div>
-      {:else if signedOut && fresh}
-        {#if fresh.tokenConfigured || fresh.codeInLogs}
-          <form class="create" onsubmit={createAccount} aria-label={t('admin.wizard.compte.create')}>
-            {#if fresh.tokenConfigured}
-              <Field label={t('admin.wizard.compte.token')} required>
-                {#snippet children(control)}
-                  <div class="secret">
+        <Trail
+          items={trail}
+          listLabel={t('admin.wizard.compte.trail.label')}
+          foldLabel={t('admin.wizard.compte.trail.fold', { count: trail.length })}
+          editLabel={t('admin.wizard.compte.edit')}
+          onedit={(id) => goTo(id as Question)}
+        />
+        <Ask
+          title={t(
+            question === 'token'
+              ? tokenConfigured
+                ? 'admin.wizard.compte.q.token.title'
+                : 'admin.wizard.compte.q.code.title'
+              : question === 'username'
+                ? 'admin.wizard.compte.q.username.title'
+                : 'admin.wizard.compte.q.password.title'
+          )}
+          why={t(
+            question === 'token'
+              ? tokenConfigured
+                ? 'admin.wizard.compte.q.token.why'
+                : 'admin.wizard.compte.q.code.why'
+              : question === 'username'
+                ? 'admin.wizard.compte.q.username.why'
+                : 'admin.wizard.compte.password_help'
+          )}
+        />
+        <form class="answer" onsubmit={submit} aria-label={t('admin.wizard.compte.create')}>
+          {#if question === 'token'}
+            <Field label={tokenLabel} required>
+              {#snippet children(control)}
+                <div class="secret">
+                  {#if tokenConfigured}
                     <Input {...control} type="password" bind:value={setupToken} autocomplete="off" />
-                    {#if canPaste}
-                      <Button type="button" variant="secondary" size="sm" onclick={pasteSetupCode}>
-                        {t('admin.wizard.compte.paste')}
-                      </Button>
-                    {/if}
-                  </div>
-                {/snippet}
-              </Field>
-              <details class="disclosure">
-                <summary>{t('admin.wizard.compte.token_where')}</summary>
-                <p class="disclosure__body">{t('admin.wizard.compte.token_help')}</p>
-              </details>
-            {:else}
-              <Field label={t('admin.wizard.compte.code')} required>
-                {#snippet children(control)}
-                  <div class="secret">
+                  {:else}
                     <Input
                       {...control}
                       bind:value={setupToken}
@@ -174,25 +226,30 @@
                       spellcheck={false}
                       mono
                     />
-                    {#if canPaste}
-                      <Button type="button" variant="secondary" size="sm" onclick={pasteSetupCode}>
-                        {t('admin.wizard.compte.paste')}
-                      </Button>
-                    {/if}
-                  </div>
-                {/snippet}
-              </Field>
-              <details class="disclosure">
-                <summary>{t('admin.wizard.compte.code_where')}</summary>
-                <p class="disclosure__body">{t('admin.wizard.compte.code_help')}</p>
-              </details>
+                  {/if}
+                  {#if canPaste}
+                    <Button type="button" variant="secondary" size="sm" onclick={pasteSetupCode}>
+                      {t('admin.wizard.compte.paste')}
+                    </Button>
+                  {/if}
+                </div>
+              {/snippet}
+            </Field>
+            <details class="aside" open={helpOpen}>
+              <summary><Icon name="down" size="sm" />{t(tokenConfigured ? 'admin.wizard.compte.token_where' : 'admin.wizard.compte.code_where')}</summary>
+              <p class="aside__body">{t(tokenConfigured ? 'admin.wizard.compte.token_help' : 'admin.wizard.compte.code_help')}</p>
+            </details>
+            {#if problem && problemAt === 'token'}
+              <Say what={problem.title} how={problemHow} details={problemDetails} field />
             {/if}
-            <Field label={t('admin.wizard.compte.username')} required>
+          {:else if question === 'username'}
+            <Field label={t('admin.wizard.compte.username')} hint={t('admin.wizard.compte.q.username.hint')} required>
               {#snippet children(control)}
                 <Input {...control} bind:value={username} maxlength={128} autocomplete="username" />
               {/snippet}
             </Field>
-            <Field label={t('admin.wizard.compte.password')} hint={t('admin.wizard.compte.password_help')} required>
+          {:else}
+            <Field label={t('admin.wizard.compte.password')} required>
               {#snippet children(control)}
                 <div class="secret">
                   <Input
@@ -211,74 +268,106 @@
                 </div>
               {/snippet}
             </Field>
-            {#if problem}
-              <ProblemAlert {problem} />
+            {#if problem && problemAt === 'password'}
+              <Say what={problem.title} how={problemHow} details={problemDetails} field />
             {/if}
-            <Button type="submit" variant="primary" size="lg" block loading={busy}>{t('admin.wizard.compte.submit')}</Button>
-          </form>
-        {:else}
-          <div role="alert">
-            <Alert tone="warning" title={t('admin.wizard.compte.no_code_title')}>
-              <p>{t('admin.wizard.compte.no_code')}</p>
-            </Alert>
+          {/if}
+          <div class="go">
+            {#if qIndex > 0}
+              <button class="go__back" type="button" onclick={back}>
+                <Icon name="left" size="sm" />{t('admin.wizard.compte.back')}
+              </button>
+            {/if}
+            <div class="go__main">
+              <Button type="submit" variant="primary" size="lg" loading={busy}>
+                {t(question === 'password' ? 'admin.wizard.compte.submit' : 'admin.wizard.compte.continue_q')}
+              </Button>
+            </div>
           </div>
-        {/if}
-      {:else if signedOut}
-        <WizardSignedOut />
-      {:else if name !== null}
-        <Alert tone="success" title={t('admin.wizard.compte.signed_in', { name })} live="polite" />
-        {#if isAdmin}
-          <div class="btn-row">
-            <Button href={NEXT} variant="primary" iconEnd="right">{t('admin.wizard.compte.continue')}</Button>
+        </form>
+      {:else}
+        <Ask title={t('admin.wizard.compte.no_code_title')} why={t('admin.wizard.compte.no_code_why')} />
+        <Say
+          tone="warning"
+          what={t('admin.wizard.compte.no_code_what')}
+          how={t('admin.wizard.compte.no_code_how')}
+          live="polite"
+        />
+        <div class="answer">
+          <details class="aside">
+            <summary><Icon name="down" size="sm" />{t('admin.wizard.compte.no_code_ways')}</summary>
+            <p class="aside__body">{t('admin.wizard.compte.no_code')}</p>
+          </details>
+          <div class="go go--start">
+            <div class="go__main">
+              <Button variant="primary" size="lg" icon="refresh" onclick={read}>
+                {t('admin.wizard.compte.check_again')}
+              </Button>
+            </div>
           </div>
-        {:else}
-          <div role="alert">
-            <Alert tone="warning" title={t('admin.wizard.compte.not_admin_title')}>
-              <p>{t('admin.wizard.compte.not_admin')}</p>
-            </Alert>
-          </div>
-        {/if}
+        </div>
       {/if}
-    </div>
+    {:else if signedOut}
+      <Ask title={t('admin.wizard.compte.signed_out_title')} why={t('admin.wizard.signed_out')} />
+      <div class="go go--start">
+        <div class="go__main">
+          <Button href="/login" variant="primary" size="lg" icon="key" data-sveltekit-reload>
+            {t('admin.wizard.login')}
+          </Button>
+        </div>
+      </div>
+    {:else if name !== null}
+      <Ask title={t('admin.wizard.compte.welcome_title', { name })} />
+      <Say
+        tone="success"
+        what={t('admin.wizard.compte.signed_in', { name })}
+        how={t('admin.wizard.compte.welcome_how')}
+        live="polite"
+      />
+      {#if isAdmin}
+        <div class="go go--start">
+          <div class="go__main">
+            <Button href={NEXT} variant="primary" size="lg" iconEnd="right">
+              {t('admin.wizard.compte.continue')}
+            </Button>
+          </div>
+        </div>
+      {:else}
+        <Say tone="warning" what={t('admin.wizard.compte.not_admin')} live="assertive" />
+        <div class="go go--start">
+          <div class="go__main">
+            <Button href="/" variant="primary" size="lg" iconEnd="right">
+              {t('admin.wizard.compte.go_library')}
+            </Button>
+            <Button href="/login" variant="ghost" data-sveltekit-reload>
+              {t('admin.wizard.compte.change_account')}
+            </Button>
+          </div>
+        </div>
+      {/if}
+    {/if}
   </div>
 </main>
-{/key}
 
 <style>
-  /* A lone sheet laid on the paper: narrow, centred, the step of the journey at its head. */
+  /* A lone column on the paper: the question in large serif, the answer just under it. */
   .setup {
     display: grid;
     justify-items: center;
   }
-  .sheet {
-    width: min(100%, 27rem);
-    padding: var(--space-5) var(--space-5) var(--space-7);
-    background: var(--color-surface);
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-2);
+  .conv {
+    width: min(100%, 40rem);
+    display: grid;
+    gap: var(--space-5);
   }
-  .sheet__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    margin-bottom: var(--space-5);
-  }
-  .sheet__step {
+  .journey {
     margin: 0;
     font: italic var(--step--1) / var(--leading-ui) var(--font-text);
     color: var(--color-muted);
   }
-  .body {
+  .answer {
     display: grid;
-    gap: var(--space-5);
-    margin-top: var(--space-5);
-  }
-  .create {
-    display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
   /* the control and the small button that acts on it sit on one line */
   .secret {
@@ -290,20 +379,95 @@
     flex: 1;
     min-width: 0;
   }
-  /* the long way of the code, folded until asked for */
-  .disclosure {
-    padding: var(--space-1) var(--space-3);
-    background: var(--color-surface-2);
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-sm);
-    font-size: var(--step--1);
+  /* the long way of the code, folded until asked for (and opened by the screen when it is refused) */
+  .aside {
+    border-top: var(--rule-hair) solid var(--color-rule);
+    padding-top: var(--space-2);
   }
-  .disclosure summary {
-    font-weight: 500;
+  .aside summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--target);
+    cursor: pointer;
     color: var(--color-accent-text);
+    font-weight: 500;
   }
-  .disclosure__body {
-    margin: 0 0 var(--space-2);
+  .aside summary :global(.icon) {
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+  .aside[open] summary :global(.icon) {
+    transform: rotate(180deg);
+  }
+  .aside summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .aside__body {
+    margin: 0 0 var(--space-3);
+    max-width: var(--measure);
     color: var(--color-muted);
+  }
+  .aside__body :global(code) {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    background: var(--color-surface-2);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-xs);
+  }
+  /* the foot of a question: the way back, then the one gesture that goes on */
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: var(--rule-hair) solid var(--color-ink);
+  }
+  .go__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--target);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  .go__back:hover {
+    color: var(--color-ink);
+  }
+  .go__back:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .go__main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    margin-left: auto;
+  }
+  .go--start {
+    justify-content: flex-start;
+  }
+  .go--start .go__main {
+    margin-left: 0;
+  }
+  @media (max-width: 40rem) {
+    .go {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+    .go__main {
+      margin-left: 0;
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+    .go__back {
+      justify-content: center;
+    }
   }
 </style>
