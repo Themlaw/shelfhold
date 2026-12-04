@@ -246,6 +246,8 @@ describe('Kavita connection', () => {
     await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
     await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
     await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
+    // the rights question says the warning of the catalog: an administrator account is required
+    expect(screen.getByText(/Compte administrateur requis/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
     expect(await screen.findByText('Cochez cette case pour continuer.')).toBeInTheDocument();
     expect(screen.getByText(/Shelfhold ne connecte pas Kavita sans cette confirmation/)).toBeInTheDocument();
