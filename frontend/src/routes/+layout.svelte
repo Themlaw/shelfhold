@@ -189,7 +189,7 @@
   <!-- a child's screens end with her books, not with the type and the licence: the source stays
        offered on the sign-in page and in `/api/v1/about` (ENF-LEG-012). Before anybody has signed
        in, the colophon says no name (EF-UX-005) -->
-  {#if role !== 'child'}<Colophon sourceUrl={data.sourceUrl} named={!data.signedOut} />{/if}
+  {#if role !== 'child'}<Colophon sourceUrl={data.sourceUrl} named={data.user !== null} />{/if}
 </div>
 {#if tabs.length > 0}
   <MobileTabBar

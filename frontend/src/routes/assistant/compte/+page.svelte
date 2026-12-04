@@ -424,18 +424,21 @@
   .secret-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     column-gap: var(--space-2);
     row-gap: var(--space-2);
   }
+  /* the control takes the first column, its button the second; the refusal under them keeps to
+     the first column, so it is exactly as wide as the field */
   .secret {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+    display: contents;
   }
   .secret :global(.input) {
-    flex: 1;
+    grid-column: 1;
     min-width: 0;
+  }
+  .secret-row > :global(:not(.secret)) {
+    grid-column: 1;
   }
   /* the long way of the code, folded until asked for (and opened by the screen when it is refused) */
   .aside {
