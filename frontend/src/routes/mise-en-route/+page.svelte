@@ -10,7 +10,7 @@
   import { clearStepChoice, gettingStarted, setStepChoice, toShelveList } from '#lib/api/index.ts';
   import type { GettingStartedOut } from '#lib/api/types.gen.ts';
   import QuickSetup from '#lib/components/QuickSetup.svelte';
-  import { isSettled, stepViews, type StepId, type StepView } from '#lib/gettingStarted.ts';
+  import { isSettled, journeyCount, journeySteps, stepViews, type StepId, type StepView } from '#lib/gettingStarted.ts';
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -19,7 +19,7 @@
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
-  import JourneySummary, { type SummaryStep } from '#lib/ui/organisms/JourneySummary.svelte';
+  import JourneySummary from '#lib/ui/organisms/JourneySummary.svelte';
 
   const QUICK: readonly StepId[] = ['shelves', 'keyring', 'jurisdiction'];
 
@@ -60,41 +60,9 @@
   const next = $derived(steps.find((step) => step.state === 'todo') ?? null);
   const rest = $derived(steps.filter((step) => step !== next));
 
-  /** The state of a step as the summary tells it: the word, and `current` for the one in hand. */
-  function summaryState(step: StepView): SummaryStep['state'] {
-    if (step === next) return 'current';
-    return step.state;
-  }
-  function stateLabel(state: SummaryStep['state']): string {
-    return t(
-      state === 'current'
-        ? 'setup.state.current'
-        : state === 'chosen'
-          ? 'setup.state.chosen'
-          : state === 'later'
-            ? 'setup.state.later'
-            : state === 'done'
-              ? 'setup.state.done'
-              : 'setup.state.todo'
-    );
-  }
-  const summarySteps = $derived(
-    steps.map((step) => ({
-      id: step.id,
-      title: t(step.titleKey),
-      state: summaryState(step),
-      stateLabel: stateLabel(summaryState(step)),
-      href: step.href
-    }))
-  );
-  const settledCount = $derived(steps.filter((step) => isSettled(step.state)).length);
-  const laterCount = $derived(steps.filter((step) => step.state === 'later').length);
+  const summarySteps = $derived(answer ? journeySteps(answer, next?.id ?? null) : []);
   /** « 8 réglées sur 9, 1 remise à plus tard »: a step set aside is never counted as done. */
-  const countLine = $derived(
-    laterCount > 0
-      ? `${t('setup.summary.count', { done: settledCount, total: steps.length })}, ${t('setup.summary.later', { count: laterCount })}`
-      : t('setup.summary.count', { done: settledCount, total: steps.length })
-  );
+  const countLine = $derived(journeyCount(summarySteps));
 
   /** The administrator's own answer for a step: set it aside, say that one reads in Shelfhold,
    * or bring it back. Only how the step is shown changes; the instance does nothing new. */
@@ -119,7 +87,15 @@
   /** The word the state mark of a row says to a screen reader: the mark alone says nothing to
    * the eye either way, and the summary next to the list already tells the state in full. */
   function markText(step: StepView): string {
-    return stateLabel(step.state);
+    return t(
+      step.state === 'chosen'
+        ? 'setup.state.chosen'
+        : step.state === 'later'
+          ? 'setup.state.later'
+          : step.state === 'done'
+            ? 'setup.state.done'
+            : 'setup.state.todo'
+    );
   }
   /** The round state icon of a row: a check for what is settled, a clock for what waits aside. */
   function stateIcon(step: StepView): 'check' | 'clock' | null {

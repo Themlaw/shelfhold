@@ -151,18 +151,26 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Mise en route', level: 1 })).toBeVisible();
   await page.goto('/reglages/destinations/ajouter?kind=kavita');
   await expect(page.getByRole('heading', { name: 'Kavita', exact: true, level: 2 })).toBeVisible();
+  // the connection is a conversation: the way appears once the address holds (no click to move
+  // forward), the account once the way is answered, the admin-rights question once it holds
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');
   // the key is the recommended way; this journey uses the account, the second one
-  await page.getByRole('radio', { name: /Avec un compte et son mot de passe/ }).check();
+  await run.click(
+    page.getByRole('radio', { name: /^J'ai un compte et son mot de passe/ }),
+    'choose the account and its password',
+    'decision'
+  );
   await page.getByLabel("Nom d'utilisateur Kavita").fill(KAVITA_USER);
   await page.getByLabel('Mot de passe Kavita').fill(KAVITA_PASSWORD);
   // the simulated Kavita sees the whole volume at the same path: the map the administrator gives
   await page.getByLabel('Chemins des dossiers (avancé)').fill('/library=/library');
-  await run.click(page.getByLabel("J'ai compris", { exact: false }), 'accept the admin key', 'decision');
+  await run.click(page.getByLabel(/j'ai compris/), 'accept the admin key', 'decision');
   await run.click(page.getByRole('button', { name: 'Connecter Kavita' }), 'connect Kavita', 'decision');
-  // once connected, the screen opens the sheet of the new reader, where the shelf linked to it is
-  // chosen: the instance already holds its proposed shelves, "Livres" is offered in the folder
-  // "Livres", and one click links it (`shelf create --target --subpath`, the shelf kept as it is)
+  // once connected, the screen shows what the server knows (the address, the account, when the key
+  // expires), then opens the sheet of the new reader by itself: no gesture, none counted. There the
+  // shelf linked to it is chosen: the instance already holds its proposed shelves, "Livres" is
+  // offered in the folder "Livres", and one click links it (`shelf create --target --subpath`, the
+  // shelf kept as it is)
   await expect(page).toHaveURL(/\/reglages\/destinations\/(?!ajouter)[^/?]+$/);
   await run.click(
     page.getByRole('button', { name: 'Lier cette étagère' }),

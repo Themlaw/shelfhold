@@ -24,6 +24,9 @@ const previewOut = (over: Record<string, unknown> = {}) => ({
   roots: [],
   ...over
 });
+/** the figures of the calm summary: how many series, how many files */
+const figure = (label: 'séries' | 'fichiers'): string =>
+  (screen.getByText(label).previousElementSibling?.textContent ?? '') as string;
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
@@ -65,8 +68,11 @@ describe('Réglages : adoption', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Voir ce qui serait adopté' }));
-    expect(await screen.findByText('2 séries et 5 fichiers seraient adoptés.')).toBeInTheDocument();
+    expect(await screen.findByText('Regarder ce que contient ce Kavita ?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Voir ce qui serait adopté' }));
+    expect(await screen.findByText('Voici ce qui serait adopté. On y va ?')).toBeInTheDocument();
+    expect(figure('séries')).toBe('2');
+    expect(figure('fichiers')).toBe('5');
     const section = screen.getByRole('heading', { name: '3 fichiers à vérifier' }).closest('section')!;
     expect(within(section).getByText('Serie/Serie - Ch.2.cbz')).toBeInTheDocument();
     expect(within(section).getByText(/image trop grande/)).toBeInTheDocument();
@@ -75,6 +81,8 @@ describe('Réglages : adoption', () => {
     expect(within(section).getByText(/jamais touchés/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Adopter cette bibliothèque' }));
     expect(await screen.findByText('5 fichiers adoptés.')).toBeInTheDocument();
+    expect(screen.getByText('La bibliothèque est liée.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Revenir à la mise en route' })).toHaveAttribute('href', '/mise-en-route');
     expect(confirmed).toEqual({
       destination_id: 'D1',
       fingerprint: 'f'.repeat(64),
@@ -108,34 +116,73 @@ describe('Réglages : adoption', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Voir ce qui serait adopté' }));
-    await screen.findByText('2 séries et 5 fichiers seraient adoptés.');
+    await screen.findByText('Voici ce qui serait adopté. On y va ?');
     expect(screen.queryByRole('heading', { name: /à vérifier/ })).toBeNull();
   });
 
   // req: EF-EXP-045
-  it('test_adoption_screen_without_a_destination_offers_no_action', async () => {
-    server.use(state([]));
+  it('test_adoption_screen_asks_which_kavita_when_several_are_connected_and_goes_back_to_the_choice', async () => {
+    let asked: string | null = null;
+    server.use(
+      state([
+        { id: 'D1', target_id: 'T1', adopted: false, linked: false },
+        { id: 'D2', target_id: 'T2', adopted: false, linked: false }
+      ]),
+      http.post(`${BASE}/api/v1/setup/adoption/preview`, async ({ request }) => {
+        asked = ((await request.json()) as { destination_id: string }).destination_id;
+        return HttpResponse.json(previewOut());
+      })
+    );
     render(Page);
-    expect(await screen.findByText(/Aucun Kavita n'est connecté/)).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    const user = userEvent.setup();
+    expect(await screen.findByText('Quel Kavita voulez-vous regarder ?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Voir ce qui serait adopté' }));
+    await screen.findByText('Voici ce qui serait adopté. On y va ?');
+    expect(asked).toBe('D1');
+    await user.click(screen.getByRole('button', { name: 'Revenir au choix' }));
+    expect(await screen.findByText('Quel Kavita voulez-vous regarder ?')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Destination'), 'D2');
+    await user.click(screen.getByRole('button', { name: 'Voir ce qui serait adopté' }));
+    await screen.findByText('Voici ce qui serait adopté. On y va ?');
+    expect(asked).toBe('D2');
   });
 
   // req: EF-EXP-045
-  it('test_adoption_screen_refused_to_a_member_shows_the_problem_and_nothing_else', async () => {
+  it('test_adoption_screen_without_a_destination_leads_to_the_connection_of_kavita', async () => {
+    server.use(state([]));
+    render(Page);
+    expect(await screen.findByText("Aucun Kavita n'est encore connecté.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Connecter Kavita' })).toHaveAttribute(
+      'href',
+      '/reglages/destinations/ajouter?kind=kavita'
+    );
+    expect(screen.queryByRole('button', { name: 'Voir ce qui serait adopté' })).toBeNull();
+  });
+
+  // req: EF-EXP-045
+  it('test_adoption_screen_refused_to_a_member_shows_the_problem_and_the_gesture_that_repairs', async () => {
+    let attempts = 0;
     server.use(
       state(),
-      http.post(`${BASE}/api/v1/setup/adoption/preview`, () =>
-        HttpResponse.json(
-          { type: '/api/v1/problems/forbidden', title: 'Refusé.', status: 403, code: 'forbidden' },
-          { status: 403 }
-        )
-      )
+      http.post(`${BASE}/api/v1/setup/adoption/preview`, () => {
+        attempts += 1;
+        return attempts === 1
+          ? HttpResponse.json(
+              { type: '/api/v1/problems/forbidden', title: 'Refusé.', status: 403, code: 'forbidden' },
+              { status: 403 }
+            )
+          : HttpResponse.json(previewOut());
+      })
     );
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Voir ce qui serait adopté' }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refusé.');
     expect(screen.queryByRole('button', { name: 'Adopter cette bibliothèque' })).toBeNull();
+    // the repair gesture sits in the refusal; the main button stays for whoever prefers it
+    await user.click(screen.getAllByRole('button', { name: 'Voir ce qui serait adopté' }).at(-1)!);
+    expect(await screen.findByText('Voici ce qui serait adopté. On y va ?')).toBeInTheDocument();
+    expect(attempts).toBe(2);
   });
 });
 
@@ -164,9 +211,11 @@ describe('Réglages : adoption, aperçu en tâche de fond', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Voir ce qui serait adopté' }));
     expect(await screen.findByText(/Lecture de la bibliothèque en cours/)).toBeInTheDocument();
+    expect(screen.getByText(/plusieurs minutes/)).toBeInTheDocument(); // it says how long it can take
     expect(
-      await screen.findByText('2 séries et 9 fichiers seraient adoptés.', {}, { timeout: 10000 })
+      await screen.findByText('Voici ce qui serait adopté. On y va ?', {}, { timeout: 10000 })
     ).toBeInTheDocument();
+    expect(figure('fichiers')).toBe('9');
     expect(polls).toBe(2);
     expect(screen.queryByText(/Lecture de la bibliothèque en cours/)).toBeNull();
   }, 20000);
