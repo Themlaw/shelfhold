@@ -41,6 +41,13 @@ input:focus-within,
   outline-offset: 2px;
 }
 
+/* ENF-A11Y-001: the title of a page takes the focus after a navigation, so that a screen reader
+   starts from what the page is about; a focus set by a script draws no frame (the outline is for
+   the keyboard, and a programmatic focus is not one). */
+h1[tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+
 h1,
 h2,
 h3,

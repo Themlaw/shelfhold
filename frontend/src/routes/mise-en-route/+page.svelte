@@ -14,7 +14,6 @@
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
-  import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Icon from '#lib/ui/atoms/Icon.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
@@ -117,13 +116,10 @@
     await load();
   }
 
-  /** The badge of a step in the list: only what is settled or set aside carries one, a step that
-   * waits carries none (it is not an alarm). */
-  function badge(step: StepView): { tone: 'success' | 'neutral'; text: string } | null {
-    if (step.state === 'done') return { tone: 'success', text: t('setup.state.done') };
-    if (step.state === 'chosen') return { tone: 'success', text: t('setup.state.chosen') };
-    if (step.state === 'later') return { tone: 'neutral', text: t('setup.state.later') };
-    return null;
+  /** The word the state mark of a row says to a screen reader: the mark alone says nothing to
+   * the eye either way, and the summary next to the list already tells the state in full. */
+  function markText(step: StepView): string {
+    return stateLabel(step.state);
   }
   /** The round state icon of a row: a check for what is settled, a clock for what waits aside. */
   function stateIcon(step: StepView): 'check' | 'clock' | null {
@@ -234,7 +230,6 @@
             <h2 class="rest-title" id="rest-title">{t('setup.rest.title')}</h2>
             <ul class="rest">
               {#each rest as step (step.id)}
-                {@const state = badge(step)}
                 {@const icon = stateIcon(step)}
                 <li
                   class="rest__item"
@@ -244,6 +239,7 @@
                 >
                   <span class="rest__state" class:has-icon={icon !== null}>
                     {#if icon}<Icon name={icon} size="sm" />{/if}
+                    <span class="visually-hidden">{markText(step)}</span>
                   </span>
                   <span class="rest__name">
                     {#if step.href}
@@ -252,7 +248,6 @@
                     {:else}
                       {t(step.titleKey)}
                     {/if}
-                    {#if state}<Badge tone={state.tone}>{state.text}</Badge>{/if}
                   </span>
                   <p class="rest__why">
                     {t(step.id === 'readers' && step.state === 'chosen' ? 'setup.step.readers.why_chosen' : step.whyKey)}

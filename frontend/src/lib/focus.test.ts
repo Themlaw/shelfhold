@@ -51,10 +51,12 @@ describe('where the focus lands', () => {
   });
 
   // req: ENF-A11Y-001
-  it('outlines the title it lands on, so that a Tab that follows starts from a place one can see', () => {
+  it('lands on the title without outlining it: a frame is drawn only for a focus made with the keyboard', () => {
     const root = screen('<h1>Accueil</h1>');
     landOnTitle(root);
-    expect(root.querySelector('h1')).toHaveAttribute('data-landed', 'true');
+    const title = root.querySelector('h1')!;
+    expect(title).toHaveFocus();
+    expect(title).not.toHaveAttribute('data-landed');
   });
 
   // req: ENF-A11Y-001

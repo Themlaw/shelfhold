@@ -30,12 +30,11 @@ beforeEach(() => vi.mocked(goto).mockClear());
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-/** Answer the three questions, one after the other, as the screen asks them. */
+/** Answer the three questions, one after the other: each one appears as soon as the answer
+ * before it holds, and the whole conversation is one submission. */
 async function fill(user: ReturnType<typeof userEvent.setup>, token = 'secret-from-compose') {
   await user.type(await screen.findByLabelText("Secret d'installation"), token);
-  await user.click(screen.getByRole('button', { name: 'Continuer' }));
   await user.type(screen.getByLabelText("Nom d'utilisateur"), 'owner');
-  await user.click(screen.getByRole('button', { name: 'Continuer' }));
   await user.type(screen.getByLabelText('Mot de passe'), 'correct horse battery staple');
 }
 
@@ -73,9 +72,17 @@ describe('Assistant : le premier compte', () => {
     await screen.findByLabelText("Secret d'installation");
     expect(screen.queryByLabelText("Nom d'utilisateur")).toBeNull();
     expect(screen.queryByLabelText('Mot de passe')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
     expect(screen.getByText('Question 1 sur 3')).toBeInTheDocument();
     await user.type(screen.getByLabelText("Secret d'installation"), 'secret-from-compose');
-    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    // the next question appears by itself, without a click; the answer stays in hand, and the
+    // only button of the conversation waits for the last question
+    expect(screen.getByLabelText("Nom d'utilisateur")).toBeInTheDocument();
+    expect(screen.queryByText('Reçu')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
+    // Enter moves to the question that appeared (it never submits early: nothing was sent)
+    await user.keyboard('{Enter}');
+    expect(screen.getByLabelText("Nom d'utilisateur")).toHaveFocus();
     // the secret stays above, one « Modifier » away from its question (twice in the page: the
     // wide recap and the one folded for a phone)
     expect(screen.getByText('Question 2 sur 3')).toBeInTheDocument();
@@ -133,7 +140,12 @@ describe('Assistant : le premier compte', () => {
     // the refusal lands under the field it is about, and the screen goes back to its question
     expect(await screen.findByRole('alert')).toHaveTextContent("Le secret d'installation est incorrect.");
     expect(screen.getByLabelText("Secret d'installation")).toHaveValue('nope');
-    expect(screen.queryByLabelText('Mot de passe')).toBeNull();
+    expect(screen.getByText('Question 1 sur 3')).toBeInTheDocument();
+    // the long way of the secret is opened (the repair gesture), and the answers already given
+    // stay: once the secret is repaired, the account is made again with one submission
+    expect(screen.getByText(/SHELFHOLD_SETUP_TOKEN/)).toBeVisible();
+    expect(screen.getByLabelText("Nom d'utilisateur")).toHaveValue('owner');
+    expect(screen.getByLabelText('Mot de passe')).toHaveValue('correct horse battery staple');
     await new Promise((resolve) => setTimeout(resolve, 1800));
     expect(goto).not.toHaveBeenCalled();
   });
@@ -158,9 +170,7 @@ describe('Assistant : le premier compte', () => {
     expect(screen.queryByLabelText("Secret d'installation")).toBeNull();
     expect(screen.queryByText(/SHELFHOLD_SETUP_TOKEN/)).toBeNull();
     await user.type(screen.getByLabelText("Code d’installation"), 'CodeFromTheLogs0123');
-    await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.type(screen.getByLabelText("Nom d'utilisateur"), 'owner');
-    await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.type(screen.getByLabelText('Mot de passe'), 'correct horse battery staple');
     await user.click(screen.getByRole('button', { name: 'Créer le compte' }));
     expect(await screen.findByText('Connecté en tant que owner.')).toBeInTheDocument();

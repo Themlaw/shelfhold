@@ -225,8 +225,8 @@ describe('table of contents by role (EF-UX-005)', () => {
     const title = screen.getByRole('heading', { level: 1 });
     const to = (path: string) => ({ url: new URL(path, 'http://x.test') });
     for (const hook of hooks) hook({ type: 'enter', from: null, to: to('/') });
-    expect(title).toHaveFocus(); // the first load too (after the reader, a full load): the title, outlined
-    expect(title).toHaveAttribute('data-landed', 'true');
+    expect(title).toHaveFocus(); // the first load too (after the reader, a full load): the title
+    expect(title).not.toHaveAttribute('data-landed'); // no frame: the outline is for the keyboard only
     title.blur();
     for (const hook of hooks) hook({ type: 'link', from: to('/chercher'), to: to('/chercher?q=a') });
     expect(title).not.toHaveFocus(); // the same page

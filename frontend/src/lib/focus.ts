@@ -17,24 +17,25 @@ export function land(target: HTMLElement, outline = false): void {
 /** The title the focus goes to in `root`, else `root` itself. */
 export const titleOf = (root: HTMLElement): HTMLElement => root.querySelector<HTMLElement>('h1') ?? root;
 
-/** After a navigation: the focus goes to the first title of `root`, outlined (a focus set by a script is
- * not always reported as a visible one, and a Tab that starts from nowhere is lost); a page that draws its title once
- * its data came is waited for (a short while), then `root` takes the focus. Returns what stops the wait. */
+/** After a navigation: the focus goes to the first title of `root` (a page that draws its title
+ * once its data came is waited for, a short while, then `root` takes the focus). The frame is
+ * drawn only for a focus made with the keyboard (`:focus-visible`): a title that takes a
+ * script-made focus shows no outline. Returns what stops the wait. */
 export function landOnTitle(root: HTMLElement, wait = 1500): () => void {
   const found = root.querySelector<HTMLElement>('h1');
   if (found) {
-    land(found, true);
+    land(found);
     return () => {};
   }
   const observer = new MutationObserver(() => {
     const title = root.querySelector<HTMLElement>('h1');
     if (!title) return;
     stop();
-    land(title, true);
+    land(title);
   });
   const timer = setTimeout(() => {
     stop();
-    land(root, true);
+    land(root);
   }, wait);
   function stop(): void {
     observer.disconnect();

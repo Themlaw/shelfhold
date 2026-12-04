@@ -11,8 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // host, then runs this file with `playwright.image.config.ts`.
 //
 // ENF-UX-001: "first 10 minutes" — a new installation to the first Gutenberg book listed by Kavita
-// in at most 10 minutes (BUDGET_S) and at most 8 actions (BUDGET_ACTIONS: the account is now
-// asked one question at a time, which adds the two « Continuer » of its journey).
+// in at most 10 minutes (BUDGET_S) and at most 6 actions (BUDGET_ACTIONS).
 //
 // What an action is (decision M3, L57 "définition d'une action"): one gesture of the person on a
 // control that is not a text field — a click on a button, a link or a checkbox, a submission.
@@ -43,7 +42,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // refuses to run in the CI: see `e2e/README.md`.
 
 const BUDGET_S = 600;
-const BUDGET_ACTIONS = 8;
+const BUDGET_ACTIONS = 6;
 const ADMIN = { username: 'admin', password: 'synthetic-admin-password-1' };
 // the value of SHELFHOLD_SETUP_TOKEN in `e2e/m3.yaml`
 const SETUP_TOKEN = 'synthetic-setup-token-0123456789abcdef';
@@ -137,13 +136,12 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.goto('/');
   await expect(page).toHaveURL(/\/assistant\/compte$/);
   // the account is asked one question at a time: the secret of the compose, then the username,
-  // then the password, each answer kept above the next question
+  // then the password; each question appears as soon as the answer before it holds, and the
+  // answers stay above — one submission, no click between the questions
   await expect(page.getByRole('heading', { name: /secret d’installation/, level: 1 })).toBeVisible();
   await page.getByLabel("Secret d'installation").fill(SETUP_TOKEN); // read in the compose file (no code is asked for)
-  await run.click(page.getByRole('button', { name: 'Continuer' }), 'answer the secret, go to the username', 'decision');
   await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
-  await run.click(page.getByRole('button', { name: 'Continuer' }), 'answer the username, go to the password', 'decision');
-  await page.getByLabel('Mot de passe').fill(ADMIN.password);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
   await run.click(page.getByRole('button', { name: 'Créer le compte' }), 'create the account (signs in)', 'decision');
   await expect(page.getByText(`Connecté en tant que ${ADMIN.username}.`)).toBeVisible();
 
