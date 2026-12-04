@@ -11,6 +11,8 @@
   import { wizardAdoptionConfirm, wizardState } from '#lib/api/index.ts';
   import { previewAdoption } from '#lib/adoption.ts';
   import type { WizardDestinationOut, WizardPreviewOut } from '#lib/api/types.gen.ts';
+  import { listTargets } from '#lib/admin/api.ts';
+  import { targetLabel, type TargetRow } from '#lib/admin/readers.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Icon from '#lib/ui/atoms/Icon.svelte';
   import Select from '#lib/ui/atoms/Select.svelte';
@@ -27,6 +29,7 @@
   import { needsReauth, needsSession, problemOf } from '#lib/triage.ts';
 
   let destinations = $state<WizardDestinationOut[]>([]);
+  let readers = $state<Record<string, TargetRow>>({});
   let destination = $state('');
   let loaded = $state(false);
   let preview = $state<WizardPreviewOut | null>(null);
@@ -78,7 +81,21 @@
       destinations = data.destinations;
       destination = destinations[0]?.id ?? '';
       loaded = true;
+      // the selector never shows a raw id: the name of the reader when the server has it (a
+      // failure of this call only costs the names, the page works all the same)
+      try {
+        const rows = await listTargets();
+        readers = Object.fromEntries(rows.items.map((row) => [row.id, row]));
+      } catch {
+        readers = {};
+      }
     });
+
+  /** The name a person gave their reader, or its kind, never a raw id. */
+  const labelOf = (item: WizardDestinationOut): string => {
+    const row = readers[item.target_id];
+    return row ? targetLabel(row) : item.id;
+  };
 
   onMount(load);
 
@@ -152,7 +169,7 @@
       {:else if destinations.length === 0}
         <!-- no Kavita to adopt from: the way out is to connect one first -->
         <Ask level={2} title={t('adoption.empty.title')} why={t('adoption.empty.why')} />
-        <div class="go">
+        <div class="go go--start">
           <div class="go__main">
             <Button href="/reglages/destinations/ajouter?kind=kavita" variant="primary" size="lg" iconEnd="right">
               {t('adoption.empty.connect')}
@@ -192,6 +209,13 @@
               : t('adoption.q.one.title')}
           why={preview ? null : t('adoption.explain')}
         />
+        {#if !preview}
+          <!-- how each file is examined: the technical words live folded, the main text stays plain -->
+          <details class="aside">
+            <summary><Icon name="down" size="sm" />{t('adoption.exam_title')}</summary>
+            <p class="aside__body">{t('adoption.exam_help')}</p>
+          </details>
+        {/if}
         {#if destinations.length > 1}
           <div class="answer">
             <Field label={t('adoption.destination')}>
@@ -200,7 +224,7 @@
                   {...control}
                   bind:value={destination}
                   onchange={() => (preview = null)}
-                  options={destinations.map((item) => ({ value: item.id, label: item.id }))}
+                  options={destinations.map((item) => ({ value: item.id, label: labelOf(item) }))}
                 />
               {/snippet}
             </Field>
@@ -237,7 +261,7 @@
         {#if problem}
           <Say what={problem.title} how={[problem.cause, problem.action].filter(Boolean).join(' ') || null} details={problemDetails(problem)}>
             {#snippet fix()}
-              <Button size="sm" icon="refresh" onclick={() => (preview ? adopt() : look())}>
+              <Button size="sm" variant="ghost" icon="refresh" onclick={() => (preview ? adopt() : look())}>
                 {t(preview ? 'adoption.adopt' : 'adoption.preview')}
               </Button>
             {/snippet}
@@ -249,17 +273,21 @@
               {t('adoption.back')}
             </Button>
           {/if}
-          <div class="go__main">
-            {#if preview}
-              <Button variant="primary" size="lg" icon="inbox" loading={busy} onclick={adopt}>
-                {t('adoption.adopt')}
-              </Button>
-            {:else}
-              <Button variant="primary" size="lg" icon="eye" loading={busy} onclick={look}>
-                {t('adoption.preview')}
-              </Button>
-            {/if}
-          </div>
+          <!-- while a refusal is said, its own gesture is the only one: the button of the foot
+               never repeats it -->
+          {#if !problem}
+            <div class="go__main">
+              {#if preview}
+                <Button variant="primary" size="lg" icon="inbox" loading={busy} onclick={adopt}>
+                  {t('adoption.adopt')}
+                </Button>
+              {:else}
+                <Button variant="primary" size="lg" icon="eye" loading={busy} onclick={look}>
+                  {t('adoption.preview')}
+                </Button>
+              {/if}
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
@@ -316,9 +344,8 @@
     font-size: var(--step--1);
   }
   /* the formats this release does not examine, folded: the words of the formats never sit in the
-     main text */
+     main text; no rule of its own inside the summary, which already carries one */
   .aside {
-    border-top: var(--rule-hair) solid var(--color-rule);
     padding-top: var(--space-2);
   }
   .aside summary {

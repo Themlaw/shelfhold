@@ -150,7 +150,7 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await expect(page).toHaveURL(/\/mise-en-route$/);
   await expect(page.getByRole('heading', { name: 'Mise en route', level: 1 })).toBeVisible();
   await page.goto('/reglages/destinations/ajouter?kind=kavita');
-  await expect(page.getByRole('heading', { name: 'Kavita', exact: true, level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Quelle est l'adresse de Kavita ?", level: 2 })).toBeVisible();
   // the connection is a conversation: the way appears once the address holds (no click to move
   // forward), the account once the way is answered, the admin-rights question once it holds
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');

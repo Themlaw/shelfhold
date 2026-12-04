@@ -47,6 +47,7 @@
     mode = 'connect',
     targetId = null,
     knownUrl = null,
+    askLevel = 1,
     onconnected,
     onrotated,
     onsignedout
@@ -59,6 +60,9 @@
     targetId?: string | null;
     /** rotate: where Kavita already is, for the « Ouvrir Kavita » of the recipe */
     knownUrl?: string | null;
+    /** the level of the question titles: 1 on a screen of their own, 2 under the title of a
+     * settings page, 3 under the section title of a sheet */
+    askLevel?: 1 | 2 | 3;
     /** the server accepted: the id of the new destination server (the screen moves on by itself) */
     onconnected?: (id: string) => void;
     /** rotate: the server accepted, the key was renewed */
@@ -111,8 +115,14 @@
   const currentIndex = $derived(QUESTIONS.indexOf(current));
   /** the questions drawn: the one in hand, then those the answers have revealed */
   const visible = $derived(QUESTIONS.slice(currentIndex, revealed));
+  /** the gesture that sends is drawn only once every answer holds, the secret included: an empty
+   * key or password never has a button to send (the renewal counts its questions the same way) */
+  const ready = $derived(revealed === QUESTIONS.length && secretHolds);
   /** the form has been sent: the pasted key is never kept, so the recap says nothing about it */
   const sent = $derived(busy || connected !== null);
+  /** the level of a question title: the one in hand, then the ones after it one level lower */
+  const askAt = (question: Question): 1 | 2 | 3 =>
+    current === question ? askLevel : (Math.min(askLevel + 1, 3) as 2 | 3);
   /** the field of the secret, which depends on the way the person chose */
   const secretFieldId = $derived(
     way === 'key' ? 'kavita-key' : mode === 'rotate' ? 'kavita-password' : 'kavita-username'
@@ -305,7 +315,10 @@
   // above a moment before (« Modifier »), and the drawing follows the state, not the call.
   $effect(() => {
     if (!focusWanted) return;
-    document.getElementById(fieldId(focusWanted))?.focus();
+    // A refused password must put the focus on the password, not on the first field of the group.
+    const wanted =
+      focusWanted === 'secret' && failure?.where === 'password' ? 'kavita-password' : fieldId(focusWanted);
+    document.getElementById(wanted)?.focus();
     focusWanted = null;
   });
 
@@ -530,93 +543,98 @@
     />
     <form class="answer" onsubmit={submit} autocomplete="off" novalidate>
       {#if visible.includes('adresse')}
-        <Ask
-          title={t('readers.kavita.q.adresse.title')}
-          why={t('readers.kavita.q.adresse.why')}
-          level={current === 'adresse' ? 1 : 2}
-        />
-        <Field id="kavita-url" label={t('admin.wizard.kavita.url')} hint={t('readers.kavita.url_hint')} required>
-          {#snippet children(control)}
-            <div class="field-col">
-              <Input
-                {...control}
-                type="url"
-                bind:value={url}
-                placeholder={t('admin.wizard.kavita.url_placeholder')}
-                autocomplete="off"
-                autocapitalize="none"
-                spellcheck={false}
-                mono
-                onfocus={() => fieldFocused('adresse')}
-                onkeydown={(event) => keydown('adresse', event)}
-              />
-              {#if failure?.where === 'url'}
-                <Say what={failure.what} how={failure.how} details={failure.details} field>
-                  {#snippet fix()}
-                    {#each failure.fixes as fix (fix)}
-                      {#if fix === 'common' || fix === 'retry'}
-                        <Button size="sm" variant={fix === 'retry' ? 'ghost' : 'secondary'} onclick={() => repair(fix)}>
-                          {fixLabel(fix)}
-                        </Button>
-                      {/if}
-                    {/each}
-                  {/snippet}
-                </Say>
-              {/if}
-            </div>
-          {/snippet}
-        </Field>
-        <details class="aside">
-          <summary><Icon name="down" size="sm" />{t('readers.kavita.q.adresse.docker')}</summary>
-          <p class="aside__body">{t('readers.kavita.q.adresse.docker_help')}</p>
-        </details>
+        <div class="question">
+          <Ask
+            title={t('readers.kavita.q.adresse.title')}
+            why={t('readers.kavita.q.adresse.why')}
+            level={askAt('adresse')}
+          />
+          <Field id="kavita-url" label={t('admin.wizard.kavita.url')} hint={t('readers.kavita.url_hint')} required>
+            {#snippet children(control)}
+              <div class="field-col">
+                <Input
+                  {...control}
+                  type="url"
+                  bind:value={url}
+                  placeholder={t('admin.wizard.kavita.url_placeholder')}
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck={false}
+                  mono
+                  onfocus={() => fieldFocused('adresse')}
+                  onkeydown={(event) => keydown('adresse', event)}
+                />
+                {#if failure?.where === 'url'}
+                  <Say what={failure.what} how={failure.how} details={failure.details} field>
+                    {#snippet fix()}
+                      {#each failure.fixes as fix (fix)}
+                        {#if fix === 'common' || fix === 'retry'}
+                          <Button size="sm" variant="ghost" onclick={() => repair(fix)}>
+                            {fixLabel(fix)}
+                          </Button>
+                        {/if}
+                      {/each}
+                    {/snippet}
+                  </Say>
+                {/if}
+              </div>
+            {/snippet}
+          </Field>
+          <details class="aside">
+            <summary><Icon name="down" size="sm" />{t('readers.kavita.q.adresse.docker')}</summary>
+            <p class="aside__body">{t('readers.kavita.q.adresse.docker_help')}</p>
+          </details>
+        </div>
       {/if}
 
       {#if visible.includes('facon')}
-        <Ask
-          title={mode === 'rotate' ? t('readers.kavita.rotate.q.facon') : t('readers.kavita.q.facon.title')}
-          why={mode === 'rotate' ? t('readers.sheet.rotate_help') : t('readers.kavita.q.facon.why')}
-          level={current === 'facon' ? 1 : 2}
-        />
-        <fieldset class="ways">
-          <legend class="visually-hidden">{t('readers.kavita.trail.way')}</legend>
-          <label class="way-card" class:is-picked={way === 'key'}>
-            <input
-              type="radio"
-              name="kavita-way"
-              value="key"
-              bind:group={way}
-              onfocus={() => fieldFocused('facon')}
-            />
-            <Icon name="key" />
-            <span class="way-card__body">
-              <strong>{t('readers.kavita.way_key')} <span class="way-card__badge">{t('readers.kavita.way_key_badge')}</span></strong>
-              <span>{t('readers.kavita.way_key_help')}</span>
-            </span>
-          </label>
-          <label class="way-card" class:is-picked={way === 'password'}>
-            <input
-              type="radio"
-              name="kavita-way"
-              value="password"
-              bind:group={way}
-              onfocus={() => fieldFocused('facon')}
-            />
-            <Icon name="user" />
-            <span class="way-card__body">
-              <strong>{t('readers.kavita.way_password')}</strong>
-              <span>{t('readers.kavita.way_password_help')}</span>
-            </span>
-          </label>
-        </fieldset>
+        <div class="question">
+          <Ask
+            title={mode === 'rotate' ? t('readers.kavita.rotate.q.facon') : t('readers.kavita.q.facon.title')}
+            why={mode === 'rotate' ? t('readers.sheet.rotate_help') : t('readers.kavita.q.facon.why')}
+            level={askAt('facon')}
+          />
+          <fieldset class="ways">
+            <legend class="visually-hidden">{t('readers.kavita.trail.way')}</legend>
+            <label class="way-card" class:is-picked={way === 'key'}>
+              <input
+                type="radio"
+                name="kavita-way"
+                value="key"
+                bind:group={way}
+                onfocus={() => fieldFocused('facon')}
+              />
+              <Icon name="key" />
+              <span class="way-card__body">
+                <strong>{t('readers.kavita.way_key')} <span class="way-card__badge">{t('readers.kavita.way_key_badge')}</span></strong>
+                <span>{t('readers.kavita.way_key_help')}</span>
+              </span>
+            </label>
+            <label class="way-card" class:is-picked={way === 'password'}>
+              <input
+                type="radio"
+                name="kavita-way"
+                value="password"
+                bind:group={way}
+                onfocus={() => fieldFocused('facon')}
+              />
+              <Icon name="user" />
+              <span class="way-card__body">
+                <strong>{t('readers.kavita.way_password')}</strong>
+                <span>{t('readers.kavita.way_password_help')}</span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
       {/if}
 
       {#if visible.includes('secret') && way !== null}
+        <div class="question">
         {#if way === 'key'}
           <Ask
             title={mode === 'rotate' ? t('readers.kavita.rotate.q.cle') : t('readers.kavita.q.cle.title')}
             why={t('readers.kavita.key_hint')}
-            level={current === 'secret' ? 1 : 2}
+            level={askAt('secret')}
           />
           <ol class="recipe" aria-label={t('readers.kavita.recipe.label')}>
             <li>
@@ -637,7 +655,7 @@
               <p>{t('readers.kavita.key_step_paste')}</p>
               <Field id="kavita-key" label={t('readers.kavita.key')} required>
                 {#snippet children(control)}
-                  <div class="field-col">
+                  <div class="secret-row">
                     <div class="secret">
                       <Input
                         {...control}
@@ -679,7 +697,7 @@
           <Ask
             title={t('readers.kavita.q.compte.title')}
             why={t('readers.kavita.q.compte.why')}
-            level={current === 'secret' ? 1 : 2}
+            level={askAt('secret')}
           />
           {#if mode === 'connect'}
             <Field id="kavita-username" label={t('admin.wizard.kavita.username')} hint={t('readers.kavita.q.compte.hint')} required>
@@ -697,14 +715,16 @@
           {/if}
           <Field id="kavita-password" label={t('admin.wizard.kavita.password')} hint={t('readers.kavita.q.compte.pw_hint')} required>
             {#snippet children(control)}
-              <div class="field-col">
-                <Input
-                  {...control}
-                  type="password"
-                  bind:value={password}
-                  autocomplete="new-password"
-                  onfocus={() => fieldFocused('secret')}
-                />
+              <div class="secret-row">
+                <div class="secret">
+                  <Input
+                    {...control}
+                    type="password"
+                    bind:value={password}
+                    autocomplete="new-password"
+                    onfocus={() => fieldFocused('secret')}
+                  />
+                </div>
                 {#if failure?.where === 'password'}
                   <Say what={failure.what} how={failure.how} details={failure.details} field>
                     {#snippet fix()}
@@ -720,48 +740,55 @@
             {/snippet}
           </Field>
         {/if}
+        </div>
       {/if}
 
       {#if visible.includes('droits')}
-        <Ask
-          title={t('readers.kavita.q.droits.title')}
-          why={t('readers.kavita.q.droits.why')}
-          level={current === 'droits' ? 1 : 2}
-        />
-        <label class="check-card" class:is-refused={failure?.where === 'risk'}>
-          <input
-            type="checkbox"
-            id="kavita-accept"
-            bind:checked={accepted}
-            aria-invalid={failure?.where === 'risk' || undefined}
-            onfocus={() => fieldFocused('droits')}
+        <div class="question">
+          <Ask
+            title={t('readers.kavita.q.droits.title')}
+            why={t('readers.kavita.q.droits.why')}
+            level={askAt('droits')}
           />
-          <span class="check-card__body">
-            <strong>{t('readers.kavita.q.droits.card')}</strong>
-            <span>{t('readers.kavita.q.droits.card_help')}</span>
-          </span>
-        </label>
-        {#if failure?.where === 'risk'}
-          <Say what={failure.what} how={failure.how} />
-        {/if}
-        <Field id="kavita-map" label={t('admin.wizard.kavita.map')} hint={t('admin.wizard.kavita.map_help')}>
-          {#snippet children(control)}
-            <div class="field-col">
-              <Input
-                {...control}
-                type="text"
-                bind:value={pathMap}
-                autocomplete="off"
-                placeholder={t('admin.wizard.kavita.map_placeholder')}
-                mono
-                onfocus={() => fieldFocused('droits')}
-              />
-              {#if failure?.where === 'map'}
-                <Say what={failure.what} how={failure.how} field />
-              {/if}
-            </div>
-          {/snippet}
-        </Field>
+          <label class="check-card" class:is-refused={failure?.where === 'risk'}>
+            <input
+              type="checkbox"
+              id="kavita-accept"
+              bind:checked={accepted}
+              aria-invalid={failure?.where === 'risk' || undefined}
+              onfocus={() => fieldFocused('droits')}
+            />
+            <span class="check-card__body">
+              <strong>{t('readers.kavita.q.droits.card')}</strong>
+              <span>{t('readers.kavita.q.droits.card_help')}</span>
+            </span>
+          </label>
+          {#if failure?.where === 'risk'}
+            <Say what={failure.what} how={failure.how} />
+          {/if}
+          <Field id="kavita-map" label={t('admin.wizard.kavita.map')} hint={t('readers.kavita.q.droits.map_hint')}>
+            {#snippet children(control)}
+              <div class="field-col">
+                <Input
+                  {...control}
+                  type="text"
+                  bind:value={pathMap}
+                  autocomplete="off"
+                  placeholder={t('admin.wizard.kavita.map_placeholder')}
+                  mono
+                  onfocus={() => fieldFocused('droits')}
+                />
+                {#if failure?.where === 'map'}
+                  <Say what={failure.what} how={failure.how} field />
+                {/if}
+              </div>
+            {/snippet}
+          </Field>
+          <details class="aside">
+            <summary><Icon name="down" size="sm" />{t('readers.kavita.q.droits.map_syntax_title')}</summary>
+            <p class="aside__body">{t('readers.kavita.q.droits.map_syntax')}</p>
+          </details>
+        </div>
       {/if}
 
       {#if failure?.where === 'foot'}
@@ -769,14 +796,14 @@
           {#snippet fix()}
             {#each failure.fixes as fix (fix)}
               {#if fix === 'retry'}
-                <Button size="sm" onclick={() => repair(fix)}>{fixLabel(fix)}</Button>
+                <Button size="sm" variant="ghost" onclick={() => repair(fix)}>{fixLabel(fix)}</Button>
               {/if}
             {/each}
           {/snippet}
         </Say>
       {/if}
 
-      {#if revealed === QUESTIONS.length}
+      {#if ready}
         <div class="go">
           <div class="go__main">
             <Button type="submit" variant="primary" size="lg" icon="plug" loading={busy}>
@@ -800,21 +827,37 @@
   }
   .answer {
     display: grid;
+    gap: var(--space-6);
+  }
+  /* each question and what it holds; a new question never sticks to the answer above */
+  .question {
+    display: grid;
     gap: var(--space-5);
   }
   .field-col {
     display: grid;
     gap: var(--space-2);
   }
-  .secret {
+  /* the control and the small button that acts on it sit on one line; what the field has to say
+     (a refusal) sits under the control alone, never under the button */
+  .secret-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-2);
+    row-gap: var(--space-2);
+  }
+  /* the control takes the first column, its button the second; the refusal under them keeps to
+     the first column, so it is exactly as wide as the field */
+  .secret {
+    display: contents;
   }
   .secret :global(.input) {
     grid-column: 1;
     min-width: 0;
+  }
+  .secret-row > :global(:not(.secret)) {
+    grid-column: 1;
   }
   /* the two ways of connecting Kavita: large cards, one target each */
   .ways {
@@ -848,7 +891,8 @@
     border-color: var(--color-accent);
     background: var(--color-surface);
   }
-  .way-card:focus-within {
+  /* the frame follows the keyboard only: a click on the card must not leave it drawn */
+  .way-card:has(input:focus-visible) {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
@@ -933,7 +977,7 @@
   .check-card.is-refused {
     border-color: var(--color-err);
   }
-  .check-card:focus-within {
+  .check-card:has(input:focus-visible) {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }

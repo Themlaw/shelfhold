@@ -189,8 +189,7 @@
       </Alert>
     {/if}
   {:else}
-    <section aria-labelledby="about-h">
-      <h2 id="about-h">{readerName(target.kind)}</h2>
+    <section>
       <dl class="facts">
         {#if target.url}<dt>{t('readers.sheet.url')}</dt><dd><code>{target.url}</code></dd>{/if}
         {#if target.account}<dt>{t('readers.sheet.account')}</dt><dd>{target.account}</dd>{/if}
@@ -236,13 +235,14 @@
     {#if target.kind === 'kavita'}
       <section aria-labelledby="rotate-h">
         <h2 id="rotate-h">{t('readers.sheet.rotate')}</h2>
-        <p>{t('readers.sheet.rotate_help')}</p>
         <!-- the same conversation as the connection, without the address (the reader has one) and
-             without the admin-rights question (it was answered when the reader was connected) -->
+             without the admin-rights question (it was answered when the reader was connected);
+             the how of the renewal is said by the conversation itself, once -->
         <KavitaConnect
           mode="rotate"
           targetId={id}
           knownUrl={target.url}
+          askLevel={3}
           onrotated={rotated}
           onsignedout={() => (signedOut = true)}
         />

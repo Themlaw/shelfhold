@@ -153,10 +153,7 @@
       {#if problem}<ProblemAlert {problem} />{/if}
 
       {#if kind === 'kavita'}
-        <section aria-labelledby="form-h">
-          <h2 id="form-h">{t('readers.kind.kavita')}</h2>
-          <KavitaConnect onsignedout={() => (signedOut = true)} />
-        </section>
+        <KavitaConnect askLevel={2} onsignedout={() => (signedOut = true)} />
       {:else if kind === 'komga'}
     <section aria-labelledby="form-h">
       <h2 id="form-h">{t('readers.kind.komga')}</h2>

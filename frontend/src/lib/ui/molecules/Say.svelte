@@ -19,7 +19,7 @@
     what: string;
     how?: string | null;
     live?: false | 'polite' | 'assertive';
-    /** sits right under the field it explains (no space between them) */
+    /** sits under the field it explains, a breath away (the gap is the parent's) */
     field?: boolean;
     /** the gesture that repairs, when there is one beyond what the main button already does */
     fix?: Snippet;
@@ -70,14 +70,24 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-top: var(--space-2);
+    /* the gestures read as links: their text starts where the text of the refusal starts */
+    margin-inline-start: calc(-1 * var(--space-3));
   }
   .say :global(.tech) {
     grid-column: 2;
     margin-top: var(--space-2);
+    /* the folded details take the colour of the refusal: no box of another colour inside it */
+    padding: var(--space-1) 0 0;
+    background: transparent;
+    border: 0;
+    border-top: var(--rule-hair) solid var(--color-err);
+    border-radius: 0;
   }
   .say--field {
-    margin-top: calc(-1 * var(--space-2));
     border-top: var(--rule-hair) solid var(--color-err);
+  }
+  .say--warning :global(.tech) {
+    border-top-color: var(--color-warn);
   }
   .say--warning {
     border-left-color: var(--color-warn);
@@ -92,5 +102,8 @@
   }
   .say--success > :global(.icon) {
     color: var(--color-ok);
+  }
+  .say--success :global(.tech) {
+    border-top-color: var(--color-ok);
   }
 </style>

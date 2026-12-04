@@ -166,7 +166,7 @@ describe('Kavita connection', () => {
     await answer(user);
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
     const say = await screen.findByText('Kavita a refusé cette clé.');
-    expect(say.closest('.field-col')).toContainElement(screen.getByLabelText(/Clé Kavita/));
+    expect(say.closest('.secret-row')).toContainElement(screen.getByLabelText(/Clé Kavita/));
     expect(screen.getByRole('link', { name: 'Rouvrir Kavita' })).toHaveAttribute('href', 'http://kavita:5000/settings#clients');
     await user.click(screen.getByRole('button', { name: 'Utiliser un compte et un mot de passe' }));
     expect(screen.getByLabelText(/Nom d'utilisateur Kavita/)).toBeInTheDocument();
@@ -190,7 +190,7 @@ describe('Kavita connection', () => {
           ? "Kavita n'a pas pris la connexion par clé."
           : "Cette clé n'appartient pas à un administrateur de Kavita.";
       const say = await screen.findByText(what);
-      expect(say.closest('.field-col')).toContainElement(screen.getByLabelText(/Clé Kavita/));
+      expect(say.closest('.secret-row')).toContainElement(screen.getByLabelText(/Clé Kavita/));
       unmount();
       server.resetHandlers();
     }
@@ -208,8 +208,10 @@ describe('Kavita connection', () => {
     await answer(user, 'password');
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
     const say = await screen.findByText('Kavita a refusé ce mot de passe pour « reader-admin ».');
-    expect(say.closest('.field-col')).toContainElement(screen.getByLabelText(/Mot de passe Kavita/));
-    expect((screen.getByLabelText(/Mot de passe Kavita/) as HTMLInputElement).value).toBe(''); // not kept
+    expect(say.closest('.secret-row')).toContainElement(screen.getByLabelText(/Mot de passe Kavita/));
+    const field = screen.getByLabelText(/Mot de passe Kavita/) as HTMLInputElement;
+    expect(field.value).toBe(''); // not kept
+    expect(document.activeElement).toBe(field); // the focus goes to the password, not the username
     await user.click(screen.getByRole('button', { name: 'Utiliser une clé à la place' }));
     expect(screen.getByLabelText(/Clé Kavita/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Mot de passe Kavita/)).toBeNull();
@@ -227,7 +229,7 @@ describe('Kavita connection', () => {
     await answer(user, 'password');
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
     const say = await screen.findByText('Ce Kavita ne prend pas de mot de passe.');
-    expect(say.closest('.field-col')).toContainElement(screen.getByLabelText(/Mot de passe Kavita/));
+    expect(say.closest('.secret-row')).toContainElement(screen.getByLabelText(/Mot de passe Kavita/));
   });
 
   // req: EF-UX-001
@@ -301,7 +303,9 @@ describe('Kavita key renewal', () => {
     expect(screen.queryByLabelText(/j'ai compris/)).toBeNull();
     await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
     expect(screen.getByRole('link', { name: 'Ouvrir Kavita' })).toHaveAttribute('href', 'http://kavita:5000/settings#clients');
+    expect(screen.queryByRole('button', { name: 'Renouveler' })).toBeNull(); // no send while the key is empty
     await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
+    expect(screen.getByRole('button', { name: 'Renouveler' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Renouveler' }));
     await vi.waitFor(() => expect(sent).toEqual({ api_key: KEY }));
     expect(container.innerHTML).not.toContain(KEY);
