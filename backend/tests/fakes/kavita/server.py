@@ -241,10 +241,16 @@ class FakeKavita:
         return self.key_is_valid(headers.get("x-api-key")) or bearer in self.sessions
 
     def _login(self, recorded: RecordedRequest) -> httpx2.Response:
-        """`POST /api/Account/login`: the account and its password, or an Auth Key alone
-        (`{"apiKey": ...}`, which is how a Kavita behind OIDC lets an automation in)."""
+        """`POST /api/Account/login`: the account and its password, or an Auth Key with an empty
+        account and password (`{"username": "", "password": "", "apiKey": ...}`, which is how a
+        Kavita behind OIDC lets an automation in). As in Kavita, a body without `username` or
+        `password` is a 400 validation error, before the key is read."""
         body = json.loads(recorded.body or b"{}")
-        if "apiKey" in body:
+        if "username" not in body or "password" not in body:  # Kavita's DTO requires both
+            return self._json(
+                {"title": "One or more validation errors occurred.", "status": 400}, 400
+            )
+        if body.get("apiKey"):
             key = body["apiKey"]
             if not self.key_is_valid(key):
                 return self._text(401, "Unauthorized")
