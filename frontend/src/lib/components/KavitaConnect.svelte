@@ -679,7 +679,14 @@
                         {#snippet fix()}
                           {#each failure.fixes as fix (fix)}
                             {#if fix === 'reopen' && kavitaLink}
-                              <Button href={kavitaLink} target="_blank" rel="noopener noreferrer" size="sm" icon="external">
+                              <Button
+                                href={kavitaLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                size="sm"
+                                variant="ghost"
+                                icon="external"
+                              >
                                 {fixLabel(fix)}
                               </Button>
                             {:else if fix === 'switch-password'}
@@ -835,9 +842,11 @@
     display: grid;
     gap: var(--space-5);
   }
+  /* a field and what it has to say: a breath of at least --space-2 between them, the hairline
+     of the refusal not eating into it */
   .field-col {
     display: grid;
-    gap: var(--space-2);
+    gap: calc(var(--space-2) + var(--rule-hair));
   }
   /* the control and the small button that acts on it sit on one line; what the field has to say
      (a refusal) sits under the control alone, never under the button */
@@ -846,7 +855,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-2);
-    row-gap: var(--space-2);
+    row-gap: calc(var(--space-2) + var(--rule-hair));
   }
   /* the control takes the first column, its button the second; the refusal under them keeps to
      the first column, so it is exactly as wide as the field */
@@ -896,6 +905,12 @@
   .way-card:has(input:focus-visible) {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
+  }
+  /* the global rule that reports a focus held inside the sub-fields of a time input would keep a
+     square drawn around the radio after a click: here the square is the keyboard's only */
+  .way-card input:focus:not(:focus-visible),
+  .check-card input:focus:not(:focus-visible) {
+    outline: none;
   }
   .way-card :global(.icon) {
     margin-top: 0.2rem;

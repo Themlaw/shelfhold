@@ -187,11 +187,13 @@ describe('Réglages : adoption', () => {
           : HttpResponse.json(previewOut());
       })
     );
-    render(Page);
+    const { container } = render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Voir ce qui serait adopté' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Refusé.');
     expect(screen.queryByRole('button', { name: 'Adopter cette bibliothèque' })).toBeNull();
+    // the foot leaves with its button: no empty rule under the refusal
+    expect(container.querySelector('.go')).toBeNull();
     // the repair gesture sits in the refusal alone: the button of the foot never repeats it
     await user.click(screen.getByRole('button', { name: 'Voir ce qui serait adopté' }));
     expect(await screen.findByText('Voici ce qui serait adopté. On y va ?')).toBeInTheDocument();
@@ -223,14 +225,16 @@ describe('Réglages : adoption, aperçu en tâche de fond', () => {
     render(Page);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Voir ce qui serait adopté' }));
-    expect(await screen.findByText(/Lecture de la bibliothèque en cours/)).toBeInTheDocument();
-    expect(screen.getByText(/plusieurs minutes/)).toBeInTheDocument(); // it says how long it can take
+    // the wait says it once: the title, then one sentence about how long it can take
+    expect(await screen.findByText(/Lecture de la bibliothèque/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Lecture de la bibliothèque/)).toHaveLength(1);
+    expect(screen.getByText(/plusieurs minutes/)).toBeInTheDocument();
     expect(
       await screen.findByText('Voici ce qui serait adopté. On y va ?', {}, { timeout: 10000 })
     ).toBeInTheDocument();
     expect(figure('fichiers')).toBe('9');
     expect(polls).toBe(2);
-    expect(screen.queryByText(/Lecture de la bibliothèque en cours/)).toBeNull();
+    expect(screen.queryByText(/Lecture de la bibliothèque/)).toBeNull();
   }, 20000);
 
   // req: EF-EXP-045

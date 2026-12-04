@@ -168,7 +168,7 @@
         </div>
       {:else if destinations.length === 0}
         <!-- no Kavita to adopt from: the way out is to connect one first -->
-        <Ask level={2} title={t('adoption.empty.title')} why={t('adoption.empty.why')} />
+        <Ask level={3} title={t('adoption.empty.title')} why={t('adoption.empty.why')} />
         <div class="go go--start">
           <div class="go__main">
             <Button href="/reglages/destinations/ajouter?kind=kavita" variant="primary" size="lg" iconEnd="right">
@@ -179,7 +179,7 @@
         </div>
       {:else if adopted !== null}
         <!-- done: what was adopted, and that no file was touched -->
-        <Ask level={2} title={t('adoption.adopted', { count: adopted })} />
+        <Ask level={3} title={t('adoption.adopted', { count: adopted })} />
         <Say tone="success" what={t('adoption.done.what')} how={t('adoption.done.how')} live="polite" />
         <div class="go go--start">
           <div class="go__main">
@@ -190,18 +190,16 @@
           </div>
         </div>
       {:else if waiting}
-        <!-- the reading of the library is a task: the screen says how long it can take -->
-        <Ask level={2} title={t('adoption.wait.title')} />
+        <!-- the reading of the library is a task: the title says what happens, one sentence
+             says how long it can take, nothing is said twice -->
+        <Ask level={3} title={t('adoption.wait.title')} />
         <div class="wait" role="status" aria-live="polite">
           <span class="spinner" aria-hidden="true"></span>
-          <div>
-            <p><strong>{t('adoption.wait.what')}</strong></p>
-            <p>{t('adoption.waiting')}</p>
-          </div>
+          <p>{t('adoption.waiting')}</p>
         </div>
       {:else}
         <Ask
-          level={2}
+          level={3}
           title={preview
             ? t('adoption.q.confirm')
             : destinations.length > 1
@@ -267,28 +265,30 @@
             {/snippet}
           </Say>
         {/if}
-        <div class="go">
-          {#if preview && destinations.length > 1}
-            <Button variant="ghost" icon="undo" onclick={() => (preview = null)}>
-              {t('adoption.back')}
-            </Button>
-          {/if}
-          <!-- while a refusal is said, its own gesture is the only one: the button of the foot
-               never repeats it -->
-          {#if !problem}
-            <div class="go__main">
-              {#if preview}
-                <Button variant="primary" size="lg" icon="inbox" loading={busy} onclick={adopt}>
-                  {t('adoption.adopt')}
-                </Button>
-              {:else}
-                <Button variant="primary" size="lg" icon="eye" loading={busy} onclick={look}>
-                  {t('adoption.preview')}
-                </Button>
-              {/if}
-            </div>
-          {/if}
-        </div>
+        <!-- while a refusal is said, its own gesture is the only one: the button of the foot
+             never repeats it, and the foot leaves with it when it has nothing left to hold -->
+        {#if !problem || (preview && destinations.length > 1)}
+          <div class="go">
+            {#if preview && destinations.length > 1}
+              <Button variant="ghost" icon="undo" onclick={() => (preview = null)}>
+                {t('adoption.back')}
+              </Button>
+            {/if}
+            {#if !problem}
+              <div class="go__main">
+                {#if preview}
+                  <Button variant="primary" size="lg" icon="inbox" loading={busy} onclick={adopt}>
+                    {t('adoption.adopt')}
+                  </Button>
+                {:else}
+                  <Button variant="primary" size="lg" icon="eye" loading={busy} onclick={look}>
+                    {t('adoption.preview')}
+                  </Button>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
       {/if}
     </div>
   {/if}
@@ -384,9 +384,6 @@
   }
   .wait p {
     margin: 0;
-  }
-  .wait p + p {
-    margin-top: var(--space-1);
     color: var(--color-muted);
   }
   .spinner {
