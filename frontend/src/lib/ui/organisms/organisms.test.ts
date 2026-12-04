@@ -201,9 +201,9 @@ describe("TableOfContents and MobileTabBar", () => {
 describe("Colophon", () => {
   // req: ENF-LEG-012
   it("says the licence, with the reader-light link and the source of the running version", () => {
-    render(Colophon, { sourceUrl: "https://example.org/src" });
+    render(Colophon, { sourceUrl: "https://example.org/src", named: true });
     const footer = screen.getByRole("contentinfo");
-    expect(footer).toHaveTextContent("logiciel libre (AGPL-3.0)");
+    expect(footer).toHaveTextContent("Shelfhold, logiciel libre (AGPL-3.0)");
     expect(footer).not.toHaveTextContent("Achevé");
     expect(
       within(footer).getByRole("link", { name: "Code source" }),
@@ -211,6 +211,15 @@ describe("Colophon", () => {
     expect(
       within(footer).getByRole("link", { name: "Version liseuse" }),
     ).toHaveAttribute("data-sveltekit-reload");
+  });
+
+  // req: EF-UX-005
+  it("names no product before anybody has signed in: the licence and the source stay, worded without the name", () => {
+    render(Colophon, { sourceUrl: "https://example.org/src" });
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveTextContent("Logiciel libre (AGPL-3.0)");
+    expect(footer.textContent).not.toMatch(/Shelfhold/i);
+    expect(within(footer).getByRole("link", { name: "Code source" })).toBeInTheDocument();
   });
 
   // req: EF-UX-005

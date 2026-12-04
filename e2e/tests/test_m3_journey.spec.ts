@@ -135,10 +135,13 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   // the address of the instance, nothing else: a new instance leads to the wizard by itself
   await page.goto('/');
   await expect(page).toHaveURL(/\/assistant\/compte$/);
-  await expect(page.getByRole('heading', { name: 'Votre compte', level: 2 })).toBeVisible();
-  await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
-  await page.getByLabel('Mot de passe').fill(ADMIN.password);
+  // the account is asked one question at a time: the secret of the compose, then the username,
+  // then the password; each question appears as soon as the answer before it holds, and the
+  // answers stay above — one submission, no click between the questions
+  await expect(page.getByRole('heading', { name: /secret d’installation/, level: 1 })).toBeVisible();
   await page.getByLabel("Secret d'installation").fill(SETUP_TOKEN); // read in the compose file (no code is asked for)
+  await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
   await run.click(page.getByRole('button', { name: 'Créer le compte' }), 'create the account (signs in)', 'decision');
   await expect(page.getByText(`Connecté en tant que ${ADMIN.username}.`)).toBeVisible();
 

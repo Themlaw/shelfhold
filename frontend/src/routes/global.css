@@ -41,6 +41,14 @@ input:focus-within,
   outline-offset: 2px;
 }
 
+/* ENF-A11Y-001: the title of a page takes the focus after a navigation, so that a screen reader
+   starts from what the page is about; that focus draws no frame, the title not being a control.
+   The skip link, a keyboard gesture, still outlines its target (`data-landed`). */
+h1[tabindex='-1']:not([data-landed='true']):focus,
+h1[tabindex='-1']:not([data-landed='true']):focus-visible {
+  outline: none;
+}
+
 h1,
 h2,
 h3,

@@ -129,7 +129,8 @@
     if (navigation?.to?.url) pathname = navigation.to.url.pathname;
     sheet = false;
     // a new page, or the first load (after the reader, a full page load): the focus goes to its
-    // title, outlined; not for a change of the query of the same page, which must not take the focus
+    // title, without a frame (the outline is drawn only for a focus made with the keyboard);
+    // not for a change of the query of the same page, which must not take the focus
     // from what is being typed
     stopWaiting();
     const moved =
@@ -186,8 +187,9 @@
     {#if role === 'child' && barredForChild(page.url.pathname)}<ChildBarrier />{:else}{@render children()}{/if}
   </div>
   <!-- a child's screens end with her books, not with the type and the licence: the source stays
-       offered on the sign-in page and in `/api/v1/about` (ENF-LEG-012) -->
-  {#if role !== 'child'}<Colophon sourceUrl={data.sourceUrl} />{/if}
+       offered on the sign-in page and in `/api/v1/about` (ENF-LEG-012). Before anybody has signed
+       in, the colophon says no name (EF-UX-005) -->
+  {#if role !== 'child'}<Colophon sourceUrl={data.sourceUrl} named={data.user !== null} />{/if}
 </div>
 {#if tabs.length > 0}
   <MobileTabBar
