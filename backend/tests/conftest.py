@@ -10,6 +10,7 @@ from types import ModuleType
 import pytest
 
 from shelfhold.config import Settings, load_settings
+from shelfhold.i18n import DEFAULT_LANGUAGE, set_instance_language
 
 pytest_plugins = [
     "tests.support.leaks",  # the temporary-folder guard (not in a pytester copy)
@@ -42,6 +43,14 @@ def _no_periodic_root_judgement(monkeypatch: pytest.MonkeyPatch) -> None:
     ask for it, a job that starts with the app would write while the test seeds the database. The
     tests of the look call `shelfhold.ops.roots.judge_roots` themselves."""
     monkeypatch.setattr("shelfhold.runtime.judge_roots", lambda _watcher: None)
+
+
+@pytest.fixture(autouse=True)
+def _instance_language_restored() -> Iterator[None]:
+    """The language of the instance is one setting for the whole process (ENF-I18N-001): a test
+    that starts an instance in another language leaves the default behind for the next one."""
+    yield
+    set_instance_language(DEFAULT_LANGUAGE)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

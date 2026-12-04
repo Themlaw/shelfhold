@@ -12,6 +12,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy import Engine
 
+from shelfhold.i18n import DEFAULT_LANGUAGE
 from shelfhold.identity.application.ports import (
     ApiKeyRecord,
     AuditEntry,
@@ -565,11 +566,13 @@ class SqlIdentityStore:
         now: datetime,
         max_age_rating: int | None = None,
         only_if_no_admin: bool = False,
+        locale: str = DEFAULT_LANGUAGE,
     ) -> bool:
         """A child never has a NULL ceiling (NULL is not "all ages"): without one, the strictest
         (0) is laid down, whoever calls. `only_if_no_admin` is the first account: the check and the
         insert share one write lock, so two requests at once make one administrator, never two
-        (False: one exists, nothing was written)."""
+        (False: one exists, nothing was written). `locale` is the language of the interface of the
+        new account (ENF-I18N-001): the instance's, unless the caller says otherwise."""
         if role == "child" and max_age_rating is None:
             max_age_rating = 0
         with write_transaction(self._engine) as conn:
@@ -587,6 +590,7 @@ class SqlIdentityStore:
                     password_hash=password_hash,
                     created_at=now,
                     max_age_rating=max_age_rating,
+                    locale=locale,
                 )
             )
         return True

@@ -18,6 +18,7 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 ## Non publié
 
 - **Kavita par clé** : la clé collée est refusée par un vrai Kavita récent, qui exige les champs `username` et `password` de sa connexion (même vides) et répondait `400` avant de lire la clé ; Shelfhold prenait ce `400` pour une clé refusée. La connexion par clé envoie maintenant `{"username": "", "password": "", "apiKey": …}` ; un `400` n'est plus présenté comme une clé refusée (`key_login_unavailable`), seuls `401` et `403` le sont. Les deux faux Kavita du dépôt refusent maintenant une clé seule, comme le vrai.
+- **Langue de l'instance** : `SHELFHOLD_LANGUAGE` (ou `language` dans `config.toml`) vaut `fr` (défaut) ou `en`, et se lit comme les autres réglages : l'environnement l'emporte sur le fichier, et une autre valeur refuse le démarrage. C'est la langue du texte qui ne s'adresse à personne en particulier : la ligne de commande, la ligne du journal qui donne le code du premier compte, et les écrans d'avant la connexion. `GET /api/v1/setup/status` la renvoie (`language`), l'interface la parle avant toute connexion, et le premier compte administrateur créé par l'assistant la reçoit comme préférence. Un profil garde la sienne ; celle de l'instance est le repli.
 
 ## 1.1.0-rc.1 - 2026-12-04
 

@@ -1076,6 +1076,12 @@
   locked_kept = "Edition {edition}: field {field} ({lang}, on {on}) is locked, the recorded value is kept with its origin."
   unlocked = "Edition {edition}: the lock of field {field} ({lang}, on {on}) is lifted, the value remains."
 
+[log]
+  # The line that gives the code of the first account (EF-UX-001): read by the person who
+  # installs the instance, in the language of the instance (ENF-I18N-001).
+  setup_code_with_address = "To create the first account, open {address}/assistant/compte and paste this code: {code}"
+  setup_code_without_address = "To create the first account, open the /assistant/compte page of Shelfhold and paste this code: {code}"
+
 [errors]
 
   [errors."library.space_insufficient"]

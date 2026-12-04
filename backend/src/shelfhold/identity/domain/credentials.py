@@ -4,11 +4,11 @@ Arbitrage P2: one default for every role, 30 days sliding, "remember me" ticked.
 durations (30 min idle, 12 h absolute) belong to the hardened profile only.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from shelfhold.i18n import DEFAULT_LANGUAGE
+from shelfhold.i18n import instance_language
 
 
 class Credential(StrEnum):
@@ -37,7 +37,9 @@ class Principal:
     via_forward: bool = (
         False  # named by a believed proxy: never fresh, no reserved action (EF-USR-024)
     )
-    locale: str = DEFAULT_LANGUAGE  # the language of the person's profile (ENF-I18N-001)
+    # the language of the person's profile (ENF-I18N-001); a principal built without one speaks
+    # the language of the instance
+    locale: str = field(default_factory=instance_language)
 
     @property
     def actor_id(self) -> str:

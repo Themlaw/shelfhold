@@ -83,6 +83,34 @@ def test_invalid_value_is_a_config_error(env: dict[str, str]) -> None:
         load_settings({**env, "SHELFHOLD_LOG_LEVEL": "LOUD"})
 
 
+@pytest.mark.req("ENF-I18N-001")
+def test_language_defaults_to_french(env: dict[str, str]) -> None:
+    resolved = load_settings(env)
+    assert resolved.values.language == "fr"
+    assert resolved.fields["language"].source == "default"
+
+
+@pytest.mark.req("ENF-I18N-001", "ENF-OPS-004")
+def test_language_comes_from_the_file_then_the_environment(env: dict[str, str]) -> None:
+    data_dir = Path(env["SHELFHOLD_DATA_DIR"])
+    data_dir.mkdir(parents=True)
+    (data_dir / "config.toml").write_text(
+        'schema_version = "1.0"\nlanguage = "en"\n', encoding="utf-8"
+    )
+    from_file = load_settings(env)
+    assert from_file.values.language == "en"
+    assert from_file.fields["language"].source == "toml"
+    from_env = load_settings({**env, "SHELFHOLD_LANGUAGE": "fr"})
+    assert from_env.values.language == "fr"
+    assert from_env.fields["language"].source == "env"
+
+
+@pytest.mark.req("ENF-I18N-001")
+def test_a_language_the_catalogs_do_not_speak_is_a_config_error(env: dict[str, str]) -> None:
+    with pytest.raises(ConfigError, match="language"):
+        load_settings({**env, "SHELFHOLD_LANGUAGE": "de"})
+
+
 @pytest.mark.req("ENF-OPS-004")
 def test_env_defined_field_reported_readonly(
     env: dict[str, str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch

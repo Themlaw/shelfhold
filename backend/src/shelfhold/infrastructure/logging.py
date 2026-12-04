@@ -20,6 +20,7 @@ from urllib.parse import unquote, urlsplit
 import structlog
 from structlog.typing import EventDict, Processor, WrappedLogger
 
+from shelfhold.i18n import t
 from shelfhold.infrastructure.secret_text import (
     SecretIndex,
     contains_secret,
@@ -421,18 +422,17 @@ _SETUP_CODE_FIELDS = ("message", "setup_code")
 
 
 def log_setup_code(code: str, *, address: str | None) -> None:
-    """Write the setup code to the log, once, in plain words. `address` is the public address of
-    the instance, if it has one."""
-    where = (
-        f"ouvrez {strip_url_queries(address.rstrip('/'))}/assistant/compte"
-        if address
-        else "ouvrez la page /assistant/compte de Shelfhold"
-    )
-    structlog.get_logger().warning(
-        SETUP_CODE_EVENT,
-        message=f"Pour créer le premier compte, {where} et collez ce code : {code}",
-        setup_code=code,
-    )
+    """Write the setup code to the log, once, in plain words, in the language of the instance
+    (ENF-I18N-001). `address` is the public address of the instance, if it has one."""
+    if address:
+        message = t(
+            "log.setup_code_with_address",
+            address=strip_url_queries(address.rstrip("/")),
+            code=code,
+        )
+    else:
+        message = t("log.setup_code_without_address", code=code)
+    structlog.get_logger().warning(SETUP_CODE_EVENT, message=message, setup_code=code)
 
 
 def _redact(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:

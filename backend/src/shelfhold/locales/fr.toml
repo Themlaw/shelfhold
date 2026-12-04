@@ -1065,6 +1065,12 @@ locked = "Édition {edition} : le champ {field} ({lang}, sur {on}) est verrouill
 locked_kept = "Édition {edition} : le champ {field} ({lang}, sur {on}) est verrouillé, la valeur enregistrée est conservée avec sa provenance."
 unlocked = "Édition {edition} : le verrou du champ {field} ({lang}, sur {on}) est levé, la valeur reste."
 
+[log]
+# La ligne qui donne le code du premier compte (EF-UX-001) : le texte que lit la personne qui
+# installe l'instance, dans la langue de l'instance (ENF-I18N-001).
+setup_code_with_address = "Pour créer le premier compte, ouvrez {address}/assistant/compte et collez ce code : {code}"
+setup_code_without_address = "Pour créer le premier compte, ouvrez la page /assistant/compte de Shelfhold et collez ce code : {code}"
+
 # Catalogue d'erreurs (EF-UX-003) : un titre et une action par code ; le code est la clé.
 
 [errors."backup.failed"]

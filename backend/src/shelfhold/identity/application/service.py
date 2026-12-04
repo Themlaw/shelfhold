@@ -17,6 +17,7 @@ from typing import Any
 
 import structlog
 
+from shelfhold.i18n import instance_language
 from shelfhold.identity.application.passkeys import (
     PasskeyCeremony,
     PasskeyError,
@@ -455,6 +456,9 @@ class LocalAuth:
             password_hash=self._hasher.hash(password),
             now=self.now(),
             only_if_no_admin=True,
+            # ENF-I18N-001: the first account speaks the language of the instance until its owner
+            # chooses another one in the settings.
+            locale=instance_language(),
         ):
             raise AdminExistsError
         self._audit("user.created", by, target=user_id)

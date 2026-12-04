@@ -23,6 +23,7 @@ from shelfhold.infrastructure.logging import (
 from tests.auth_env import PASSWORD, AuthEnv, auth_env, db_dump, db_rows
 
 COMPOSE_TOKEN = "synthetic-setup-token-0123456789abcdef"  # noqa: S105 - throwaway test value
+NNBSP = chr(0x202F)  # the typography of the catalog, applied to its text (ENF-I18N-003)
 STATUS = "/api/v1/setup/status"
 ROUTE = "/api/v1/setup/admin"
 
@@ -59,14 +60,30 @@ def test_the_code_is_written_once_in_plain_words_and_not_scrubbed(
     (line,) = setup_lines(out)
     assert line["message"] == (
         "Pour créer le premier compte, ouvrez https://books.example.org/assistant/compte "
-        f"et collez ce code : {code}"
+        f"et collez ce code{NNBSP}: {code}"
     )
     assert out.count(code) == 2  # the field and the sentence, nowhere else
     assert env.client.get(STATUS).json() == {
         "needs_admin": True,
         "token_configured": False,
         "code_in_logs": True,
+        "language": "fr",
     }
+
+
+@pytest.mark.req("ENF-I18N-001", "EF-UX-001")
+def test_the_code_is_announced_in_the_language_of_the_instance(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The line is read by the person who installs the instance: it speaks the language of the
+    instance, not a hard-coded French."""
+    configure_logging(level="INFO", log_format="json")
+    english = settings.model_copy(update={"language": "en"})
+    with auth_env(monkeypatch, english, with_admin=False):
+        (line,) = setup_lines(capsys.readouterr().out)
+        assert str(line["message"]).startswith(
+            "To create the first account, open the /assistant/compte page of Shelfhold"
+        )
 
 
 @pytest.mark.req("EF-UX-001", "ENF-SEC-008")
@@ -81,6 +98,7 @@ def test_the_code_makes_the_first_account_once_and_is_spent(
         "needs_admin": False,
         "token_configured": False,
         "code_in_logs": False,
+        "language": "fr",
     }
     again = env.other_client("10.0.0.9").post(ROUTE, json=body(code, "second"))
     assert again.status_code == 409 and again.json()["code"] == "setup_closed"

@@ -36,6 +36,17 @@ def fresh(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> Iterator[AuthE
         yield env
 
 
+@pytest.fixture
+def english(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> Iterator[AuthEnv]:
+    """A new instance whose language is English: the screens before sign-in speak it."""
+    with auth_env(
+        monkeypatch,
+        settings.model_copy(update={"setup_token": SecretStr(TOKEN), "language": "en"}),
+        with_admin=False,
+    ) as env:
+        yield env
+
+
 def admins(env: AuthEnv) -> list[str]:
     rows = db_rows(env.settings, "SELECT username FROM user WHERE role='admin'")
     return [str(r[0]) for r in rows]
@@ -51,7 +62,22 @@ def test_status_says_a_new_instance_needs_its_first_account_without_any_session(
         "needs_admin": True,
         "token_configured": True,
         "code_in_logs": False,
+        "language": "fr",
     }
+
+
+@pytest.mark.req("ENF-I18N-001")
+def test_the_status_gives_the_language_of_the_instance(english: AuthEnv) -> None:
+    """The screens that come before any sign-in speak the language of the instance, not the one
+    of the browser: the public status is where they read it."""
+    assert english.client.get(STATUS).json()["language"] == "en"
+
+
+@pytest.mark.req("ENF-I18N-001", "EF-UX-001")
+def test_the_first_administrator_gets_the_language_of_the_instance(english: AuthEnv) -> None:
+    assert english.client.post(ROUTE, json=BODY).status_code == 201
+    rows = db_rows(english.settings, "SELECT locale FROM user WHERE role='admin'")
+    assert [str(r[0]) for r in rows] == ["en"]
 
 
 @pytest.mark.req("EF-UX-001", "ENF-UX-001")
@@ -104,6 +130,7 @@ def test_without_a_secret_in_the_compose_the_door_opens_only_with_the_code_of_th
             "needs_admin": True,
             "token_configured": False,
             "code_in_logs": True,
+            "language": "fr",
         }
         answer = env.client.post(ROUTE, json={**BODY, "setup_token": ""})
         assert answer.status_code in {403, 409, 422}, answer.text

@@ -170,7 +170,7 @@ describe('root layout load', () => {
   it('does not ask for the status of the instance once somebody is signed in', async () => {
     const fetch = fetcher({
       '/api/v1/source': () => json({}, 200),
-      '/api/v1/me/preferences': () => json({}, 200),
+      '/api/v1/me/preferences': () => json({ language: 'fr' }, 200),
       '/api/v1/me': () => json({ role: 'admin', nav: [] }),
       '/api/v1/setup/status': () => json({ needs_admin: true })
     });
@@ -221,7 +221,37 @@ describe('root layout load sets the language before any render', () => {
     });
 
   // req: ENF-I18N-001
-  it('speaks the browser language at once when nobody is signed in', async () => {
+  it('speaks the language of the instance before sign-in, not the one of the browser', async () => {
+    setUiLanguage('fr');
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR', 'fr']);
+    const fetch = fetcher({
+      '/api/v1/source': () => json({}, 200),
+      '/api/v1/me': () => json({ status: 401 }, 401),
+      '/api/v1/setup/status': () => json({ needs_admin: false, language: 'en' })
+    });
+    const data = await load({ fetch, url: new URL('http://x/assistant/compte') } as never);
+    expect(data.language).toBe('en');
+    expect(t('admin.wizard.title')).toBe('Setup');
+    vi.restoreAllMocks();
+  });
+
+  // req: ENF-I18N-001
+  it('falls back to the language of the instance for a profile that has none', async () => {
+    setUiLanguage('fr');
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
+    const fetch = fetcher({
+      '/api/v1/source': () => json({}, 200),
+      '/api/v1/me/preferences': () => json({ theme: 'bibliotheque' }),
+      '/api/v1/me': () => json({ role: 'member', nav: [] }),
+      '/api/v1/setup/status': () => json({ needs_admin: false, language: 'en' })
+    });
+    const data = await load({ fetch } as never);
+    expect(data.language).toBe('en');
+    vi.restoreAllMocks();
+  });
+
+  // req: ENF-I18N-001
+  it('speaks the browser language at once when the status gives no language', async () => {
     setUiLanguage('fr');
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'en']);
     const data = await load({ fetch: nobody(), url: new URL('http://x/assistant/compte') } as never);

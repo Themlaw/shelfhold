@@ -130,7 +130,7 @@ _AS_IS = (
     "auth_forward_enabled", "http_public_rate_per_minute", "http_device_rate_per_minute",
     "device_allow_plain_http", "reading_relay_max_session_hours",
     "wake_timeout_s", "wake_session_s", "maintenance_window_start", "maintenance_window_end",
-    "timezone", "retention_events_days", "retention_audit_days", "backup_retention",
+    "timezone", "language", "retention_events_days", "retention_audit_days", "backup_retention",
     "stream_max_per_profile", "adopt_probe_workers",
     "backup_stale_hours", "fetcher_cache", "comicvine_enabled", "googlebooks_daily_budget",
     "cache_thumbnails_quota_mib", "cache_thumbnails_retention_days",

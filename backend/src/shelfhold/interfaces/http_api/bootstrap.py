@@ -4,7 +4,8 @@ Two anonymous routes, both closed by the facts of the instance and not by a sess
 
 - `GET /api/v1/setup/status`: does a new instance still wait for its first account, did the
   installer put a secret in the compose, and is there a code in the log of the container instead.
-  It tells nothing else (no name, no count, never a secret).
+  It tells nothing else (no name, no count, never a secret), but the language of the instance:
+  the screens that come before any sign-in speak it (ENF-I18N-001).
 - `POST /api/v1/setup/admin`: makes the first administrator and signs in. It needs the secret of
   the compose (`SHELFHOLD_SETUP_TOKEN`) or, when the compose has none, the one-time code the
   server wrote to its log at start-up. It counts a wrong one like a wrong password, and it makes
@@ -18,6 +19,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, SecretStr
 
+from shelfhold.i18n import instance_language
 from shelfhold.identity.public import (
     MAX_PASSWORD_LENGTH,
     AdminExistsError,
@@ -40,6 +42,7 @@ class SetupStatusOut(BaseModel):
     needs_admin: bool
     token_configured: bool  # the secret of the compose
     code_in_logs: bool  # no secret in the compose: a code was written to the log of the server
+    language: str  # the language of the instance: what the screens speak before anyone signs in
 
 
 class FirstAdminIn(BaseModel):
@@ -52,10 +55,13 @@ def build_bootstrap_router(
     setup_token: SecretStr | None,
     setup_code: SetupCode | None = None,
     after_first_admin: Callable[[], None] | None = None,
+    *,
+    language: str | None = None,
 ) -> APIRouter:
     router = APIRouter()
     composed = setup_token.get_secret_value() if setup_token is not None else None
     code = setup_code if setup_code is not None else SetupCode()
+    spoken = language or instance_language()
 
     def expected_secret() -> str | None:
         """The secret of the compose first; without one, the code of this start (if any)."""
@@ -70,6 +76,7 @@ def build_bootstrap_router(
             needs_admin=needs_admin,
             token_configured=bool(composed),
             code_in_logs=not composed and needs_admin and code.active(),
+            language=spoken,
         )
 
     @router.post(SETUP_ADMIN_PATH, response_model=CsrfToken, status_code=201)

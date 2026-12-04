@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from shelfhold.i18n import DEFAULT_LANGUAGE, LANGUAGES
+from shelfhold.i18n import LANGUAGES, instance_language
 
 DEFAULT_THEME = "bibliotheque"  # theme A
 # One folder of tokens per theme under `frontend/src/lib/themes` (a test keeps them level).
@@ -49,7 +49,7 @@ class PreferencesService:
             chosen_theme=chosen,
             available_themes=DELIVERED_THEMES,
             color_scheme=scheme,
-            language=locale if locale in DELIVERED_LANGUAGES else DEFAULT_LANGUAGE,
+            language=locale if locale in DELIVERED_LANGUAGES else instance_language(),
         )
 
     def change(self, user_id: str, changes: Mapping[str, str | None]) -> Preferences:
