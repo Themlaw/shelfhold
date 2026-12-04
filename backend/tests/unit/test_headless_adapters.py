@@ -191,7 +191,10 @@ def _kavita(*, admin: bool = True, created: int = 200, login: int = 200) -> obje
         path = request.url.path
         if path == "/api/Account/login":
             body = json.loads(request.content)
-            assert set(body) == {"apiKey"}  # the key alone: no account, no password
+            # the key, with the empty account and password Kavita's DTO requires
+            assert body == {"username": "", "password": "", "apiKey": body.get("apiKey")}
+            if login == 400:
+                return httpx2.Response(400, json={"title": "One or more validation errors"})
             if login != 200 or body["apiKey"] != PASTED:
                 return httpx2.Response(401, json={"title": "Unauthorized"})
             return httpx2.Response(200, json={"token": "jwt-0038", "username": "reader-admin"})
@@ -225,6 +228,7 @@ def test_kavita_key_logs_in_checks_the_admin_and_creates_the_key_of_its_own() ->
     ("handler", "reason"),
     [
         (_kavita(login=401), "key_refused"),
+        (_kavita(login=400), "key_login_unavailable"),
         (_kavita(admin=False), "not_admin"),
         (_kavita(created=403), "key_not_created"),
     ],
@@ -309,7 +313,7 @@ def test_kavita_revoke_with_key_signs_in_with_the_key_and_deletes_the_old_one() 
     def handler(request: httpx2.Request) -> httpx2.Response:
         seen.append(request)
         if request.url.path == "/api/Account/login":
-            assert json.loads(request.content) == {"apiKey": PASTED}
+            assert json.loads(request.content) == {"username": "", "password": "", "apiKey": PASTED}
             return httpx2.Response(200, json={"token": "jwt-0038"})
         if request.url.path == "/api/Account/auth-keys":
             return httpx2.Response(200, json=[{"id": 9, "key": KAVITA_KEY, "name": "renamed"}])

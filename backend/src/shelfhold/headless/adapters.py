@@ -35,6 +35,13 @@ SERVER_INFO = "/api/Server/server-info-slim"
 KEY_LENGTH = 32  # RotateAuthKeyRequestDto: 8 to 32
 
 
+def _key_login(api_key: str) -> dict[str, str]:
+    """The sign-in body of an Auth Key. Kavita's login DTO marks `username` and `password` as
+    required: without them it answers 400 (a validation error) before it ever reads the key, so
+    they are sent empty; a wrong key is then a 401."""
+    return {"username": "", "password": "", "apiKey": api_key}
+
+
 class _KeyIdReused(Exception):
     """The identifier on record now names a key whose value is not the sealed one."""
 
@@ -202,7 +209,7 @@ class HttpKavitaKeyExchange:
         api_key: str | None = None,
     ) -> bool:
         try:
-            body = {"apiKey": api_key} if api_key else {"username": username, "password": password}
+            body = _key_login(api_key) if api_key else {"username": username, "password": password}
             login = await fetcher.post(base + LOGIN.path, json=body)
             token = _json(login.body).get("token") if login.status == 200 else None
             if not isinstance(token, str) or not token:
@@ -265,11 +272,11 @@ class HttpKavitaKeyExchange:
         """The pasted Auth Key signs in, for this call only: it is never sealed nor logged (the
         guarded fetcher names the route and never the body)."""
         try:
-            login = await fetcher.post(base + LOGIN.path, json={"apiKey": api_key})
+            login = await fetcher.post(base + LOGIN.path, json=_key_login(api_key))
             document = _json(login.body)
             token = document.get("token") if login.status == 200 else None
             if not isinstance(token, str) or not token:
-                if login.status in (400, 401, 403):
+                if login.status in (401, 403):
                     raise TargetExchangeFailed("Kavita refused this key", reason="key_refused")
                 # a Kavita that cannot sign in with a key (an old release, a proxy in the way, a
                 # server error) did not judge the key: that is not the key's fault

@@ -151,7 +151,9 @@ def handle(method: str, target: str, headers: dict[str, str], body: bytes):  # t
         return 404, {}, b"Not Found"
     if (method, lowered) == ("POST", "/api/account/login"):
         data = json.loads(body or b"{}")
-        if "apiKey" in data:  # an Auth Key alone signs in, as in Kavita (OIDC-only installations)
+        if "username" not in data or "password" not in data:  # Kavita's DTO requires both
+            return 400, {}, b'{"title":"One or more validation errors occurred.","status":400}'
+        if data.get("apiKey"):  # an Auth Key alone signs in, as in Kavita (OIDC-only installations)
             if not fake.key_is_valid(data["apiKey"]):
                 return 401, {}, b"Unauthorized"
             return _json({"username": ADMIN, "token": TOKEN})

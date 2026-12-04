@@ -15,6 +15,10 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 | 1.3.0-rc.1, 1.3.0 | 0.6.0-rc.1, 0.6.0 |
 | 1.4.0-rc.1, 1.4.0-rc.2 | 1.0.0-rc.1, 1.0.0-rc.2 |
 
+## Non publié
+
+- **Kavita par clé** : la clé collée est refusée par un vrai Kavita récent, qui exige les champs `username` et `password` de sa connexion (même vides) et répondait `400` avant de lire la clé ; Shelfhold prenait ce `400` pour une clé refusée. La connexion par clé envoie maintenant `{"username": "", "password": "", "apiKey": …}` ; un `400` n'est plus présenté comme une clé refusée (`key_login_unavailable`), seuls `401` et `403` le sont. Les deux faux Kavita du dépôt refusent maintenant une clé seule, comme le vrai.
+
 ## 1.1.0-rc.1 - 2026-12-04
 
 Candidate de la 1.1.0 : confort de lecture pour un enfant, langue d'un profil enfant réglée par le parent, et panneau de sauvegarde plus clair. Deux ajouts au contrat HTTP (`GET /api/v1/works?check=titles`, `PUT /api/v1/profiles/{id}/language`), d'où une mineure.
