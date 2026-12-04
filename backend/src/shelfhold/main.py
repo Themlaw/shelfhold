@@ -30,6 +30,7 @@ from shelfhold.export.targets.kavita import page_probe
 from shelfhold.export.targets.komga import KomgaDestination
 from shelfhold.headless import HeadlessAdmin, wiring
 from shelfhold.headless.applied import record_applied_public_url
+from shelfhold.i18n import set_instance_language
 from shelfhold.identity.adapters.preferences import SqlNotificationPrefsStore, SqlPreferencesStore
 from shelfhold.identity.adapters.user_state_store import user_state_service
 from shelfhold.identity.application.notification_prefs import NotificationPrefsService
@@ -272,6 +273,7 @@ LOGGED_SETTINGS: dict[str, str] = {
     "device_allow_plain_http": "device_allow_plain_http",  # a switch
     "maintenance_window_start": "maintenance_window_start",
     "maintenance_window_end": "maintenance_window_end", "timezone": "timezone",
+    "language": "language",  # the language of the instance, not a secret
     "retention_events_days": "retention_events_days",
     "retention_audit_days": "retention_audit_days",
     "stream_max_per_profile": "stream_max_per_profile",
@@ -325,6 +327,9 @@ def create_app(
     network: Network | None = None,
 ) -> HttpApplication:
     resolved = settings or load_settings(os.environ, db_loader=load_db_settings).values
+    # ENF-I18N-001: before any text is written, the language of the instance is the one the
+    # settings resolved (the log, the first-run screens, the fallback of a profile).
+    set_instance_language(resolved.language)
     clock = clock or SystemClock()
     page_probe.configure(resolved.adopt_probe_workers)  # M4 L36: one bound for every preview
 
@@ -606,6 +611,7 @@ def create_app(
             setup_code,
             # a new instance starts with its shelves, so what is imported has a place to go
             start_shelves,
+            language=resolved.language,  # ENF-I18N-001: what the screens speak before sign-in
         ),  # the first account, behind a secret
         build_setup_router(ops_services, headless_admin),  # L39: the first-run wizard
         build_plans_router(plans),

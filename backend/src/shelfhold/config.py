@@ -194,6 +194,10 @@ class Settings(BaseModel):
     maintenance_window_start: str = "03:00"
     maintenance_window_end: str = "07:00"
     timezone: str = "Europe/Paris"
+    # ENF-I18N-001: the language of the instance, for the text that speaks to nobody in
+    # particular: the command line, the log, the first-run screens before anyone signs in. A
+    # profile keeps its own preference; this is what is read when there is none. `fr` or `en`.
+    language: Literal["fr", "en"] = "fr"
     # ENF-OPS-009: how long the technical history is kept. Events and finished jobs 90 days, the
     # audit one year (never shortened below 90 days: it is the trace of who did what). The
     # recycle bins of the library keep 30 days, a floor that fsops enforces whatever is set here.

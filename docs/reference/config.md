@@ -67,6 +67,7 @@ Version du schéma de `config.toml` : `1.0`. Précédence : variable d'environne
 | `SHELFHOLD_MAINTENANCE_WINDOW_START` | `maintenance_window_start` | str | `03:00` |  | `SHELFHOLD_MAINTENANCE_WINDOW_START_FILE` en lit la valeur dans un fichier |
 | `SHELFHOLD_MAINTENANCE_WINDOW_END` | `maintenance_window_end` | str | `07:00` |  | `SHELFHOLD_MAINTENANCE_WINDOW_END_FILE` en lit la valeur dans un fichier |
 | `SHELFHOLD_TIMEZONE` | `timezone` | str | `Europe/Paris` |  | `SHELFHOLD_TIMEZONE_FILE` en lit la valeur dans un fichier |
+| `SHELFHOLD_LANGUAGE` | `language` | 'fr' \| 'en' | `fr` |  | `SHELFHOLD_LANGUAGE_FILE` en lit la valeur dans un fichier |
 | `SHELFHOLD_RETENTION_EVENTS_DAYS` | `retention_events_days` | int | `90` | >= 7, <= 3650 | `SHELFHOLD_RETENTION_EVENTS_DAYS_FILE` en lit la valeur dans un fichier |
 | `SHELFHOLD_RETENTION_AUDIT_DAYS` | `retention_audit_days` | int | `365` | >= 90, <= 3650 | `SHELFHOLD_RETENTION_AUDIT_DAYS_FILE` en lit la valeur dans un fichier |
 | `SHELFHOLD_CACHE_THUMBNAILS_QUOTA_MIB` | `cache_thumbnails_quota_mib` | int | `2048` | >= 8, <= 65536 | `SHELFHOLD_CACHE_THUMBNAILS_QUOTA_MIB_FILE` en lit la valeur dans un fichier |

@@ -57,6 +57,9 @@ services:
       # Hardened authentication profile: short admin sessions, password asked again for every
       # reserved action, API keys expire within 90 days (docs/admin/durcir.md).
       # SHELFHOLD_AUTH_HARDENED: "true"
+      # The language of the instance: the command line, the log and the first-run screens before
+      # anyone signs in. `fr` (default) or `en`; a profile keeps its own language.
+      # SHELFHOLD_LANGUAGE: "fr"
       # Off by default, nothing leaves the instance until you set them (ENF-PRIV-001, ENF-GOV-004):
       # SHELFHOLD_UPDATE_CHECK_URL: "https://<mirror>/latest.json"   # tells you a version is out
       # SHELFHOLD_PLUGIN_INDEX_URL: "https://<mirror>/index.json"    # where the plugin index is read

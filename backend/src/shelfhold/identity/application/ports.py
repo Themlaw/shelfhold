@@ -315,6 +315,7 @@ class IdentityStore(Protocol):
         now: datetime,
         max_age_rating: int | None = None,
         only_if_no_admin: bool = False,
+        locale: str = DEFAULT_LANGUAGE,
     ) -> bool: ...
     def replace_password_hash(self, user_id: str, expected: str, password_hash: str) -> bool:
         """The new hash of the SAME password, written only while the stored one is still

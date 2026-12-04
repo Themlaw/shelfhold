@@ -19,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 
 from shelfhold.error_catalog import ErrorCode
-from shelfhold.i18n import DEFAULT_LANGUAGE, load_catalog, negotiate, t, t_lang
+from shelfhold.i18n import instance_language, load_catalog, negotiate, t, t_lang
 from shelfhold.identity.domain.credentials import Principal
 from shelfhold.infrastructure.http_headers import apply_security_headers
 from shelfhold.infrastructure.logging import mask_known_secrets
@@ -123,14 +123,16 @@ def language_from_headers(headers: Mapping[str, str], principal: object = None) 
     return negotiate(headers.get("accept-language"))
 
 
-def cause_of(spec: ErrorCode, *, language: str = DEFAULT_LANGUAGE) -> str:
+def cause_of(spec: ErrorCode, *, language: str | None = None) -> str:
     """The probable cause (EF-UX-003): a sentence of the catalog, never a runtime value. The
     code's own sentence when it has one, else the one of its audience: a closed vocabulary, so no
-    path, host name or secret can ride on it, whatever `detail` says."""
-    catalog = load_catalog(language)
+    path, host name or secret can ride on it, whatever `detail` says. No language given: the one
+    of the instance."""
+    chosen = language or instance_language()
+    catalog = load_catalog(chosen)
     return t_lang(
         spec.cause_key if spec.cause_key in catalog else f"errors.cause_default.{spec.audience}",
-        language=language,
+        language=chosen,
     )
 
 
@@ -141,8 +143,9 @@ def problem_body(
     detail: str | None = None,
     request_id: str | None = None,
     extensions: Mapping[str, Any] | None = None,
-    language: str = DEFAULT_LANGUAGE,
+    language: str | None = None,
 ) -> dict[str, Any]:
+    language = language or instance_language()
     action, cause = t_lang(spec.action_key, language=language), cause_of(spec, language=language)
     reason = (extensions or {}).get("reason")
     # a closed word of the code (never free text): the catalog may say, for that reason alone,
@@ -180,7 +183,7 @@ def build_problem_response(
     detail: str | None = None,
     extensions: Mapping[str, Any] | None = None,
     headers: Mapping[str, str] | None = None,
-    language: str = DEFAULT_LANGUAGE,
+    language: str | None = None,
 ) -> JSONResponse:
     """A complete problem response, discretion headers included (usable outside the app stack)."""
     body = problem_body(

@@ -7552,6 +7552,10 @@ export type SetupStatusOut = {
      */
     code_in_logs: boolean;
     /**
+     * Language
+     */
+    language: string;
+    /**
      * Needs Admin
      */
     needs_admin: boolean;

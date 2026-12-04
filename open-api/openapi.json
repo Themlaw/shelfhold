@@ -12637,6 +12637,10 @@
             "title": "Code In Logs",
             "type": "boolean"
           },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
           "needs_admin": {
             "title": "Needs Admin",
             "type": "boolean"
@@ -12649,7 +12653,8 @@
         "required": [
           "needs_admin",
           "token_configured",
-          "code_in_logs"
+          "code_in_logs",
+          "language"
         ],
         "title": "SetupStatusOut",
         "type": "object"

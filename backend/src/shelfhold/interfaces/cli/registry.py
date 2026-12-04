@@ -17,7 +17,7 @@ from types import ModuleType
 import structlog
 
 from shelfhold.config import ConfigError, ResolvedSettings, load_settings
-from shelfhold.i18n import t
+from shelfhold.i18n import set_instance_language, t
 from shelfhold.infrastructure.logging import configure_logging
 from shelfhold.infrastructure.settings_store import load_db_settings
 from shelfhold.jobs.mode import frozen_on_disk
@@ -129,6 +129,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as exc:
         print(t("config.invalid", detail=exc), file=sys.stderr)
         return 2
+    # ENF-I18N-001: the command line speaks the language of the instance, from here on.
+    set_instance_language(resolved.values.language)
     for path in resolved.world_readable_secret_files:
         print(t("config.secret_file_world_readable", path=path), file=sys.stderr)
     # stdout is the output of the command (a JSON document, a list): the logs go to stderr, always.

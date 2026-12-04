@@ -40,16 +40,19 @@ async function readMe(
   }
 }
 
-/** The language of the interface is a preference of the profile (ENF-I18N-001); nothing set (nobody
- * signed in, or an unknown value): the browser languages decide. Defaults to French when unknown. */
-function language(preferences: Record<string, unknown> | null, browserLanguages?: readonly string[]): Language {
-  const value = preferences?.language;
-  if (value === 'fr' || value === 'en') return value;
-  // No profile preference: use the browser languages (ENF-I18N-001)
-  if (browserLanguages && browserLanguages.length > 0) {
-    return detectLanguage(browserLanguages);
-  }
-  return 'fr'; // Default to French when no browser languages are available
+/** The language of the interface (ENF-I18N-001): the preference of the profile, else the language
+ * of the instance (the public status, read before sign-in), else the browser's. */
+function language(
+  preferences: Record<string, unknown> | null,
+  instance: Record<string, unknown> | null,
+  browserLanguages?: readonly string[]
+): Language {
+  const chosen = preferences?.language;
+  if (chosen === 'fr' || chosen === 'en') return chosen;
+  const served = instance?.language;
+  if (served === 'fr' || served === 'en') return served;
+  // Neither a preference nor a readable status: the browser languages decide (ENF-I18N-001)
+  return detectLanguage(browserLanguages);
 }
 
 /** What every screen needs: the address of the source (offered to anyone, ENF-LEG-012) and, for
@@ -72,6 +75,13 @@ export async function load({
   // The preferences are the signed-in person's: asked of nobody, they would only answer 401 (the
   // sign-in page and the first account screen load this layout too).
   const preferences = me === null ? null : await read(fetcher, '/api/v1/me/preferences');
+  // The language of the instance (ENF-I18N-001): the status is public, so it is read before
+  // sign-in; the preference of a signed-in person wins over it, and the status is read for them
+  // only when their preference is not one the catalogs speak.
+  const preference = preferences?.language;
+  const speaksPreference = preference === 'fr' || preference === 'en';
+  const setup =
+    me === null || !speaksPreference ? await read(fetcher, '/api/v1/setup/status') : null;
   // A new instance has no account: whatever the address opened, the first-run wizard starts on
   // the account screen (EF-UX-001). Nothing to type: opening `/` is the whole way in. Only
   // someone nobody knows can be on a new instance, so the status is read for them alone, and the
@@ -79,7 +89,6 @@ export async function load({
   let needsAdmin = false;
   if (me === null) {
     const path = untrack && url ? untrack(() => url.pathname) : (url?.pathname ?? '/');
-    const setup = await read(fetcher, '/api/v1/setup/status');
     needsAdmin = setup?.needs_admin === true;
     if (needsAdmin && path !== WIZARD_ACCOUNT && !path.startsWith('/assistant/')) {
       redirect(307, WIZARD_ACCOUNT);
@@ -119,11 +128,12 @@ export async function load({
     setupRemaining = typeof steps?.remaining === 'number' ? steps.remaining : 0;
   }
   const user = role && typeof me?.username === 'string' ? { name: me.username, role } : null;
-  // Detect language before any render (ENF-I18N-001): profile preference first, else browser languages.
+  // Detect language before any render (ENF-I18N-001): profile preference first, then the language
+  // of the instance, then the browser languages.
   // navigator.languages is only available in the browser; in a pure SPA (ssr=false) this is always the case.
   const browserLangs = typeof navigator !== 'undefined' ? navigator.languages : undefined;
   // set here, before the layout renders: the first screen speaks one language (ENF-I18N-001)
-  const uiLanguage = language(preferences, browserLangs);
+  const uiLanguage = language(preferences, setup, browserLangs);
   setUiLanguage(uiLanguage);
   return {
     sourceUrl,

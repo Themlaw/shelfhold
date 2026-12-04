@@ -28,6 +28,23 @@ DEFAULT_LANGUAGE = "fr"
 LANGUAGES = ("fr", "en")
 NARROW_NBSP = chr(0x202F)
 
+# The language of the instance (`SHELFHOLD_LANGUAGE`): the text that speaks to nobody in
+# particular, and the fallback of a profile that has no preference of its own. Set once at
+# start-up, from the settings, by the server and by the command line.
+_instance_language = DEFAULT_LANGUAGE
+
+
+def instance_language() -> str:
+    """The language of the instance: the CLI, the log, the first-run screens before sign-in."""
+    return _instance_language
+
+
+def set_instance_language(value: str) -> None:
+    """Set the language of the instance; a value the catalogs do not speak leaves the default."""
+    global _instance_language
+    _instance_language = value if value in LANGUAGES else DEFAULT_LANGUAGE
+
+
 _BEFORE_PUNCTUATION = re.compile(f"[ {chr(0x00A0)}{NARROW_NBSP}]+(?=[;:!?])")
 _CODE_SPAN = re.compile(r"(`[^`]*`)")
 _GROUPED = re.compile(r"\{(\w+):(fr|en)\}")
@@ -149,21 +166,25 @@ def render(template: str, *, language: str = DEFAULT_LANGUAGE, **params: object)
 
 
 def t(key: str, **params: object) -> str:
-    """Return the localized message for `key` in French, the language of the CLI; an unknown key
-    raises KeyError. An HTTP answer picks its language with `t_lang` instead."""
-    return t_lang(key, language=DEFAULT_LANGUAGE, **params)
+    """Return the localized message for `key` in the language of the instance, the one of the CLI
+    and of the text that speaks to nobody in particular; an unknown key raises KeyError. An HTTP
+    answer picks its language with `t_lang` instead."""
+    return t_lang(key, language=instance_language(), **params)
 
 
-def t_lang(key: str, *, language: str = DEFAULT_LANGUAGE, **params: object) -> str:
-    """Return the localized message for `key`, in the language of the request or of the profile."""
-    return render(load_catalog(language)[key], language=language, **params)
+def t_lang(key: str, *, language: str | None = None, **params: object) -> str:
+    """Return the localized message for `key`, in the language of the request or of the profile;
+    no language given: the one of the instance."""
+    chosen = language or instance_language()
+    return render(load_catalog(chosen)[key], language=chosen, **params)
 
 
 def negotiate(accept_language: str | None) -> str:
     """The language of an answer when no profile preference says otherwise (HTTP `Accept-Language`).
 
     The first preferred language the catalog speaks wins; a language with `q=0` is excluded, and
-    anything else (no header, `*`, a language that is not delivered) falls back to the default."""
+    anything else (no header, `*`, a language that is not delivered) falls back to the language of
+    the instance."""
     candidates: list[tuple[float, int, str]] = []
     for position, part in enumerate((accept_language or "").split(",")):
         pieces = part.strip().split(";")
@@ -182,4 +203,4 @@ def negotiate(accept_language: str | None) -> str:
     for _quality, _position, tag in sorted(candidates):
         if tag in LANGUAGES:
             return tag
-    return DEFAULT_LANGUAGE
+    return instance_language()

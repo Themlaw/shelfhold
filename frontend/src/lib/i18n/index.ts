@@ -17,7 +17,8 @@ const catalogs = {
 let language: Language = 'fr';
 const cache = new Map<string, IntlMessageFormat>();
 
-/** The language of the interface: the profile preference, else the one of the browser. */
+/** The language of the interface: the profile preference, else the one of the instance, else the
+ * one of the browser. */
 export function uiLanguage(): Language {
   return language;
 }
@@ -29,7 +30,9 @@ export function setUiLanguage(value: Language): void {
   cache.clear();
 }
 
-/** The first preferred language the catalogs speak; none: French (ENF-I18N-001). */
+/** The first preferred language the catalogs speak; none: French (ENF-I18N-001). The last
+ * fallback of the interface, when neither a profile preference nor the instance language is
+ * known. */
 export function detectLanguage(languages: readonly string[] | undefined): Language {
   for (const tag of languages ?? []) {
     const primary = tag.split('-')[0]?.toLowerCase();
