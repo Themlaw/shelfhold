@@ -135,7 +135,7 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   // the address of the instance, nothing else: a new instance leads to the wizard by itself
   await page.goto('/');
   await expect(page).toHaveURL(/\/assistant\/compte$/);
-  await expect(page.getByRole('heading', { name: 'Votre compte', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Votre compte', level: 1 })).toBeVisible();
   await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
   await page.getByLabel('Mot de passe').fill(ADMIN.password);
   await page.getByLabel("Secret d'installation").fill(SETUP_TOKEN); // read in the compose file (no code is asked for)

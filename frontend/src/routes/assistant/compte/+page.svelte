@@ -11,7 +11,9 @@
   import WizardSignedOut from '#lib/components/WizardSignedOut.svelte';
   import { setUiLanguage, t, uiLanguage, type Language } from '#lib/i18n/index.ts';
   import Button from '#lib/ui/atoms/Button.svelte';
+  import IconButton from '#lib/ui/atoms/IconButton.svelte';
   import Input from '#lib/ui/atoms/Input.svelte';
+  import Segmented, { type SegmentOption } from '#lib/ui/atoms/Segmented.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
@@ -25,10 +27,17 @@
     setUiLanguage(next);
     lang = next;
   }
+  const LANGUAGES: readonly SegmentOption[] = [
+    { value: 'fr', label: 'Français' },
+    { value: 'en', label: 'English' }
+  ];
   const pageTitle = $derived.by(() => {
     void lang; // the catalogue is not reactive: the chosen language is what makes the title read again
     return t('admin.wizard.title');
   });
+
+  // The place of this screen in the first-run journey: the account, then the getting-started list.
+  const STEP = { n: 1, total: 2 };
 
   let name = $state<string | null>(null);
   let isAdmin = $state(false);
@@ -38,11 +47,24 @@
   let username = $state('');
   let password = $state('');
   let setupToken = $state('');
+  let showPassword = $state(false);
   let busy = $state(false);
   let problem = $state<ProblemView | null>(null);
   const NEXT = '/mise-en-route';
   let cancelAdvance = () => {};
   onDestroy(() => cancelAdvance());
+
+  // The clipboard is not there everywhere (an old browser, a page not on HTTPS): the button that
+  // reads it is drawn only where it can work.
+  const canPaste = typeof navigator !== 'undefined' && navigator.clipboard !== undefined;
+  async function pasteSetupCode(): Promise<void> {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) setupToken = text.trim();
+    } catch {
+      // the browser refused (no permission, no gesture): the field keeps what it holds
+    }
+  }
 
   onMount(async () => {
     try {
@@ -79,6 +101,7 @@
       fresh = null;
       password = '';
       setupToken = '';
+      showPassword = false;
       await invalidateAll(); // the shell reads who is signed in: the house shows its name from here on
       cancelAdvance = advanceTo(NEXT);
     } catch (error) {
@@ -94,123 +117,193 @@
 </svelte:head>
 
 {#key lang}
-<main class="page page--form wizard" lang={lang}>
-  <div class="running-head"><span>{t('admin.wizard.title')}</span></div>
-  <h1 class="page-title">{t('admin.wizard.title')}</h1>
-  <h2 class="step">{t('admin.wizard.compte.title')}</h2>
-  <div class="body">
-    {#if !loaded}
-      <div aria-busy="true">
-        <p class="visually-hidden" role="status">{t('admin.wizard.loading')}</p>
-        <Skeleton /><Skeleton /><Skeleton short />
-      </div>
-    {:else if signedOut && fresh}
-      {#if fresh.tokenConfigured || fresh.codeInLogs}
-        <form class="create" onsubmit={createAccount} aria-label={t('admin.wizard.compte.create')}>
-          <p class="intro">{t('admin.wizard.compte.intro')}</p>
-          <Field label={t('admin.wizard.compte.username')} required>
-            {#snippet children(control)}
-              <Input {...control} bind:value={username} maxlength={128} autocomplete="username" />
-            {/snippet}
-          </Field>
-          <Field label={t('admin.wizard.compte.password')} hint={t('admin.wizard.compte.password_help')} required>
-            {#snippet children(control)}
-              <Input {...control} type="password" bind:value={password} minlength={10} autocomplete="new-password" />
-            {/snippet}
-          </Field>
-          {#if fresh.tokenConfigured}
-            <Field label={t('admin.wizard.compte.token')} hint={t('admin.wizard.compte.token_help')} required>
-              {#snippet children(control)}
-                <Input {...control} type="password" bind:value={setupToken} autocomplete="off" />
-              {/snippet}
-            </Field>
-          {:else}
-            <Field label={t('admin.wizard.compte.code')} hint={t('admin.wizard.compte.code_help')} required>
-              {#snippet children(control)}
-                <Input {...control} bind:value={setupToken} autocomplete="off" autocapitalize="off" spellcheck={false} mono />
-              {/snippet}
-            </Field>
-          {/if}
-          {#if problem}
-            <ProblemAlert {problem} />
-          {/if}
-          <div class="btn-row">
-            <Button type="submit" variant="primary" size="lg" loading={busy}>{t('admin.wizard.compte.submit')}</Button>
-          </div>
-        </form>
-      {:else}
-        <div role="alert">
-          <Alert tone="warning" title={t('admin.wizard.compte.no_code_title')}>
-            <p>{t('admin.wizard.compte.no_code')}</p>
-          </Alert>
-        </div>
+<main class="setup" lang={lang}>
+  <div class="sheet">
+    <div class="sheet__head">
+      <p class="sheet__step">{t('admin.wizard.step', { ...STEP, name: t('admin.wizard.step.compte') })}</p>
+      {#if signedOut && fresh}
+        <Segmented
+          name="language"
+          legend={t('admin.wizard.language')}
+          hideLegend
+          options={LANGUAGES}
+          value={lang}
+          onchange={(value) => speak(value as Language)}
+        />
       {/if}
-    {:else if signedOut}
-      <WizardSignedOut />
-    {:else if name !== null}
-      <Alert tone="success" title={t('admin.wizard.compte.signed_in', { name })} live="polite" />
-      {#if isAdmin}
-        <div class="btn-row">
-          <Button href={NEXT} variant="primary" iconEnd="right">{t('admin.wizard.compte.continue')}</Button>
-        </div>
-      {:else}
-        <div role="alert">
-          <Alert tone="warning" title={t('admin.wizard.compte.not_admin_title')}>
-            <p>{t('admin.wizard.compte.not_admin')}</p>
-          </Alert>
-        </div>
-      {/if}
+    </div>
+    <h1 class="page-title">{t('admin.wizard.compte.title')}</h1>
+    {#if signedOut && fresh}
+      <p class="lede">{t('admin.wizard.compte.intro')}</p>
     {/if}
+    <div class="body">
+      {#if !loaded}
+        <div aria-busy="true">
+          <p class="visually-hidden" role="status">{t('admin.wizard.loading')}</p>
+          <Skeleton /><Skeleton /><Skeleton short />
+        </div>
+      {:else if signedOut && fresh}
+        {#if fresh.tokenConfigured || fresh.codeInLogs}
+          <form class="create" onsubmit={createAccount} aria-label={t('admin.wizard.compte.create')}>
+            {#if fresh.tokenConfigured}
+              <Field label={t('admin.wizard.compte.token')} required>
+                {#snippet children(control)}
+                  <div class="secret">
+                    <Input {...control} type="password" bind:value={setupToken} autocomplete="off" />
+                    {#if canPaste}
+                      <Button type="button" variant="secondary" size="sm" onclick={pasteSetupCode}>
+                        {t('admin.wizard.compte.paste')}
+                      </Button>
+                    {/if}
+                  </div>
+                {/snippet}
+              </Field>
+              <details class="disclosure">
+                <summary>{t('admin.wizard.compte.token_where')}</summary>
+                <p class="disclosure__body">{t('admin.wizard.compte.token_help')}</p>
+              </details>
+            {:else}
+              <Field label={t('admin.wizard.compte.code')} required>
+                {#snippet children(control)}
+                  <div class="secret">
+                    <Input
+                      {...control}
+                      bind:value={setupToken}
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck={false}
+                      mono
+                    />
+                    {#if canPaste}
+                      <Button type="button" variant="secondary" size="sm" onclick={pasteSetupCode}>
+                        {t('admin.wizard.compte.paste')}
+                      </Button>
+                    {/if}
+                  </div>
+                {/snippet}
+              </Field>
+              <details class="disclosure">
+                <summary>{t('admin.wizard.compte.code_where')}</summary>
+                <p class="disclosure__body">{t('admin.wizard.compte.code_help')}</p>
+              </details>
+            {/if}
+            <Field label={t('admin.wizard.compte.username')} required>
+              {#snippet children(control)}
+                <Input {...control} bind:value={username} maxlength={128} autocomplete="username" />
+              {/snippet}
+            </Field>
+            <Field label={t('admin.wizard.compte.password')} hint={t('admin.wizard.compte.password_help')} required>
+              {#snippet children(control)}
+                <div class="secret">
+                  <Input
+                    {...control}
+                    type={showPassword ? 'text' : 'password'}
+                    bind:value={password}
+                    minlength={10}
+                    autocomplete="new-password"
+                  />
+                  <IconButton
+                    icon="eye"
+                    label={showPassword ? t('admin.wizard.compte.hide_password') : t('admin.wizard.compte.show_password')}
+                    pressed={showPassword}
+                    onclick={() => (showPassword = !showPassword)}
+                  />
+                </div>
+              {/snippet}
+            </Field>
+            {#if problem}
+              <ProblemAlert {problem} />
+            {/if}
+            <Button type="submit" variant="primary" size="lg" block loading={busy}>{t('admin.wizard.compte.submit')}</Button>
+          </form>
+        {:else}
+          <div role="alert">
+            <Alert tone="warning" title={t('admin.wizard.compte.no_code_title')}>
+              <p>{t('admin.wizard.compte.no_code')}</p>
+            </Alert>
+          </div>
+        {/if}
+      {:else if signedOut}
+        <WizardSignedOut />
+      {:else if name !== null}
+        <Alert tone="success" title={t('admin.wizard.compte.signed_in', { name })} live="polite" />
+        {#if isAdmin}
+          <div class="btn-row">
+            <Button href={NEXT} variant="primary" iconEnd="right">{t('admin.wizard.compte.continue')}</Button>
+          </div>
+        {:else}
+          <div role="alert">
+            <Alert tone="warning" title={t('admin.wizard.compte.not_admin_title')}>
+              <p>{t('admin.wizard.compte.not_admin')}</p>
+            </Alert>
+          </div>
+        {/if}
+      {/if}
+    </div>
   </div>
-  {#if signedOut && fresh}
-    <p class="language" aria-label={t('admin.wizard.language')}>
-      <button type="button" class="link" lang="fr" aria-pressed={lang === 'fr'} onclick={() => speak('fr')}>Français</button>
-      <span aria-hidden="true">·</span>
-      <button type="button" class="link" lang="en" aria-pressed={lang === 'en'} onclick={() => speak('en')}>English</button>
-    </p>
-  {/if}
 </main>
 {/key}
 
 <style>
-  .language {
+  /* A lone sheet laid on the paper: narrow, centred, the step of the journey at its head. */
+  .setup {
+    display: grid;
+    justify-items: center;
+  }
+  .sheet {
+    width: min(100%, 27rem);
+    padding: var(--space-5) var(--space-5) var(--space-7);
+    background: var(--color-surface);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-2);
+  }
+  .sheet__head {
     display: flex;
-    gap: var(--space-2);
-    margin: var(--space-5) 0 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+  }
+  .sheet__step {
+    margin: 0;
+    font: italic var(--step--1) / var(--leading-ui) var(--font-text);
     color: var(--color-muted);
-  }
-  .language .link {
-    min-height: 2.75rem;
-    padding: 0 var(--space-2);
-    border: 0;
-    background: none;
-    font: inherit;
-    color: var(--color-accent-text);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  .language .link[aria-pressed='true'] {
-    color: var(--color-ink);
-    text-decoration: none;
-    font-weight: 600;
-  }
-  .page-title {
-    margin-bottom: var(--space-4);
-  }
-  .step {
-    margin: 0 0 var(--space-3);
-    font-size: var(--step-2);
   }
   .body {
     display: grid;
     gap: var(--space-5);
+    margin-top: var(--space-5);
   }
   .create {
     display: grid;
     gap: var(--space-4);
   }
-  .intro {
-    margin: 0;
-    max-width: var(--measure);
+  /* the control and the small button that acts on it sit on one line */
+  .secret {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .secret :global(.input) {
+    flex: 1;
+    min-width: 0;
+  }
+  /* the long way of the code, folded until asked for */
+  .disclosure {
+    padding: var(--space-1) var(--space-3);
+    background: var(--color-surface-2);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-sm);
+    font-size: var(--step--1);
+  }
+  .disclosure summary {
+    font-weight: 500;
+    color: var(--color-accent-text);
+  }
+  .disclosure__body {
+    margin: 0 0 var(--space-2);
+    color: var(--color-muted);
   }
 </style>

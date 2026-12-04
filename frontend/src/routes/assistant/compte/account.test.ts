@@ -52,7 +52,7 @@ describe('Assistant : le premier compte', () => {
     server.use(signedOut, status(true));
     render(Page);
     await screen.findByLabelText("Nom d'utilisateur");
-    expect(screen.getByRole('heading', { level: 1, name: 'Configuration' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Votre compte' })).toBeInTheDocument();
     expect(document.title).toBe('Configuration');
     expect(document.body.textContent).not.toMatch(/Shelfhold est neuf|premier lancement/);
     expect(document.body.textContent?.replace(/SHELFHOLD_SETUP_TOKEN/g, '')).not.toMatch(/shelfhold/i);
@@ -139,6 +139,48 @@ describe('Assistant : le premier compte', () => {
     expect(screen.queryByLabelText("Code d’installation")).toBeNull();
   });
 
+  // req: EF-UX-001
+  it('test_the_paste_button_fills_the_setup_code_from_the_clipboard', async () => {
+    server.use(signedOut, status(true, false, true));
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { readText: () => Promise.resolve('  CodeFromTheLogs0123 \n') },
+      configurable: true
+    });
+    try {
+      render(Page);
+      const code = await screen.findByLabelText("Code d’installation");
+      await userEvent.click(screen.getByRole('button', { name: 'Coller' }));
+      expect(code).toHaveValue('CodeFromTheLogs0123');
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  // req: EF-UX-001
+  it('test_no_paste_button_where_the_clipboard_cannot_be_read', async () => {
+    server.use(signedOut, status(true));
+    render(Page);
+    await screen.findByLabelText("Nom d'utilisateur");
+    expect(screen.queryByRole('button', { name: 'Coller' })).toBeNull();
+  });
+
+  // req: EF-UX-001
+  it('test_the_password_toggle_shows_and_hides_the_password', async () => {
+    server.use(signedOut, status(true));
+    render(Page);
+    const password = await screen.findByLabelText('Mot de passe');
+    expect(password).toHaveAttribute('type', 'password');
+    const toggle = screen.getByRole('button', { name: 'Afficher le mot de passe' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(toggle);
+    expect(password).toHaveAttribute('type', 'text');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveAttribute('aria-label', 'Masquer le mot de passe');
+    await userEvent.click(toggle);
+    expect(password).toHaveAttribute('type', 'password');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
   // req: EF-UX-001, ENF-SEC-008
   it('test_with_neither_a_secret_nor_a_code_the_screen_says_how_to_get_one_and_offers_no_form', async () => {
     server.use(signedOut, status(true, false, false));
@@ -165,10 +207,10 @@ describe('Assistant : le premier compte', () => {
     server.use(signedOut, status(true));
     render(Page);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'English' }));
+    await user.click(await screen.findByRole('radio', { name: 'English' }));
     expect(await screen.findByLabelText('Username')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Your account' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Français' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Your account' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Français' }));
     expect(await screen.findByLabelText("Nom d'utilisateur")).toBeInTheDocument();
   });
 });
