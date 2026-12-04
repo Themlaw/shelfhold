@@ -15,9 +15,20 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 | 1.3.0-rc.1, 1.3.0 | 0.6.0-rc.1, 0.6.0 |
 | 1.4.0-rc.1, 1.4.0-rc.2 | 1.0.0-rc.1, 1.0.0-rc.2 |
 
-## Non publié
+## 1.1.0-rc.1 - 2026-12-04
 
-- **Confort de lecture et de première utilisation (1.0.1)** : les œuvres au titre pauvre (« 12 », « IMG », « scan final », « Sans titre »…) ou sans auteur passent en fin de liste pour un compte enfant (rien n'est caché), et l'administrateur les retrouve dans « Titres à vérifier » (`GET /api/v1/works?check=titles`, réservé à l'administrateur) pour corriger le titre sur la fiche d'administration. Les favoris ont un cœur, distinct de « Mettre de côté », et un texte qui ne renvoie plus d'un bouton à l'autre. « Mes recherches gardées » disparaît pour un enfant (bouton et écran). La fiche dit « Reprendre au chapitre N (67 %) » (« Reprendre (67 %) » pour un livre seul), et le lecteur d'un livre jamais lu part de 0 %. À la dernière page du dernier chapitre ou tome, le lecteur dit « Bravo, tu as fini ! » (« vous avez fini ») avec le retour à la fiche et un lien pour choisir une autre lecture. Le sous-titre de « Compte et sécurité » ne promet les clés d'accès qu'à l'administrateur, qui les a. Avant toute connexion, l'assistant de premier lancement s'appelle « Configuration » et ne montre ni le nom ni le logo ; la marque apparaît une fois connecté. Pour un enfant, une recherche sans résultat dit « Rien trouvé pour « … » ».
+Candidate de la 1.1.0 : confort de lecture pour un enfant, langue d'un profil enfant réglée par le parent, et panneau de sauvegarde plus clair. Deux ajouts au contrat HTTP (`GET /api/v1/works?check=titles`, `PUT /api/v1/profiles/{id}/language`), d'où une mineure.
+
+Migration : non, réversible : oui.
+
+### Ajouté
+
+- **Langue d'un profil enfant réglée par le parent** : un enfant ne change plus sa langue lui-même (`PATCH /me/preferences` répond `403 language_change_child`, rien d'autre n'est modifié). L'administrateur la règle depuis **Réglages, Profils** (ligne « Langue de l'interface »), par `shelfhold profile set <profil> --language fr|en` ou par `PUT /api/v1/profiles/{id}/language` (action réservée, session d'administration récente, jamais une clé d'API ; refusée pour un profil adulte avec `language_only_for_child`). Le changement est tracé (`profile.language_set`).
+- **Confort de lecture et de première utilisation** : les œuvres au titre pauvre (« 12 », « IMG », « scan final », « Sans titre »…) ou sans auteur passent en fin de liste pour un compte enfant (rien n'est caché), et l'administrateur les retrouve dans « Titres à vérifier » (`GET /api/v1/works?check=titles`, réservé à l'administrateur) pour corriger le titre sur la fiche d'administration. Les favoris ont un cœur, distinct de « Mettre de côté », et un texte qui ne renvoie plus d'un bouton à l'autre. « Mes recherches gardées » disparaît pour un enfant (bouton et écran). La fiche dit « Reprendre au chapitre N (67 %) » (« Reprendre (67 %) » pour un livre seul), et le lecteur d'un livre jamais lu part de 0 %. À la dernière page du dernier chapitre ou tome, le lecteur dit « Bravo, tu as fini ! » (« vous avez fini ») avec le retour à la fiche et un lien pour choisir une autre lecture. Le sous-titre de « Compte et sécurité » ne promet les clés d'accès qu'à l'administrateur, qui les a. Avant toute connexion, l'assistant de premier lancement s'appelle « Configuration » et ne montre ni le nom ni le logo ; la marque apparaît une fois connecté. Pour un enfant, une recherche sans résultat dit « Rien trouvé pour « … » ».
+
+### Corrigé
+
+- **Panneau de sauvegarde** : il dit ce qui manque (le dossier, la phrase de passe, ou les deux ; aucun dossier n'est choisi à votre place) et, une fois la sauvegarde faite, le nom du fichier, sa taille et sa date.
 
 ## 1.0.0 - 2026-12-03
 
