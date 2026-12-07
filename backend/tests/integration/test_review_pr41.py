@@ -77,6 +77,9 @@ def test_tunnel_identity_header_without_forward_auth_rejected(
     assert {target for target, _ in rows} >= {"tailscale-user-login", "remote-user"}
     assert all(count == 1 for _, count in rows)  # once per header name
     capsys.readouterr()
+    # `status` reads the last 30 days from its own clock: give it the one the rows were written by
+    # (the test clock starts on a fixed day, which the wall clock leaves behind after a month)
+    monkeypatch.setattr("shelfhold.identity.adapters.factory.SystemClock", lambda: env.clock)
     assert run_cli(monkeypatch, settings, "status") == 0
     assert "tailscale-user-login" in capsys.readouterr().out
 

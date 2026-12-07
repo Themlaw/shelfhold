@@ -143,7 +143,7 @@ describe('OPDS page', () => {
       http.put(`${BASE}/api/v1/sources/opds-1a2b3c4d/active`, async ({ request }) => {
         sent = await request.json();
         active = true;
-        return HttpResponse.json({ key: 'opds-1a2b3c4d', active: true });
+        return HttpResponse.json({ ...{ key: SECOND.key }, active: true });
       })
     );
     render(Page);

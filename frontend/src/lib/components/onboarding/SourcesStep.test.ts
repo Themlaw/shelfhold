@@ -132,7 +132,7 @@ describe('Sources step', () => {
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     expect(await screen.findByText('Choisir le miroir de la bibliothèque')).toBeInTheDocument();
     expect(calls).toEqual([]); // not switched on before its mirror is given
-    await user.click(screen.getByRole('radio', { name: /gutenberg.pglaf.org/ }));
+    await user.click(screen.getByRole('radio', { name: /gutenberg\.pglaf\.org/ }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer et activer' }));
     await vi.waitFor(() => expect(onnext).toHaveBeenCalled());
     expect(calls[0]).toContain('"mirror_url":"https://gutenberg.pglaf.org"');

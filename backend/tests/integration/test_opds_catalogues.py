@@ -426,7 +426,7 @@ def test_two_catalogues_do_not_share_a_key_nor_an_address() -> None:
     other = opds_source("opds-1a2b3c4d").configured(
         {"base_url": "https://calibre.example/opds", "auth": "none"}
     )
-    assert one._key == "opds-0a1b2c3d" and other._key == "opds-1a2b3c4d"
+    assert (one._key, other._key) == ("opds-0a1b2c3d", "opds-1a2b3c4d")
     assert one._base == "https://komga.example/opds"
     assert other._base == "https://calibre.example/opds"
 
