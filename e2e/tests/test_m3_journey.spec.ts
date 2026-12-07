@@ -74,7 +74,7 @@ class Run {
     this.actions.push({ what, kind: 'decision', at_s: Math.round(this.elapsed()) });
     const csrf = (await page.context().cookies()).find((c) => c.name.endsWith('csrf'))?.value ?? '';
     const answer = await page.request.post(url, { data, headers: { 'X-CSRF-Token': csrf } });
-    expect(answer.status(), what).toBeLessThan(300);
+    expect(answer.status(), `${what}: ${await answer.text()}`).toBeLessThan(300);
   }
   elapsed(): number {
     return (Date.now() - this.started) / 1000;
@@ -137,30 +137,34 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await expect(page).toHaveURL(/\/assistant\/compte$/);
   // the account is asked one question at a time: the secret of the compose, then the username,
   // then the password; each question appears as soon as the answer before it holds, and the
-  // answers stay above — one submission, no click between the questions
+  // answers stay above — one submission, no click between the questions (Enter validates each)
   await expect(page.getByRole('heading', { name: /secret d’installation/, level: 1 })).toBeVisible();
+  // each question is asked once the one before it is validated: Enter in its field does it (a key
+  // typed in a text field, no click: « Continuer » would be one)
   await page.getByLabel("Secret d'installation").fill(SETUP_TOKEN); // read in the compose file (no code is asked for)
+  await page.getByLabel("Secret d'installation").press('Enter');
   await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
+  await page.getByLabel("Nom d'utilisateur").press('Enter');
   await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
   await run.click(page.getByRole('button', { name: 'Créer le compte' }), 'create the account (signs in)', 'decision');
-  // the account made, the onboarding goes on from the same page, with the sources (« D'où viendront
-  // vos livres ? »). This journey does not wait for it: the reader is connected from the
-  // destinations (an address typed, no gesture), and every « Passer » of the other steps is a click
-  // the budget would count for nothing the journey needs.
-  await expect(page.getByRole('heading', { name: 'D’où viendront vos livres ?', level: 1 })).toBeVisible();
+  // the account made, the onboarding goes on from the same page with the reader (the sources are
+  // already in place on a new instance). This journey does not follow it: the reader is connected
+  // from the destinations (an address opened, no gesture), because the onboarding's own way costs
+  // the choice and « Valider » on top of the connection and would exceed the budget of actions.
+  await expect(page.getByRole('heading', { name: 'Avec quoi lisez-vous ?', level: 1 })).toBeVisible();
   await page.goto('/reglages/destinations/ajouter?kind=kavita');
   await expect(page.getByRole('heading', { name: "Quelle est l'adresse de Kavita ?", level: 2 })).toBeVisible();
-  // the connection is a conversation: the way appears once the address holds (no click to move
-  // forward), the account once the way is answered, the admin-rights question once it holds
+  // the connection is a conversation: each question is validated before the next is asked, and
+  // Enter in a field (or on the chosen card) does it: a key pressed, no click
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');
+  await page.getByLabel('Adresse de Kavita').press('Enter');
   // the key is the recommended way; this journey uses the account, the second one
-  await run.click(
-    page.getByRole('radio', { name: /^J'ai un compte et son mot de passe/ }),
-    'choose the account and its password',
-    'decision'
-  );
-  await page.getByLabel("Nom d'utilisateur Kavita").fill(KAVITA_USER);
+  const way = page.getByRole('radio', { name: /^J'ai un compte et son mot de passe/ });
+  await run.click(way, 'choose the account and its password', 'decision');
+  await way.press('Enter');
   await page.getByLabel('Mot de passe Kavita').fill(KAVITA_PASSWORD);
+  await page.getByLabel("Nom d'utilisateur Kavita").fill(KAVITA_USER);
+  await page.getByLabel("Nom d'utilisateur Kavita").press('Enter');
   // the simulated Kavita sees the whole volume at the same path: the map the administrator gives
   await page.getByLabel('Chemins des dossiers (avancé)').fill('/library=/library');
   await run.click(page.getByLabel(/j'ai compris/), 'accept the admin key', 'decision');

@@ -669,6 +669,7 @@
                 value="key"
                 bind:group={way}
                 onfocus={() => fieldFocused('way')}
+                onkeydown={(event) => keydown('way', event)}
               />
               <Icon name="key" />
               <span class="way-card__body">
@@ -683,6 +684,7 @@
                 value="password"
                 bind:group={way}
                 onfocus={() => fieldFocused('way')}
+                onkeydown={(event) => keydown('way', event)}
               />
               <Icon name="user" />
               <span class="way-card__body">

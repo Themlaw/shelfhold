@@ -80,6 +80,18 @@ describe('Kavita connection', () => {
   });
 
   // req: EF-UX-001
+  it('validates the way with Enter on the chosen card, as it validates the address', async () => {
+    render(KavitaConnect);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+    await validateAddress(user);
+    await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
+    expect(screen.queryByText('Collez la clé de Kavita.')).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Collez la clé de Kavita.')).toBeInTheDocument();
+  });
+
+  // req: EF-UX-001
   it('does not go on without an answer: it says what is missing under the button', async () => {
     render(KavitaConnect);
     const user = userEvent.setup();
