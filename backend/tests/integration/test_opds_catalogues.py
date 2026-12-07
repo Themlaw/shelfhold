@@ -500,3 +500,119 @@ def test_a_library_switched_on_before_its_settings_exist_is_shown_to_set_up(
     row = next(s for s in items if s["key"] == "gutenberg")
     assert row["configured"] is False
     assert (row["state"], row["code"]) == ("degraded", "source.not_configured")
+
+
+# -- the generic settings route is no way round the catalogue routes ------------------------------
+
+GENERIC = "/api/v1/sources/{key}/settings"
+
+
+def _secret_set(cworld: World, key: str) -> bool:
+    return bool(_secrets(cworld, key))
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008", "EF-USR-024")
+def test_an_admin_api_key_cannot_repoint_a_catalogue_by_the_generic_settings_route(
+    cworld: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    key = _post(cworld, TWO).json()["key"]
+    _set_secret(cworld, key)
+    assert _switch(cworld, key, True).status_code == 200
+    token = _create_key(monkeypatch, capsys, cworld.api.settings)
+    before = (_list(cworld), _secrets(cworld, key))
+    for values in (
+        {"base_url": "https://evil.example/opds"},
+        {"auth": "none"},
+        {"username": "autre"},
+    ):
+        refused = _call(
+            cworld.api.other_client("10.0.0.9"),
+            "PATCH",
+            GENERIC.format(key=key),
+            {"values": values},
+            _bearer(token),
+        )
+        assert refused.status_code == 422, (values, refused.text)
+    assert (_list(cworld), _secrets(cworld, key)) == before  # same host, same secret, still on
+    assert _list(cworld)[0]["base_url"] == "http://komga.example:25600/opds/v1.2"
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
+def test_the_secret_leaves_with_the_address_whatever_the_route(cworld: World) -> None:
+    """The domain layer, not the route: the settings store drops the sealed secrets when the
+    address moves to another origin, and says so only for the secrets that existed."""
+    from shelfhold.ops.opds_catalogues import _schema
+    from shelfhold.plugin_host.settings import SourceSettings
+
+    key = _post(cworld, TWO).json()["key"]
+    _set_secret(cworld, key)
+    comp = cworld.inst.comp
+    store = SourceSettings(comp.engine, comp.vault, now=comp.clock.now)
+    store.set_values(key, _schema(), {"base_url": "http://komga.example:25600/autre"}, actor=None)  # type: ignore[arg-type]
+    assert _secrets(cworld, key) == ["password"]  # same origin: kept
+    store.set_values(key, _schema(), {"base_url": "https://evil.example/opds"}, actor=None)  # type: ignore[arg-type]
+    assert _secrets(cworld, key) == []
+    assert _audit(cworld).count(("source.secret_cleared", f"{key}:password")) == 1
+
+
+@pytest.mark.req("EF-SRC-006")
+def test_a_retired_key_is_never_written_again_by_any_route(
+    cworld: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _post(cworld, ONE).json()["key"] == "opds"
+    assert (
+        cworld.api.client.delete(
+            f"{CATALOGUES}/opds", headers=_csrf(cworld, cworld.api.client)
+        ).status_code
+        == 204
+    )
+    token = _create_key(monkeypatch, capsys, cworld.api.settings)
+    for values in ({"base_url": "https://evil.example/opds"}, {"label": "Revenue"}):
+        for client, headers in (
+            (cworld.api.other_client("10.0.0.9"), _bearer(token)),
+            (cworld.api.client, _csrf(cworld, cworld.api.client)),
+        ):
+            answer = _call(client, "PATCH", GENERIC.format(key="opds"), {"values": values}, headers)
+            assert answer.status_code == 422, (values, answer.text)
+    assert _list(cworld) == []  # the key did not come back, with the history of the old one
+    assert json.loads(_row(cworld, "opds")).get("retired") is True
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-OBS-003")
+def test_a_plain_edit_writes_no_line_for_a_secret_that_was_never_set(cworld: World) -> None:
+    key = _post(cworld, ONE).json()["key"]
+    edited = cworld.api.client.patch(
+        f"{CATALOGUES}/{key}",
+        json={**ONE, "label": "Renommée"},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert edited.status_code == 200
+    assert not [a for a in _audit(cworld) if a[0] == "source.secret_cleared"]
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
+def test_a_path_that_climbs_or_repeats_the_key_is_refused(cworld: World) -> None:
+    base = "https://kavita.example/api/opds"
+    for path in ("{apiKey}/../x", "{apiKey}/%2e%2e/x", "{apiKey}/a%2Fb", "{apiKey}/{apiKey}"):
+        answer = _post(cworld, {"base_url": f"{base}/{path}", "auth": "api_key_path"})
+        assert answer.status_code == 422, (path, answer.text)
+    assert _list(cworld) == []
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
+def test_a_key_written_in_clear_by_an_older_install_is_hidden_and_asked_again(
+    cworld: World,
+) -> None:
+    """An install whose address held the key: the key is never shown, the catalogue is said not to
+    be set up (the search refuses it), and editing it asks for the key again."""
+    clear = "https://kavita.example/api/opds/0123456789abcdef0123"
+    with cworld.inst.engine.begin() as connection:
+        connection.execute(
+            sa.text("INSERT INTO source_config (plugin_id, settings) VALUES ('opds', :s)"),
+            {"s": json.dumps({"base_url": clear, "auth": "api_key_path", "enabled": True})},
+        )
+    cworld.inst.comp.plugins().set_active("opds", True)
+    held = _list(cworld)[0]
+    assert "0123456789abcdef0123" not in json.dumps(held)
+    assert held["base_url"] == "https://kavita.example/api/opds/{apiKey}"
+    assert (held["state"], held["code"]) == ("degraded", "source.not_configured")

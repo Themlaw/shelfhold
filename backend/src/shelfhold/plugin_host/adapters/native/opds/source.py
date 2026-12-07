@@ -68,6 +68,14 @@ OPDS_JSON: Final = ("application/opds+json", "application/json")
 _KEY_IN_PATH = re.compile(
     r"/api/opds/(?!\{)(?:[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}|[0-9A-Za-z_-]{16,})(?:/|$)"
 )
+
+
+def hides_key(url: str) -> str:
+    """The address with a key written in its path (Kavita shows it so) replaced by `{apiKey}`:
+    what a list may show, and what the admin is asked to keep."""
+    return _KEY_IN_PATH.sub("/api/opds/{apiKey}", url, count=1)
+
+
 _UNSAFE_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 MAX_NAME: Final = 120
 SETTINGS_SCHEMA: Final[dict[str, Any]] = {
@@ -167,6 +175,16 @@ class OpdsSource:
         if "@" in parts.netloc or parts.fragment:
             # a credential belongs in the secret settings, never in an address kept in clear
             raise NotConfigured("the catalogue address holds credentials or a fragment")
+        segments = unquote(parts.path).replace("\\", "/").split("/")
+        if (
+            ".." in segments
+            or "." in segments
+            or parts.path.lower().count("%2f")
+            or unquote(parts.path).count("{apiKey}") > 1
+        ):
+            raise NotConfigured(
+                "the catalogue address must be a plain path, with one {apiKey} at most"
+            )
         if _KEY_IN_PATH.search(parts.path):
             # a key written in the address would sit in clear in the settings, references, logs:
             # the path way writes `{apiKey}` in its place and keeps the key as a secret

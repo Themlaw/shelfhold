@@ -46,6 +46,7 @@ from shelfhold.interfaces.http_api.auth import (
     reserved_action,
 )
 from shelfhold.interfaces.http_api.problems import ProblemError
+from shelfhold.ops.opds_catalogues import is_catalogue_key
 from shelfhold.plugin_host import install as guard
 from shelfhold.plugin_host import lifecycle
 from shelfhold.plugin_host.attestation import (
@@ -67,6 +68,7 @@ from shelfhold.plugin_host.settings import (
 __all__ = ["build_plugins_router"]
 
 _SECRET = reserved_action(RESERVED_ACTIONS["source.set_secret"])
+CATALOGUE_FIELDS = frozenset({"base_url", "auth", "username"})
 _ATTEST = reserved_action(RESERVED_ACTIONS["plugin.attest"])
 _ATTEST_PARTITIONING = reserved_action(RESERVED_ACTIONS["plugin.attest_partitioning"])
 # the audit line of the index actions carries its target (`url:key_id`), like the CLI: the
@@ -295,6 +297,12 @@ def build_plugins_router(
         body: SettingsPatch,
         principal: Principal = Depends(admin_only),  # noqa: B008
     ) -> SettingsOut:
+        if is_catalogue_key(key) and not CATALOGUE_FIELDS.isdisjoint(body.values):
+            # the address and the sign-in of a catalogue change on its own routes: a fresh session,
+            # and the secret that no longer applies goes with the change
+            raise ProblemError(
+                "ops.invalid_choice", extensions={"use": "/api/v1/sources/opds/catalogues"}
+            )
         try:
             found = schema(key)
             view = settings().set_values(key, found, body.values, actor=_actor(principal))

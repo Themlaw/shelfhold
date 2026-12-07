@@ -21,7 +21,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from shelfhold.infrastructure.schema import acquisition
 from shelfhold.ops.errors import InvalidChoiceError, UnknownSubjectError
-from shelfhold.plugin_host.adapters.native.opds.source import NotConfigured, OpdsSource
+from shelfhold.plugin_host.adapters.native.opds.source import NotConfigured, OpdsSource, hides_key
 from shelfhold.plugin_host.native_sources import opds_source
 from shelfhold.plugin_host.registry import PluginCandidate, PluginOrigin, PluginStatus
 from shelfhold.plugin_host.settings import (
@@ -152,15 +152,19 @@ class OpdsCatalogueOps:
                 and registry is not None
                 and registry.is_active(row.plugin_id)
             )
+            address = str(settings.get("base_url"))
+            redacted = hides_key(address)
             if not loaded:
                 state, code = "not_loaded", "source.not_loaded"
             elif not active:
                 state, code = "off", None
+            elif redacted != address:  # a key written in clear by an older install: re-enter it
+                state, code = "degraded", "source.not_configured"
             found.append(
                 {
                     "key": row.plugin_id,
                     "label": _label_of(settings),
-                    "base_url": str(settings.get("base_url")),
+                    "base_url": redacted,
                     "auth": str(settings.get("auth") or "none"),
                     "username": settings.get("username")
                     if isinstance(settings.get("username"), str)
@@ -221,10 +225,7 @@ class OpdsCatalogueOps:
         form asks for the new one."""
         before = self._known(key)
         values = self._checked(label, base_url, auth, username)
-        settings = self._settings()
-        for field in self._stale_secrets(before, values):
-            settings.clear_secret(key, _schema(), field, actor=actor)
-        self._write(key, values, actor)
+        self._write(key, values, actor, drop=self._stale_secrets(before, values))
         registry = self._comp.plugins()
         was_on = bool(registry is not None and registry.is_active(key))
         self._register(key, values.get("label"), on=was_on)
@@ -337,9 +338,9 @@ class OpdsCatalogueOps:
                 return True
         return False
 
-    def _write(self, key: str, values: dict[str, Any], actor: Actor) -> None:
-        try:
-            self._settings().set_values(key, _schema(), values, actor=actor)
+    def _write(self, key: str, values: dict[str, Any], actor: Actor, *, drop: list[str]) -> None:
+        try:  # the values and the secrets that no longer apply go in one transaction
+            self._settings().set_values(key, _schema(), values, actor=actor, drop_secrets=drop)
         except SettingValueError as error:
             raise InvalidChoiceError(f"{error.field}: {error.reason}") from None
 

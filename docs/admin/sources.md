@@ -60,7 +60,7 @@ clé d'API) ; supprimer un catalogue est l'action réservée des secrets de sour
 `PUT /api/v1/sources/<clé>/active`. Changer l'adresse vers un autre hôte, ou abandonner une façon de
 s'identifier, **efface le secret scellé** devenu sans objet : il ne suit jamais l'adresse. Une clé écrite
 dans l'adresse (Kavita l'affiche ainsi) est refusée : avec la clé dans le chemin, l'adresse porte `{apiKey}`
-à sa place et la clé est un secret à part. Une clé de catalogue qui a servi n'est jamais redonnée, même après
+à sa place et la clé est un secret à part. La route générique `PATCH /api/v1/sources/<clé>/settings` ne change ni l'adresse ni l'identification d'un catalogue (elle renvoie vers les routes ci-dessus) et n'écrit jamais une clé retirée ; quelle que soit la porte, les secrets scellés sont effacés quand l'adresse change d'hôte. Un chemin `{apiKey}` ne peut ni remonter (`..`) ni répéter la clé. Une installation qui avait gardé la clé en clair dans l'adresse la voit masquée (`{apiKey}`) et le catalogue s'affiche « à régler » : saisissez de nouveau la clé. Une clé de catalogue qui a servi n'est jamais redonnée, même après
 une suppression : les livres déjà reçus gardent leur provenance, avec le nom du catalogue tel qu'il était.
 Les interrupteurs (bibliothèques libres, catalogues, Suwayomi une fois connecté) gardent leur choix dans les
 réglages de la source et le reprennent au démarrage ; un Suwayomi éteint n'est plus interrogé, et modifier
