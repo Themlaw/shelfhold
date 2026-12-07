@@ -11,6 +11,8 @@ import Page from './+page.svelte';
 // secret or the code of the logs, then the username, then the password), with the secret that the
 // installer put in the compose. Nothing is typed on the host machine.
 
+vi.mock('$app/state', () => ({ page: { url: new URL('http://shelfhold.test/assistant/compte') } }));
+
 const BASE = 'http://shelfhold.test';
 const server = setupServer();
 
@@ -30,13 +32,30 @@ beforeEach(() => vi.mocked(goto).mockClear());
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-/** Answer the three questions, one after the other: each one appears as soon as the answer
- * before it holds, and the whole conversation is one submission. */
+const next = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Continuer' }));
+
+/** Answer the three questions, one after the other: each one is asked when the one before is
+ * validated with « Continuer », and the whole conversation is one submission. */
 async function fill(user: ReturnType<typeof userEvent.setup>, token = 'secret-from-compose') {
   await user.type(await screen.findByLabelText("Secret d'installation"), token);
+  await next(user);
   await user.type(screen.getByLabelText("Nom d'utilisateur"), 'owner');
+  await next(user);
   await user.type(screen.getByLabelText('Mot de passe'), 'correct horse battery staple');
 }
+/** what the onboarding reads once the account exists: the checklist and the sources */
+const afterTheAccount = [
+  http.get(`${BASE}/api/v1/setup/steps`, () =>
+    HttpResponse.json({
+      remaining: 8,
+      steps: ['account', 'sources', 'readers', 'shelves', 'devices', 'profiles', 'backup', 'keyring', 'jurisdiction'].map(
+        (id) => ({ id, state: id === 'account' ? 'done' : 'todo', count: null })
+      )
+    })
+  ),
+  http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items: [] }))
+];
 
 describe('Assistant : le premier compte', () => {
   // req: EF-UX-001, ENF-UX-001
@@ -73,32 +92,41 @@ describe('Assistant : le premier compte', () => {
     expect(screen.queryByLabelText("Nom d'utilisateur")).toBeNull();
     expect(screen.queryByLabelText('Mot de passe')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
-    expect(screen.getByText('Question 1 sur 3')).toBeInTheDocument();
+    // the count is the real number of steps of the whole onboarding, the account being the first
+    expect(screen.getByText('Question 1 sur 6')).toBeInTheDocument();
     await user.type(screen.getByLabelText("Secret d'installation"), 'secret-from-compose');
-    // the next question appears by itself, without a click; the answer stays in hand, and the
-    // only button of the conversation waits for the last question
-    expect(screen.getByLabelText("Nom d'utilisateur")).toBeInTheDocument();
-    expect(screen.queryByText('Reçu')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
-    // Enter moves to the question that appeared (it never submits early: nothing was sent)
+    // nothing appears because of what is typed: the next question waits for « Continuer »
+    expect(screen.queryByLabelText("Nom d'utilisateur")).toBeNull();
+    // Enter validates the question as the button does (it never submits early: nothing was sent)
     await user.keyboard('{Enter}');
     expect(screen.getByLabelText("Nom d'utilisateur")).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Créer le compte' })).toBeNull();
     // the secret stays above, one « Modifier » away from its question (twice in the page: the
     // wide recap and the one folded for a phone)
-    expect(screen.getByText('Question 2 sur 3')).toBeInTheDocument();
     expect(screen.getAllByText('Reçu').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByLabelText("Secret d'installation")).toBeNull();
     const edit = screen.getAllByRole('button', { name: /Modifier/ })[0];
     expect(edit).toBeDefined();
     await user.click(edit!);
     expect(await screen.findByLabelText("Secret d'installation")).toHaveValue('secret-from-compose');
-    expect(screen.getByText('Question 1 sur 3')).toBeInTheDocument();
+  });
+
+  // req: EF-UX-001
+  it('test_a_question_left_empty_is_said_and_does_not_go_on', async () => {
+    server.use(signedOut, status(true));
+    render(Page);
+    const user = userEvent.setup();
+    await screen.findByLabelText("Secret d'installation");
+    await next(user);
+    expect(screen.getByRole('alert')).toHaveTextContent('Répondez à cette question pour continuer.');
+    expect(screen.queryByLabelText("Nom d'utilisateur")).toBeNull();
   });
 
   // req: EF-UX-001, ENF-UX-001
-  it('test_the_account_is_made_one_submission_signs_in_and_the_getting_started_list_follows', async () => {
+  it('test_the_account_is_made_one_submission_signs_in_and_the_onboarding_goes_on_on_the_same_page', async () => {
     let body: unknown = null;
     server.use(
+      ...afterTheAccount,
       signedOut,
       status(true),
       http.post(`${BASE}/api/v1/setup/admin`, async ({ request }) => {
@@ -110,15 +138,15 @@ describe('Assistant : le premier compte', () => {
     const user = userEvent.setup();
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Créer le compte' }));
-    expect(await screen.findByText('Connecté en tant que owner.')).toBeInTheDocument();
+    // no page change: the next step is asked in the same column, the account counted as done
+    expect(await screen.findByRole('heading', { level: 1, name: /D’où viendront vos livres/ })).toBeInTheDocument();
+    expect(screen.getByText('Question 2 sur 6')).toBeInTheDocument();
     expect(body).toEqual({
       username: 'owner',
       password: 'correct horse battery staple',
       setup_token: 'secret-from-compose'
     });
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/mise-en-route'), {
-      timeout: 4000
-    });
+    expect(goto).not.toHaveBeenCalled();
   });
 
   // req: EF-UX-001, ENF-SEC-008
@@ -140,13 +168,12 @@ describe('Assistant : le premier compte', () => {
     // the refusal lands under the field it is about, and the screen goes back to its question
     expect(await screen.findByRole('alert')).toHaveTextContent("Le secret d'installation est incorrect.");
     expect(screen.getByLabelText("Secret d'installation")).toHaveValue('nope');
-    expect(screen.getByText('Question 1 sur 3')).toBeInTheDocument();
+    expect(screen.getByText('Question 1 sur 6')).toBeInTheDocument();
     // the long way of the secret is opened (the repair gesture), and the answers already given
     // stay: once the secret is repaired, the account is made again with one submission
     expect(screen.getByText(/SHELFHOLD_SETUP_TOKEN/)).toBeVisible();
     expect(screen.getByLabelText("Nom d'utilisateur")).toHaveValue('owner');
     expect(screen.getByLabelText('Mot de passe')).toHaveValue('correct horse battery staple');
-    await new Promise((resolve) => setTimeout(resolve, 1800));
     expect(goto).not.toHaveBeenCalled();
   });
 
@@ -154,6 +181,7 @@ describe('Assistant : le premier compte', () => {
   it('test_without_a_secret_in_the_compose_the_screen_asks_for_the_code_of_the_logs', async () => {
     let body: unknown = null;
     server.use(
+      ...afterTheAccount,
       signedOut,
       status(true, false, true),
       http.post(`${BASE}/api/v1/setup/admin`, async ({ request }) => {
@@ -170,10 +198,12 @@ describe('Assistant : le premier compte', () => {
     expect(screen.queryByLabelText("Secret d'installation")).toBeNull();
     expect(screen.queryByText(/SHELFHOLD_SETUP_TOKEN/)).toBeNull();
     await user.type(screen.getByLabelText("Code d’installation"), 'CodeFromTheLogs0123');
+    await next(user);
     await user.type(screen.getByLabelText("Nom d'utilisateur"), 'owner');
+    await next(user);
     await user.type(screen.getByLabelText('Mot de passe'), 'correct horse battery staple');
     await user.click(screen.getByRole('button', { name: 'Créer le compte' }));
-    expect(await screen.findByText('Connecté en tant que owner.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /D’où viendront vos livres/ })).toBeInTheDocument();
     expect(body).toMatchObject({ setup_token: 'CodeFromTheLogs0123' });
   });
 

@@ -35,6 +35,9 @@ Admin = Annotated[Principal, Depends(require_admin)]
 # the guard writes no line (`audit=False`): the ops layer writes it, in the transaction that moves
 # the rows; a preview or a refusal leaves none
 _MIGRATE_IDS = reserved_action(RESERVED_ACTIONS["source.migrate_ids"], audit=False)
+# switching a free library or the OPDS catalogue on is the admission the admin vouches for, like
+# marking it family: the same reserved action (a fresh admin session), no new permission
+_SWITCH = reserved_action(RESERVED_ACTIONS["source.mark_family"])
 
 
 class SeriesOut(BaseModel):
@@ -60,6 +63,17 @@ class SourceStateOut(BaseModel):
     base_url: str | None = None  # Suwayomi: the address the admin gave
     roles_unverified: bool = False  # Suwayomi: the rights of the service account are not confirmed
     has_settings: bool
+
+
+class SourceActiveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+
+
+class SourceActiveOut(BaseModel):
+    key: str
+    active: bool
 
 
 class SourcesOut(BaseModel):
@@ -125,6 +139,18 @@ def build_sources_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
         """Every source of the instance with its state: the screen "Sources" (admin only)."""
         with refusals():
             return SourcesOut(items=[SourceStateOut(**s) for s in get_ops().sources.listed()])
+
+    @router.put("/sources/{source_key}/active")
+    def switch_source(
+        source_key: str,
+        body: SourceActiveIn,
+        _admin: Annotated[Principal, Depends(_SWITCH)],
+    ) -> SourceActiveOut:
+        """Switch a free library or the OPDS catalogue on or off (any other key: 422)."""
+        with refusals():
+            return SourceActiveOut(
+                key=source_key, active=get_ops().sources.set_active(source_key, body.active)
+            )
 
     @router.get("/sources/{source_key}/filters")
     def filters(source_key: str, _admin: Admin) -> dict[str, Any]:

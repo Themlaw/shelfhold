@@ -498,6 +498,7 @@ CLOSED = (
     "PUT /api/v1/sources/{key}/secrets/{name}",
     "GET /api/v1/sources/{key}/settings",
     "PATCH /api/v1/sources/{key}/settings",
+    "PUT /api/v1/sources/{source_key}/active",  # a free library or OPDS on or off: reserved
     "GET /api/v1/sources/{source_key}/filters",
     "GET /api/v1/sources/{source_key}/search",
     "GET /api/v1/sources/{source_key}/series/{remote_id:path}/estimate",  # M3 L42

@@ -391,7 +391,7 @@ describe('Search screen, administrator', () => {
     render(Page);
     await search('hobbit');
     expect(await screen.findByText('Aucune source n’est branchée pour l’instant.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources/ajouter');
+    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources');
     expect(screen.queryByRole('region', { name: 'Recherché dans' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Demander' })).toBeNull();
   });

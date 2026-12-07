@@ -9,8 +9,7 @@
   import { onMount } from 'svelte';
   import { clearStepChoice, gettingStarted, setStepChoice, toShelveList } from '#lib/api/index.ts';
   import type { GettingStartedOut } from '#lib/api/types.gen.ts';
-  import QuickSetup from '#lib/components/QuickSetup.svelte';
-  import { isSettled, journeyCount, journeySteps, stepViews, type StepId, type StepView } from '#lib/gettingStarted.ts';
+  import { inOnboarding, isSettled, journeyCount, journeySteps, stepViews, type StepId, type StepView } from '#lib/gettingStarted.ts';
   import { t } from '#lib/i18n/index.ts';
   import { csrfToken } from '#lib/passkeys.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
@@ -21,12 +20,9 @@
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
   import JourneySummary from '#lib/ui/organisms/JourneySummary.svelte';
 
-  const QUICK: readonly StepId[] = ['shelves', 'keyring', 'jurisdiction'];
-
   let answer = $state<GettingStartedOut | null>(null);
   let problem = $state<ProblemView | null>(null);
   let notSaved = $state(false);
-  let open = $state<StepId | null>(null);
   let busy = $state<StepId | null>(null);
   /** the answer the server refused, to try it again from the alert */
   let failed = $state<{ step: StepId; choice: 'later' | 'chosen' } | null>(null);
@@ -83,6 +79,10 @@
     failed = null;
     await load();
   }
+
+  /** « Modifier » for a step that is settled, « Reprendre » for one still to do or set aside. */
+  const actionLabel = (step: StepView): string =>
+    t(isSettled(step.state) ? 'setup.edit' : 'setup.resume');
 
   /** The word the state mark of a row says to a screen reader: the mark alone says nothing to
    * the eye either way, and the summary next to the list already tells the state in full. */
@@ -166,22 +166,13 @@
             <p class="next__why">{t(step.whyKey)}</p>
             <div class="go">
               <div class="go__main">
-                {#if step.href && step.buttonKey}
+                {#if step.href && (inOnboarding(step.id) || step.buttonKey)}
                   <Button href={step.href} variant="primary" size="lg" iconEnd="right">
-                    {t(step.buttonKey)}
+                    {inOnboarding(step.id) ? actionLabel(step) : t(step.buttonKey!)}
                   </Button>
                 {/if}
                 {#if (step.id === 'shelves' || step.id === 'profiles') && toShelve > 0}
                   <Button href="/a-ranger" variant="ghost">{t('setup.shelve_all')}</Button>
-                {/if}
-                {#if QUICK.includes(step.id) && step.state !== 'done'}
-                  <Button
-                    variant="ghost"
-                    aria-expanded={open === step.id}
-                    onclick={() => (open = open === step.id ? null : step.id)}
-                  >
-                    {t(open === step.id ? 'setup.quick.close' : 'setup.quick.open')}
-                  </Button>
                 {/if}
                 {#if step.chooseKey}
                   <Button variant="ghost" loading={busy === step.id} onclick={() => choose(step.id, 'chosen')}>
@@ -193,11 +184,6 @@
                 </Button>
               </div>
             </div>
-            {#if open === step.id && (step.id === 'shelves' || step.id === 'keyring' || step.id === 'jurisdiction')}
-              <div class="step__quick">
-                <QuickSetup kind={step.id} ondone={load} />
-              </div>
-            {/if}
           </section>
         {/if}
 
@@ -233,15 +219,8 @@
                       {#if (step.id === 'shelves' || step.id === 'profiles') && toShelve > 0}
                         <Button href="/a-ranger" variant="ghost" size="sm">{t('setup.shelve_all')}</Button>
                       {/if}
-                      {#if QUICK.includes(step.id) && step.state !== 'done'}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-expanded={open === step.id}
-                          onclick={() => (open = open === step.id ? null : step.id)}
-                        >
-                          {t(open === step.id ? 'setup.quick.close' : 'setup.quick.open')}
-                        </Button>
+                      {#if inOnboarding(step.id) && step.href}
+                        <Button href={step.href} variant="ghost" size="sm">{actionLabel(step)}</Button>
                       {/if}
                       {#if step.chooseKey && step.state !== 'chosen' && step.state !== 'done'}
                         <Button variant="ghost" size="sm" loading={busy === step.id} onclick={() => choose(step.id, 'chosen')}>
@@ -252,17 +231,12 @@
                         <Button variant="ghost" size="sm" loading={busy === step.id} onclick={() => choose(step.id, 'later')}>
                           {t('setup.later')}
                         </Button>
-                      {:else if step.state === 'later' || step.state === 'chosen'}
+                      {:else if !inOnboarding(step.id) && (step.state === 'later' || step.state === 'chosen')}
                         <Button variant="ghost" size="sm" loading={busy === step.id} onclick={() => choose(step.id, null)}>
                           {t(step.state === 'chosen' ? 'setup.change' : 'setup.undo')}
                         </Button>
                       {/if}
                     </div>
-                    {#if open === step.id && (step.id === 'shelves' || step.id === 'keyring' || step.id === 'jurisdiction')}
-                      <div class="step__quick">
-                        <QuickSetup kind={step.id} ondone={load} />
-                      </div>
-                    {/if}
                   {/if}
                 </li>
               {/each}
@@ -442,11 +416,5 @@
   .is-settled .rest__name {
     font-weight: 500;
     color: var(--color-muted);
-  }
-  .step__quick {
-    grid-column: 1 / -1;
-    margin-top: var(--space-2);
-    padding-top: var(--space-3);
-    border-top: var(--rule-hair) solid var(--color-rule);
   }
 </style>

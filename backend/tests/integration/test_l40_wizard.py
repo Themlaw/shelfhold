@@ -43,7 +43,17 @@ from tests.visibility_env import PASSWORD, add_profile
 
 SCREENS = Path(__file__).resolve().parents[3] / "frontend/src/routes/assistant"
 FRONT = Path(__file__).resolve().parents[3] / "frontend/src"
-QUICK = FRONT / "lib/components/QuickSetup.svelte"  # the shelves, the country, the keyring
+ONB = FRONT / "lib/components/onboarding"
+QUICK = ONB / "KeyringStep.svelte"  # the keyring and its recovery kit
+STEPS = (  # the steps of the one continuous onboarding
+    ONB / "SourcesStep.svelte",
+    ONB / "ReaderStep.svelte",
+    ONB / "ShelvesStep.svelte",
+    ONB / "CountryStep.svelte",
+    ONB / "KeyringStep.svelte",
+    ONB / "AccountStep.svelte",
+    SCREENS / "compte/+page.svelte",
+)
 LIST = FRONT / "routes/mise-en-route/+page.svelte"  # the getting-started list
 CATALOG = Path(__file__).resolve().parents[3] / "frontend/src/lib/i18n/fr.json"
 STATE = "/api/v1/setup/state"
@@ -120,7 +130,7 @@ def test_wizard_screens_say_nothing_that_is_not_in_the_catalogue() -> None:
     """No text node typed in a part of the first run: every sentence goes through `t()`, and every
     key it names is in the catalogue."""
     catalog = json.loads(CATALOG.read_text("utf-8"))
-    for path in (QUICK, LIST):
+    for path in (*STEPS, LIST):
         source = path.read_text("utf-8")
         markup = source.split("</script>", 1)[1]
         markup = re.sub(r"<style[^>]*>.*?</style>", "", markup, flags=re.S)  # a style is no text
@@ -545,3 +555,88 @@ def test_family_mark_can_be_undone_by_the_same_door(world: World) -> None:
             == 200
         )
     assert not any(s["family"] for s in _state(world)["sources"])
+
+
+# -- a free library or the OPDS catalogue switched on from the screen: reserved, audited, kept ----
+
+
+def _switch(world: World, key: str, active: bool) -> Any:
+    return world.api.client.put(
+        f"/api/v1/sources/{key}/active",
+        json={"active": active},
+        headers=_csrf(world, world.api.client),
+    )
+
+
+def _enabled(world: World, key: str) -> object:
+    with world.inst.engine.connect() as connection:
+        row = connection.execute(
+            sa.text("SELECT settings FROM source_config WHERE plugin_id = :k"), {"k": key}
+        ).scalar()
+    return (json.loads(row) if isinstance(row, str) else (row or {})).get("enabled")
+
+
+@pytest.mark.req("EF-UX-001", "EF-SRC-024")
+def test_a_free_library_is_switched_on_and_off_and_the_choice_is_kept(world: World) -> None:
+    assert _switch(world, "gutenberg", True).json() == {"key": "gutenberg", "active": True}
+    assert _enabled(world, "gutenberg") is True
+    assert "source.mark_family" in _audit(world)
+    assert _switch(world, "gutenberg", False).json()["active"] is False
+    assert _enabled(world, "gutenberg") is False
+
+
+@pytest.mark.req("EF-UX-001", "EF-SRC-024")
+def test_only_a_free_library_or_opds_may_be_switched_and_nothing_is_written_otherwise(
+    world: World,
+) -> None:
+    for key in ("suwayomi", "lncrawl", "nope"):
+        assert _switch(world, key, True).status_code in {400, 409, 422}, key
+    with world.inst.engine.connect() as connection:
+        left = connection.execute(
+            sa.text("SELECT count(*) FROM source_config WHERE plugin_id IN ('suwayomi','nope')")
+        ).scalar()
+    assert left == 0
+
+
+@pytest.mark.req("EF-UX-001", "EF-USR-024")
+def test_a_member_cannot_switch_a_source(world: World) -> None:
+    client = add_profile(world.api, "member", "member", "10.0.0.5")
+    csrf = _csrf(world, client)
+    answer = _call(client, "PUT", "/api/v1/sources/opds/active", {"active": True}, csrf)
+    assert answer.status_code == 403
+    assert _enabled(world, "opds") is None
+
+
+@pytest.mark.req("EF-UX-001")
+def test_the_registry_applies_the_saved_switches_at_start() -> None:
+    from shelfhold.ops.source_list import apply_saved_switches
+    from shelfhold.plugin_host.registry import PluginRegistry
+
+    class Engine:
+        def connect(self) -> Any:
+            class Rows:
+                def all(self) -> list[Any]:
+                    from types import SimpleNamespace as N
+
+                    return [
+                        N(plugin_id="gutenberg", settings={"enabled": True}),
+                        N(plugin_id="opds", settings={"enabled": False}),
+                        N(plugin_id="wikisource", settings={}),
+                    ]
+
+            class Conn:
+                def __enter__(self) -> Any:
+                    return self
+
+                def __exit__(self, *a: object) -> None:
+                    return None
+
+                def execute(self, *_a: object) -> Rows:
+                    return Rows()
+
+            return Conn()
+
+    registry = PluginRegistry(active_keys=("opds",))
+    apply_saved_switches(Engine(), registry)
+    assert registry.is_active("gutenberg") and not registry.is_active("opds")
+    assert not registry.is_active("wikisource")

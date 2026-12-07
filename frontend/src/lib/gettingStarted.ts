@@ -23,11 +23,20 @@ export interface StepMeta {
   chooseKey?: MessageKey;
 }
 
+/** The steps the onboarding carries, which the list takes up again there: « Reprendre » for one
+ * set aside or not yet done, « Modifier » for one that is settled. The list itself configures
+ * nothing. */
+const IN_ONBOARDING: readonly StepId[] = ['sources', 'readers', 'shelves', 'keyring', 'jurisdiction'];
+export const inOnboarding = (id: StepId): boolean => IN_ONBOARDING.includes(id);
+export function resumeHref(id: StepId): string {
+  return `/assistant/compte?step=${id}`;
+}
+
 export const STEPS: readonly StepMeta[] = [
   { id: 'account', href: null, icon: 'user', titleKey: 'setup.step.account.title', whyKey: 'setup.step.account.why', buttonKey: null },
   {
     id: 'sources',
-    href: '/sources/ajouter',
+    href: resumeHref('sources'),
     icon: 'antenna',
     titleKey: 'setup.step.sources.title',
     whyKey: 'setup.step.sources.why',
@@ -36,7 +45,7 @@ export const STEPS: readonly StepMeta[] = [
   },
   {
     id: 'readers',
-    href: '/reglages/destinations/ajouter',
+    href: resumeHref('readers'),
     icon: 'send',
     titleKey: 'setup.step.readers.title',
     askKey: 'setup.step.readers.ask',
@@ -46,7 +55,7 @@ export const STEPS: readonly StepMeta[] = [
   },
   {
     id: 'shelves',
-    href: '/reglages/etageres',
+    href: resumeHref('shelves'),
     icon: 'books',
     titleKey: 'setup.step.shelves.title',
     whyKey: 'setup.step.shelves.why',
@@ -82,7 +91,7 @@ export const STEPS: readonly StepMeta[] = [
   },
   {
     id: 'keyring',
-    href: '/reglages/securite',
+    href: resumeHref('keyring'),
     icon: 'key',
     titleKey: 'setup.step.keyring.title',
     whyKey: 'setup.step.keyring.why',
@@ -91,7 +100,7 @@ export const STEPS: readonly StepMeta[] = [
   },
   {
     id: 'jurisdiction',
-    href: '/reglages/securite',
+    href: resumeHref('jurisdiction'),
     icon: 'stamp',
     titleKey: 'setup.step.jurisdiction.title',
     whyKey: 'setup.step.jurisdiction.why',

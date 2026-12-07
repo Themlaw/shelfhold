@@ -367,7 +367,7 @@ describe('Health page', () => {
     expect(screen.getByText('Il reste 7 étapes de mise en route')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Reprendre la mise en route' })).toHaveAttribute('href', '/mise-en-route');
     expect(screen.queryByRole('region', { name: 'À traiter' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources/ajouter');
+    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources');
     expect(screen.queryByRole('region', { name: 'Lecteurs et dossiers' })).toBeNull();
     expect(screen.queryByText('Arrivées en attente dans le lecteur')).toBeNull();
   });

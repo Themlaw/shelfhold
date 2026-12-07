@@ -482,6 +482,20 @@ class PluginRegistry:
         """The admin switched this key on (`active_sources`); no list at all means everything is."""
         return self._active_keys is None or key in self._active_keys
 
+    def set_active(self, key: str, on: bool) -> None:
+        """Switch a key on or off while the host runs (the admin's own choice, from the screen).
+        With no list at all (everything is on) the list is first made of every known key."""
+        keys = (
+            set(self._active_keys)
+            if self._active_keys is not None
+            else {r.key for r in self._records}
+        )
+        if on:
+            keys.add(key)
+        else:
+            keys.discard(key)
+        self._active_keys = frozenset(keys)
+
     def active(self) -> list[PluginRecord]:
         """Loaded plugins that are switched on; a fresh install switches none on (ENF-LEG-001)."""
         return [

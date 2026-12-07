@@ -22,6 +22,10 @@
       "base_url"
     ],
     "properties": {
+      "label": {
+        "type": "string",
+        "title": "Name shown in the list"
+      },
       "base_url": {
         "type": "string",
         "title": "Catalogue address (the OPDS root)"

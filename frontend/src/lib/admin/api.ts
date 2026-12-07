@@ -34,6 +34,11 @@ export const putCookies = (key: string, cookies: Record<string, string>) =>
 export const recheckSuwayomi = () => send<unknown>('post', '/api/v1/sources/suwayomi/recheck');
 export const reconnectSuwayomi = () => send<unknown>('post', '/api/v1/sources/suwayomi/reconnect');
 export const confirmRoles = () => send<{ confirmed: boolean }>('post', '/api/v1/sources/suwayomi/confirm-roles');
+/** Switch a free library or the OPDS catalogue on or off (a reserved action: a fresh password). */
+export const switchSource = (key: string, active: boolean) =>
+  send<{ key: string; active: boolean }>('put', `/api/v1/sources/${enc(key)}/active`, { active });
+export const searchSource = (key: string, q = '') =>
+  send<{ items: unknown[]; next: string | null }>('get', `/api/v1/sources/${enc(key)}/search?q=${enc(q)}`);
 export const markFamily = (sourceKeys: string[]) =>
   send<{ family: string[] }>('put', '/api/v1/setup/sources/family', { source_keys: sourceKeys });
 

@@ -17,6 +17,15 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 
 ## Non publié
 
+### Modifié
+
+- **Sources et première installation repensées** : `/sources` liste les types de source (inactifs par défaut) avec « Voir la source » ; `/sources/suwayomi` porte la configuration de Suwayomi ; `/sources/opds` liste le catalogue OPDS (état vide, « Ajouter un catalogue OPDS », formulaire clair) et les bibliothèques libres, chacune avec un interrupteur éteint par défaut ; `/sources/ajouter` renvoie vers `/sources`.
+- **Assistant d'un seul tenant** : une question par étape, avec « Valider » ou « Continuer » (rien ne s'affiche pendant la saisie), « Modifier » sur les étapes faites, « Passer » partout, un choix multiple des sources suivi de la configuration de celles qui en ont besoin, la connexion de Kavita dans la colonne, et un compteur « Question n sur N » au vrai nombre d'étapes. Kavita, le dossier, les étagères, le trousseau et le pays se règlent là ; « Mise en route » ne garde que « Modifier » et « Reprendre ».
+
+### Ajouté
+
+- `PUT /api/v1/sources/{clé}/active` : allume ou éteint une bibliothèque libre ou OPDS (action réservée, sans nouvelle permission) ; le choix reprend au démarrage. Pas de migration.
+
 ## 1.1.0-rc.2 - 2026-12-04
 
 Seconde candidate de la 1.1.0 : la première installation redessinée de bout en bout (compte, mise en route, connexion de Kavita, adoption), la connexion de Kavita par clé réparée, et la langue de l'instance en réglage.

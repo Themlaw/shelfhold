@@ -16,15 +16,27 @@ const row = (over: Record<string, unknown> = {}) => ({
   id: 'T1', name: 'kavita', kind: 'kavita', partitioning: 'none', url: 'http://kavita:5000', account: 'reader-admin',
   key_expires_at: '2027-02-11T09:00:00Z', waiting_state: null, version: '0.9.1', roots: [], shelves: [], ...over
 });
-/** the answers of a whole conversation, up to the button that sends it */
-async function answer(user: ReturnType<typeof userEvent.setup>, way: 'key' | 'password' = 'key') {
-  await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+type User = ReturnType<typeof userEvent.setup>;
+/** « Valider l'adresse »: the address is validated by its own button */
+const validateAddress = (user: User) => user.click(screen.getByRole('button', { name: /Valider l.adresse/ }));
+/** « Continuer »: the question in hand is validated, the next one is asked */
+const next = (user: User) => user.click(screen.getByRole('button', { name: 'Continuer' }));
+/** the first questions: the address, the way and its secret, each validated by its button */
+async function answerUpToRights(user: User, way: 'key' | 'password' = 'key', address = 'http://kavita:5000') {
+  await user.type(screen.getByLabelText(/Adresse de Kavita/), address);
+  await validateAddress(user);
   await user.click(screen.getByRole('radio', { name: way === 'key' ? /^J'ai une clé Kavita/ : /^J'ai un compte et son mot de passe/ }));
+  await next(user);
   if (way === 'key') await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
   else {
     await user.type(screen.getByLabelText(/Nom d'utilisateur Kavita/), 'reader-admin');
     await user.type(screen.getByLabelText(/Mot de passe Kavita/), 'hunter2');
   }
+  await next(user);
+}
+/** the answers of a whole conversation, up to the button that sends it */
+async function answer(user: User, way: 'key' | 'password' = 'key') {
+  await answerUpToRights(user, way);
   await user.click(screen.getByLabelText(/j'ai compris/));
 }
 
@@ -41,20 +53,44 @@ afterAll(() => server.close());
 
 describe('Kavita connection', () => {
   // req: EF-UX-001
-  it('asks one question at a time: the next appears by itself once the answer holds', async () => {
+  it('asks one question at a time: the next comes when the answer is validated, never while typing', async () => {
     render(KavitaConnect);
     const user = userEvent.setup();
     expect(screen.getByText('Question 1 sur 4')).toBeInTheDocument();
     expect(screen.queryByText('Comment voulez-vous connecter Kavita ?')).toBeNull();
-    await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+    // « http » typed, then the whole address: nothing appears, the person has not validated it
+    await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http');
+    expect(screen.queryByText('Comment voulez-vous connecter Kavita ?')).toBeNull();
+    await user.type(screen.getByLabelText(/Adresse de Kavita/), '://kavita:5000');
+    expect(screen.queryByText('Comment voulez-vous connecter Kavita ?')).toBeNull();
+    await validateAddress(user);
     expect(screen.getByText('Comment voulez-vous connecter Kavita ?')).toBeInTheDocument();
     expect(screen.queryByText('Collez la clé de Kavita.')).toBeNull();
+    // choosing a way is not enough either: « Continuer » asks the next question
     await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
+    expect(screen.queryByText('Collez la clé de Kavita.')).toBeNull();
+    await next(user);
     expect(screen.getByText('Collez la clé de Kavita.')).toBeInTheDocument();
     expect(screen.queryByLabelText(/j'ai compris/)).toBeNull();
     await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
+    expect(screen.queryByLabelText(/j'ai compris/)).toBeNull();
+    await next(user);
     expect(screen.getByLabelText(/j'ai compris/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connecter Kavita' })).toBeInTheDocument();
+  });
+
+  // req: EF-UX-001
+  it('does not go on without an answer: it says what is missing under the button', async () => {
+    render(KavitaConnect);
+    const user = userEvent.setup();
+    await validateAddress(user); // nothing typed
+    expect(await screen.findByText('Cette adresse est incomplète.')).toBeInTheDocument();
+    expect(screen.queryByText('Comment voulez-vous connecter Kavita ?')).toBeNull();
+    await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+    await validateAddress(user);
+    await next(user); // no way chosen
+    expect(screen.getByRole('alert')).toHaveTextContent('Choisissez une façon de vous connecter.');
+    expect(screen.queryByText('Collez la clé de Kavita.')).toBeNull();
   });
 
   // req: EF-UX-001
@@ -126,11 +162,9 @@ describe('Kavita connection', () => {
     render(KavitaConnect);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/Adresse de Kavita/), 'kavita:5000');
-    await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
-    await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
-    await user.click(screen.getByLabelText(/j'ai compris/));
-    await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
+    await validateAddress(user);
     expect(await screen.findByText('Cette adresse est incomplète.')).toBeInTheDocument();
+    expect(screen.queryByText('Comment voulez-vous connecter Kavita ?')).toBeNull();
     expect(calls).toBe(0);
     await user.click(screen.getByRole('button', { name: 'Essayer http://kavita:5000' }));
     expect((screen.getByLabelText(/Adresse de Kavita/) as HTMLInputElement).value).toBe('http://kavita:5000');
@@ -243,9 +277,7 @@ describe('Kavita connection', () => {
     );
     render(KavitaConnect);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
-    await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
-    await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
+    await answerUpToRights(user);
     // the rights question says the warning of the catalog: an administrator account is required
     expect(screen.getByText(/Compte administrateur requis/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
@@ -304,6 +336,7 @@ describe('Kavita key renewal', () => {
     expect(screen.queryByLabelText(/Adresse de Kavita/)).toBeNull();
     expect(screen.queryByLabelText(/j'ai compris/)).toBeNull();
     await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
+    await next(user);
     expect(screen.getByRole('link', { name: 'Ouvrir Kavita' })).toHaveAttribute('href', 'http://kavita:5000/settings#clients');
     expect(screen.queryByRole('button', { name: 'Renouveler' })).toBeNull(); // no send while the key is empty
     await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
@@ -325,6 +358,7 @@ describe('Kavita key renewal', () => {
     render(KavitaConnect, { mode: 'rotate', targetId: 'T1', knownUrl: 'http://kavita:5000' });
     const user = userEvent.setup();
     await user.click(screen.getByRole('radio', { name: /^J'ai un compte et son mot de passe/ }));
+    await next(user);
     expect(screen.queryByLabelText(/Nom d'utilisateur Kavita/)).toBeNull();
     await user.type(screen.getByLabelText(/Mot de passe Kavita/), 'hunter2');
     await user.click(screen.getByRole('button', { name: 'Renouveler' }));

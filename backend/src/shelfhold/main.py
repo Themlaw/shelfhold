@@ -147,6 +147,7 @@ from shelfhold.ops.errors import ExitUnavailableError
 from shelfhold.ops.health import OpsHealth
 from shelfhold.ops.notifications import subscribe_notifications
 from shelfhold.ops.requests import build_service, resolve_request_ref, subscribe_arrivals
+from shelfhold.ops.source_list import apply_saved_switches
 from shelfhold.ops.wiring import open_ops
 from shelfhold.plugin_host import lifecycle
 from shelfhold.plugin_host.adapters.rpc.runner_socket import (
@@ -424,6 +425,7 @@ def create_app(
         )
         if judged:
             lifecycle.announce_incompatible(engine, composition.bus, judged)
+        apply_saved_switches(engine, registry)  # what the admin switched from the screen
         plugins[:] = [registry]
         composition.plugins = lambda: plugins[0] if plugins else None
 

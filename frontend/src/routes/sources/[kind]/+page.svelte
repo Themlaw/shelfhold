@@ -27,6 +27,7 @@
     type SourceRow
   } from '#lib/admin/sources.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import SuwayomiForm from '#lib/components/SuwayomiForm.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
   import { needsReauth } from '#lib/triage.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -158,6 +159,13 @@
 
   {#if !loaded}
     <div aria-busy="true"><Skeleton /><Skeleton short /></div>
+  {:else if !source && key === 'suwayomi'}
+    <!-- the kind is known in advance and inactive until it is connected: its page is the form -->
+    <section aria-labelledby="connect-h">
+      <h2 id="connect-h">{t('source_sheet.suwayomi_inactive')}</h2>
+      <p>{t('source_add.suwayomi.lede')}</p>
+      <SuwayomiForm ondone={() => act(async () => undefined, t('source_sheet.suwayomi_connected'))} onsignedout={() => (problem = null)} />
+    </section>
   {:else if !source}
     {#if !problem}
       <Alert tone="warning" title={t('source_sheet.unknown')}>

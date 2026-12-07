@@ -74,6 +74,7 @@ SETTINGS_SCHEMA: Final[dict[str, Any]] = {
     "type": "object",
     "required": ["base_url"],
     "properties": {
+        "label": {"type": "string", "title": "Name shown in the list"},
         "base_url": {"type": "string", "title": "Catalogue address (the OPDS root)"},
         "auth": {
             "type": "string",

@@ -8029,6 +8029,30 @@ export type Source = {
 };
 
 /**
+ * SourceActiveIn
+ */
+export type SourceActiveIn = {
+    /**
+     * Active
+     */
+    active: boolean;
+};
+
+/**
+ * SourceActiveOut
+ */
+export type SourceActiveOut = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Key
+     */
+    key: string;
+};
+
+/**
  * SourceFamilyIn
  */
 export type SourceFamilyIn = {
@@ -21754,6 +21778,44 @@ export type PatchSettingsResponses = {
 };
 
 export type PatchSettingsResponse = PatchSettingsResponses[keyof PatchSettingsResponses];
+
+export type SwitchSourceData = {
+    body: SourceActiveIn;
+    path: {
+        /**
+         * Source Key
+         */
+        source_key: string;
+    };
+    query?: never;
+    url: '/api/v1/sources/{source_key}/active';
+};
+
+export type SwitchSourceErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SwitchSourceError = SwitchSourceErrors[keyof SwitchSourceErrors];
+
+export type SwitchSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceActiveOut;
+};
+
+export type SwitchSourceResponse = SwitchSourceResponses[keyof SwitchSourceResponses];
 
 export type FiltersData = {
     body?: never;

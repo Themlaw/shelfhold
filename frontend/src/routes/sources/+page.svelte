@@ -1,36 +1,50 @@
 <script lang="ts">
-  // "Sources" (EF-SRC-014): every source Shelfhold knows, with its state and the way into its sheet,
-  // not only the ones that are unwell. An instance with no source says so and offers to add one;
-  // « Toutes les sources répondent » is said only when there is at least one and none is unwell.
+  // "Sources": the kinds of source Shelfhold knows in advance (Suwayomi, OPDS, and any other the
+  // server names), each one inactive until the instance holds an active one of it. Nothing is
+  // added from here: a kind is opened with « Voir la source », and it is its own page that holds
+  // its settings (Suwayomi) or its list (OPDS, with the free libraries and one's own catalogues).
   // The server is the gate (the list is the administrator's): a refusal is shown, never an empty
   // list.
   import { onMount } from 'svelte';
   import { listSources } from '#lib/admin/api.ts';
-  import { sourceName, stateLabel, stateSentence, stateTone, type SourceRow } from '#lib/admin/sources.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { sourceName, sourceTypes, stateLabel, stateTone, type SourceRow, type SourceType } from '#lib/admin/sources.ts';
+  import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
   import { problemView, type ProblemView } from '#lib/problems.ts';
   import Badge from '#lib/ui/atoms/Badge.svelte';
   import Button from '#lib/ui/atoms/Button.svelte';
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import Alert from '#lib/ui/molecules/Alert.svelte';
-  import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
   import ProblemAlert, { refusalOf } from '#lib/ui/molecules/ProblemAlert.svelte';
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
 
-  let sources = $state<SourceRow[] | null>(null);
+  let rows = $state<SourceRow[] | null>(null);
   let problem = $state<ProblemView | null>(null);
 
   async function load(): Promise<void> {
     problem = null;
     try {
-      sources = (await listSources()).items;
+      rows = (await listSources()).items;
     } catch (error) {
       problem = problemView(error);
     }
   }
   onMount(load);
 
-  const unwell = $derived((sources ?? []).filter((s) => s.state === 'degraded' || s.state === 'paused'));
+  const types = $derived(rows ? sourceTypes(rows) : []);
+  const unwell = $derived(types.filter((type) => type.state === 'degraded' || type.state === 'paused'));
+
+  const stateWord = (type: SourceType): string =>
+    type.state === 'inactive' ? t('sources_page.state.inactive') : stateLabel(type.state);
+  const tone = (type: SourceType) => (type.state === 'inactive' ? 'neutral' : stateTone(type.state));
+
+  /** The sentence of a kind: what it is, and where it stands. */
+  function sentence(type: SourceType): string {
+    const own = `sources_page.type.${type.key}`;
+    const about = hasMessage(own) ? t(own as MessageKey) : t('sources_page.type.other');
+    if (type.key === 'opds')
+      return `${about} ${t('sources_page.type.opds_count', { count: type.on })}`;
+    return about;
+  }
 </script>
 
 <svelte:head>
@@ -41,49 +55,31 @@
   <PageHead
     title={t('sources_page.title')}
     crumbs={[{ label: t('health_page.crumb'), href: '/reglages' }, { label: t('sources_page.title') }]}
-    lede={sources && sources.length > 0 ? t('sources_page.lede_all') : undefined}
-  >
-    {#snippet actions()}
-      {#if sources}
-        <Button href="/sources/ajouter" variant="primary" icon="plus">{t('sources_page.add')}</Button>
-      {/if}
-    {/snippet}
-  </PageHead>
+    lede={rows ? t('sources_page.lede_types') : undefined}
+  />
   {#if problem}
     <ProblemAlert {problem} kind={refusalOf(problem)} onretry={load} />
-  {:else if sources === null}
+  {:else if rows === null}
     <div aria-busy="true">
       <p class="visually-hidden" role="status">{t('sources_page.loading')}</p>
       <Skeleton /><Skeleton /><Skeleton short />
     </div>
-  {:else if sources.length === 0}
-    <EmptyState title={t('sources_page.empty')}>
-      {t('sources_page.empty_help')}
-      {#snippet actions()}
-        <Button href="/sources/ajouter" variant="primary" icon="plus">{t('sources_page.add')}</Button>
-      {/snippet}
-    </EmptyState>
   {:else}
-    {#if unwell.length === 0}
-      <Alert tone="success" title={t('sources_page.none')} live="polite">
-        <p>{t('sources_page.none_help')}</p>
-      </Alert>
-    {:else}
+    {#if unwell.length > 0}
       <Alert tone="warning" title={t('sources_page.unwell', { count: unwell.length })} live="polite" />
     {/if}
     <ul class="sources">
-      {#each sources as source (source.key)}
-        <li class="source">
+      {#each types as type (type.key)}
+        <li class="source" data-source={type.key} data-state={type.state}>
           <div class="source__head">
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
-            <a class="source__name" href={`/sources/${encodeURIComponent(source.key)}`}>{sourceName(source.key)}</a>
-            <Badge tone={stateTone(source.state)}>{stateLabel(source.state)}</Badge>
-            {#if source.family}<Badge tone="neutral" icon="shield">{t('sources.family_on')}</Badge>{/if}
+            <h2 class="source__name">{sourceName(type.key)}</h2>
+            <Badge tone={tone(type)}>{stateWord(type)}</Badge>
           </div>
-          <p class="source__say">{stateSentence(source)}</p>
-          {#if source.base_url}<p class="source__url"><code>{source.base_url}</code></p>{/if}
+          <p class="source__say">{sentence(type)}</p>
           <div class="source__way">
-            <Button href={`/sources/${encodeURIComponent(source.key)}`} size="sm">{t('sources_page.open')}</Button>
+            <Button href={type.href} size="sm" aria-label={t('sources_page.open_named', { name: sourceName(type.key) })}>
+              {t('sources_page.open')}
+            </Button>
           </div>
         </li>
       {/each}
@@ -114,17 +110,13 @@
     gap: var(--space-2) var(--space-3);
   }
   .source__name {
+    margin: 0;
     font-weight: 600;
     font-size: var(--step-1);
     overflow-wrap: anywhere;
   }
-  .source__say,
-  .source__url {
+  .source__say {
     margin: 0;
-  }
-  .source__url code {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: var(--step--1);
-    overflow-wrap: anywhere;
+    max-width: var(--measure);
   }
 </style>

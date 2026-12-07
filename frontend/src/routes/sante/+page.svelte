@@ -290,7 +290,7 @@
         <EmptyState title={t('health_page.sources_empty')} headingLevel={3} art={false}>
           <p>{t('health_page.sources_empty_body')}</p>
           {#snippet actions()}
-            <Button href="/sources/ajouter" icon="plus">{t('health_page.sources_add')}</Button>
+            <Button href="/sources" icon="plus">{t('health_page.sources_add')}</Button>
           {/snippet}
         </EmptyState>
       {:else}

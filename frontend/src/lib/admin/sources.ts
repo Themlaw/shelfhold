@@ -72,3 +72,71 @@ export function stateSentence(source: SourceRow): string {
   if (source.state === 'not_loaded') return t('sources.say.not_loaded');
   return t(`sources.say.ok.${source.kind}` as MessageKey);
 }
+
+/** The kinds of source Shelfhold knows in advance, in the order the catalogue shows them. The
+ * free libraries and the OPDS catalogue are one kind (« OPDS »): the libraries live in its list. */
+export const OPDS_KEY = 'opds';
+
+/** What the catalogue of kinds shows of one kind: its key, its state, and how many of its members
+ * are on (the libraries and the catalogue of the OPDS kind, the source itself otherwise). */
+export interface SourceType {
+  key: string;
+  state: SourceState | 'inactive';
+  on: number;
+  total: number;
+  href: string;
+}
+
+const isLibrary = (key: string): boolean => (LIBRARIES as readonly string[]).includes(key);
+const WORSE: Record<string, number> = { degraded: 3, paused: 2, not_loaded: 1, ok: 0 };
+
+/** The kinds of source, each inactive until the instance holds an active one. Suwayomi and OPDS
+ * are always listed, whether the instance holds a row for them or not; any other kind the server
+ * names (a connected service, a module) follows, the free libraries being folded into OPDS. */
+export function sourceTypes(rows: readonly SourceRow[]): SourceType[] {
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const types: SourceType[] = [];
+  const suwayomi = byKey.get('suwayomi');
+  types.push({
+    key: 'suwayomi',
+    state: suwayomi && suwayomi.active ? suwayomi.state : 'inactive',
+    on: suwayomi?.active ? 1 : 0,
+    total: 1,
+    href: '/sources/suwayomi'
+  });
+  const members = [OPDS_KEY, ...LIBRARIES].map((key) => byKey.get(key)).filter((row): row is SourceRow => row !== undefined);
+  const live = members.filter((row) => row.active && row.state !== 'off' && row.state !== 'not_loaded');
+  const worst = live.reduce<SourceState | null>(
+    (acc, row) => (acc === null || (WORSE[row.state] ?? 0) > (WORSE[acc] ?? 0) ? row.state : acc),
+    null
+  );
+  types.push({
+    key: OPDS_KEY,
+    state: worst ?? 'inactive',
+    on: live.length,
+    total: LIBRARIES.length + 1,
+    href: '/sources/opds'
+  });
+  for (const row of rows) {
+    if (row.key === 'suwayomi' || row.key === OPDS_KEY || isLibrary(row.key)) continue;
+    types.push({
+      key: row.key,
+      state: row.active ? row.state : 'inactive',
+      on: row.active ? 1 : 0,
+      total: 1,
+      href: `/sources/${encodeURIComponent(row.key)}`
+    });
+  }
+  return types;
+}
+
+/** The name an OPDS catalogue goes by in the list: the name its owner gave, else its host. */
+export function catalogueName(label: unknown, address: unknown): string {
+  const given = typeof label === 'string' ? label.trim() : '';
+  if (given) return given;
+  try {
+    return new URL(String(address)).host;
+  } catch {
+    return String(address ?? '');
+  }
+}

@@ -38,18 +38,23 @@ Conditions communes :
 
 ## Depuis l'écran
 
-**Sources** (`/sources`) liste toutes les sources avec leur état (répond, dégradée, en pause, désactivée,
-non chargée), pas seulement celles qui vont mal, et chacune ouvre sa fiche (`/sources/<clé>`) :
-réglages, secrets, cookies, et, pour Suwayomi, « Revérifier », « Reconnecter » et la confirmation des
-droits du compte de service (`POST /api/v1/sources/suwayomi/confirm-roles`, équivalent de
-`shelfhold source confirm-roles`, action réservée). **Ajouter une source** (`/sources/ajouter`) propose
-l'adresse interne de Docker pour Suwayomi (`http://suwayomi:4567` : elle évite le proxy et
-l'authentification placés devant), le mode de connexion (aucun, Basic, connexion par l'interface) et
-« Tester la connexion » (`POST /api/v1/sources/suwayomi/test` : le même regard que l'ajout, sans rien
-ajouter ni modifier dans Suwayomi). Les bibliothèques libres s'y présentent comme des interrupteurs
-expliqués avec la recherche par la famille ; leur activation reste la variable d'environnement
-`SHELFHOLD_ACTIVE_SOURCES`. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
-d'une source viennent de `GET /api/v1/sources/<clé>/settings`.
+**Sources** (`/sources`) liste les types de source, inactifs tant qu'aucune n'est en place, chacun avec
+« Voir la source » : il n'y a pas de bouton d'ajout, et `/sources/ajouter` renvoie vers cette liste.
+**Suwayomi** (`/sources/suwayomi`) porte sa configuration : l'adresse interne de Docker
+(`http://suwayomi:4567` : elle évite le proxy et l'authentification placés devant), le mode de
+connexion (aucun, Basic, connexion par l'interface), « Tester la connexion »
+(`POST /api/v1/sources/suwayomi/test` : le même regard que l'ajout, sans rien modifier dans Suwayomi),
+« Revérifier », « Reconnecter » et la confirmation des droits du compte de service
+(`POST /api/v1/sources/suwayomi/confirm-roles`, équivalent de `shelfhold source confirm-roles`, action
+réservée). **Catalogue OPDS** (`/sources/opds`) liste le catalogue de l'instance (nom, adresse,
+authentification facultative, essai, enregistrement) et, dans la même liste, les bibliothèques libres
+(Gutenberg et Standard Ebooks, libres de droits aux États-Unis, et Wikisource), chacune avec un interrupteur, éteint par défaut.
+L'interrupteur appelle `PUT /api/v1/sources/<clé>/active` (action réservée, mot de passe redemandé ;
+seules les bibliothèques libres et OPDS sont permises) : le choix est gardé dans les réglages de la
+source et reprend au démarrage. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
+d'une source viennent de `GET /api/v1/sources/<clé>/settings`. Les autres étapes de la première
+installation (Kavita, dossier, étagères, trousseau, pays) se font dans l'assistant, d'un seul tenant ;
+« Mise en route » ne sert ensuite qu'à les modifier ou à reprendre celles qui ont été passées.
 
 ## Valeurs, secrets et cookies
 
