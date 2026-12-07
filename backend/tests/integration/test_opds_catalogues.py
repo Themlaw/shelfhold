@@ -616,3 +616,7 @@ def test_a_key_written_in_clear_by_an_older_install_is_hidden_and_asked_again(
     assert "0123456789abcdef0123" not in json.dumps(held)
     assert held["base_url"] == "https://kavita.example/api/opds/{apiKey}"
     assert (held["state"], held["code"]) == ("degraded", "source.not_configured")
+    # the generic settings sheet shows it hidden too
+    sheet = cworld.api.client.get("/api/v1/sources/opds/settings")
+    assert sheet.status_code == 200 and "0123456789abcdef0123" not in sheet.text
+    assert sheet.json()["values"]["base_url"] == "https://kavita.example/api/opds/{apiKey}"
