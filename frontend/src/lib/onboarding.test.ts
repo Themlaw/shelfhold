@@ -68,6 +68,6 @@ describe('source kinds', () => {
   it('names a catalogue by its given name, else by its host', () => {
     expect(catalogueName('  Ma Calibre ', 'https://x.example/opds')).toBe('Ma Calibre');
     expect(catalogueName('', 'https://calibre.example:8083/opds')).toBe('calibre.example:8083');
-    expect(catalogueName(undefined, 'pas une adresse')).toBe('pas une adresse');
+    expect(catalogueName(undefined, 'not a url')).toBe('not a url');
   });
 });

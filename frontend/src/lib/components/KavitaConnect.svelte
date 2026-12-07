@@ -8,7 +8,7 @@
   // « Clé fournie », and nothing at all once the form is sent. A refusal lands under the field it
   // is about, in two sentences with the gesture that repairs; the technical details stay folded.
   // Nothing appears because of what is typed: each question is asked when the person validates
-  // the one before it (« Valider l'adresse », « Continuer »), so an address half-written never
+  // the one before it (the validate and continue buttons), so an address half-written never
   // brings the next question. In the onboarding (`embedded`) the conversation stands in the column
   // of the page, under the journey's own counter, and ends on « Continuer » instead of moving to
   // the sheet of the reader.
@@ -310,7 +310,7 @@
     }
   }
 
-  /** « Valider l'adresse », « Continuer »: the answer holds, so the next question is asked. */
+  /** The validate and continue buttons: the answer holds, so the next question is asked. */
   function advance(question: Question): void {
     missing = null;
     if (question === 'address') {
