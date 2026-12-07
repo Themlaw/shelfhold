@@ -77,6 +77,23 @@ export function stateSentence(source: SourceRow): string {
  * free libraries and the OPDS catalogue are one kind (« OPDS »): the libraries live in its list. */
 export const OPDS_KEY = 'opds';
 
+/** A source of the kind « catalogue OPDS »: the first one is `opds`, the others `opds-<id>`. */
+export const isCatalogueKey = (key: string): boolean => key === OPDS_KEY || /^opds-[0-9a-f]{8}$/.test(key);
+
+/** One OPDS catalogue of the instance: what its owner gave, never a secret (only whether one is set). */
+export interface CatalogueRow {
+  key: string;
+  label: string | null;
+  base_url: string;
+  auth: 'none' | 'basic' | 'api_key_header' | 'api_key_query' | 'api_key_path';
+  username: string | null;
+  secret_set: boolean;
+  active: boolean;
+  state: SourceState;
+  code: string | null;
+  since: string | null;
+}
+
 /** What the catalogue of kinds shows of one kind: its key, its state, and how many of its members
  * are on (the libraries and the catalogue of the OPDS kind, the source itself otherwise). */
 export interface SourceType {
@@ -104,7 +121,7 @@ export function sourceTypes(rows: readonly SourceRow[]): SourceType[] {
     total: 1,
     href: '/sources/suwayomi'
   });
-  const members = [OPDS_KEY, ...LIBRARIES].map((key) => byKey.get(key)).filter((row): row is SourceRow => row !== undefined);
+  const members = rows.filter((row) => isCatalogueKey(row.key) || isLibrary(row.key));
   const live = members.filter((row) => row.active && row.state !== 'off' && row.state !== 'not_loaded');
   const worst = live.reduce<SourceState | null>(
     (acc, row) => (acc === null || (WORSE[row.state] ?? 0) > (WORSE[acc] ?? 0) ? row.state : acc),
@@ -118,7 +135,7 @@ export function sourceTypes(rows: readonly SourceRow[]): SourceType[] {
     href: '/sources/opds'
   });
   for (const row of rows) {
-    if (row.key === 'suwayomi' || row.key === OPDS_KEY || isLibrary(row.key)) continue;
+    if (row.key === 'suwayomi' || isCatalogueKey(row.key) || isLibrary(row.key)) continue;
     types.push({
       key: row.key,
       state: row.active ? row.state : 'inactive',

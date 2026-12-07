@@ -594,8 +594,8 @@ class Composition:
             ).scalar_one_or_none()
             url = (settings or {}).get("base_url")
             mode = (settings or {}).get("auth_mode")
-            if not url:
-                return None
+            if not url or (settings or {}).get("enabled") is False:
+                return None  # none connected, or the admin switched it off from the screen
             secret = self._suwayomi_secret(connection)
         if service_url_problem(str(url)) is not None:  # edited behind the facade, or its name moved
             return None  # no request leaves for it; `status` says why

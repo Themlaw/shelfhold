@@ -2,9 +2,10 @@
   // The form that connects an OPDS catalogue of one's own (Calibre-web, Komga, a library's feed):
   // a name, the address, and how it lets Shelfhold in. Nothing is drawn because of what is typed:
   // the account or the key appears once a way of signing in has been chosen, and the form is sent
-  // by its own button. The secret is sent once, then wiped; it is never read back. The catalogue
-  // is switched on as it is saved, then asked once whether it answers.
-  import { patchSettings, putSecret, searchSource, switchSource } from '#lib/admin/api.ts';
+  // by its own button. The secret is sent once, then wiped; it is never read back. A new catalogue
+  // is switched on as it is saved; saved or edited, it is asked once whether it answers.
+  import { addCatalogue, editCatalogue, putSecret, searchSource, type CatalogueBody } from '#lib/admin/api.ts';
+  import type { CatalogueRow } from '#lib/admin/sources.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -24,12 +25,13 @@
     ondone,
     onsignedout
   }: {
-    /** a catalogue already held: its name, address and way are the form's starting values */
-    initial?: { label: string; address: string; way: 'none' | 'basic' | 'key' } | null;
+    /** a catalogue already held (edited, not added): the form's starting values. Its secret is
+     * not among them: left empty, the one held is kept. */
+    initial?: CatalogueRow | null;
     submitLabel?: string;
     oncancel?: () => void;
     /** the catalogue is saved and switched on; `answers` is what the first look found */
-    ondone: (saved: { label: string; address: string; answers: boolean }) => void;
+    ondone: (saved: { key: string; label: string; address: string; answers: boolean }) => void;
     onsignedout?: () => void;
   } = $props();
 
@@ -40,23 +42,36 @@
   /* svelte-ignore state_referenced_locally */
   let label = $state(initial?.label ?? '');
   /* svelte-ignore state_referenced_locally */
-  let address = $state(initial?.address ?? '');
+  let address = $state(initial?.base_url ?? '');
   /* svelte-ignore state_referenced_locally */
-  let way = $state<Way | null>(initial?.way ?? 'none');
-  let username = $state('');
+  let way = $state<Way | null>(
+    initial === null || initial === undefined ? 'none' : initial.auth === 'none' ? 'none' : initial.auth === 'basic' ? 'basic' : 'key'
+  );
+  /* svelte-ignore state_referenced_locally */
+  let username = $state(initial?.username ?? '');
   let password = $state('');
   let apiKey = $state('');
-  let place = $state<KeyPlace>('api_key_header');
+  /* svelte-ignore state_referenced_locally */
+  let place = $state<KeyPlace>(
+    initial?.auth === 'api_key_query' || initial?.auth === 'api_key_path' ? initial.auth : 'api_key_header'
+  );
+  /* svelte-ignore state_referenced_locally */
+  const held = initial?.secret_set === true && initial.auth !== 'none';
   let addressError = $state<string | null>(null);
   let secretError = $state<string | null>(null);
   let problem = $state<ProblemView | null>(null);
   let busy = $state(false);
+  let made: CatalogueRow | null = null;
   const reauth = new Reauth();
 
   const wipe = () => {
     password = '';
     apiKey = '';
   };
+
+  /** an edit that changes no secret keeps the one held, when the way of signing in is the same */
+  const keepsSecret = (): boolean =>
+    held && ((way === 'basic' && initial?.auth === 'basic') || (way === 'key' && initial?.auth !== 'basic' && initial?.auth !== 'none'));
 
   function check(): boolean {
     addressError = null;
@@ -71,11 +86,11 @@
       addressError = t('opds.form.address_invalid');
       return false;
     }
-    if (way === 'basic' && (username.trim() === '' || password === '')) {
+    if (way === 'basic' && (username.trim() === '' || (password === '' && !keepsSecret()))) {
       secretError = t('opds.form.account_missing');
       return false;
     }
-    if (way === 'key' && apiKey.trim() === '') {
+    if (way === 'key' && apiKey.trim() === '' && !keepsSecret()) {
       secretError = t('opds.form.key_missing');
       return false;
     }
@@ -88,23 +103,25 @@
     problem = null;
     try {
       const auth = way === 'basic' ? 'basic' : way === 'key' ? place : 'none';
-      await patchSettings('opds', {
+      const body: CatalogueBody = {
         label: label.trim() || null,
         base_url: address.trim(),
         auth,
         username: way === 'basic' ? username.trim() : null
-      });
-      if (way === 'basic') await putSecret('opds', 'password', password);
-      if (way === 'key') await putSecret('opds', 'api_key', apiKey.trim());
+      };
+      // a password asked again after the catalogue was made sends the secret again, never a second one
+      made ??= initial ? await editCatalogue(initial.key, body) : await addCatalogue(body);
+      const row = made;
+      if (way === 'basic' && password !== '') await putSecret(row.key, 'password', password);
+      if (way === 'key' && apiKey.trim() !== '') await putSecret(row.key, 'api_key', apiKey.trim());
       wipe();
-      await switchSource('opds', true);
       let answers = true;
       try {
-        await searchSource('opds', '');
+        await searchSource(row.key, '');
       } catch {
         answers = false;
       }
-      ondone({ label: label.trim(), address: address.trim(), answers });
+      ondone({ key: row.key, label: label.trim(), address: address.trim(), answers });
     } catch (error) {
       if (reauth.askAgain(error, save)) return;
       wipe();

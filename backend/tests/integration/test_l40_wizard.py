@@ -586,14 +586,18 @@ def test_a_free_library_is_switched_on_and_off_and_the_choice_is_kept(world: Wor
 
 
 @pytest.mark.req("EF-UX-001", "EF-SRC-024")
-def test_only_a_free_library_or_opds_may_be_switched_and_nothing_is_written_otherwise(
+def test_only_a_library_a_catalogue_or_suwayomi_may_be_switched_and_nothing_else_is_written(
     world: World,
 ) -> None:
-    for key in ("suwayomi", "lncrawl", "nope"):
-        assert _switch(world, key, True).status_code in {400, 409, 422}, key
+    # lncrawl and an unknown key are no switch; Suwayomi and `opds` are, once they hold a row
+    for key in ("lncrawl", "nope", "suwayomi", "opds"):
+        assert _switch(world, key, True).status_code in {400, 404, 409, 422}, key
     with world.inst.engine.connect() as connection:
         left = connection.execute(
-            sa.text("SELECT count(*) FROM source_config WHERE plugin_id IN ('suwayomi','nope')")
+            sa.text(
+                "SELECT count(*) FROM source_config WHERE plugin_id IN "
+                "('suwayomi','nope','lncrawl','opds')"
+            )
         ).scalar()
     assert left == 0
 

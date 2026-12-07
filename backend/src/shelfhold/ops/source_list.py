@@ -16,7 +16,8 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from shelfhold.infrastructure.schema import acquisition
 from shelfhold.integrations.apprise.channels import ROW_ID as NOTIFICATIONS_ROW
-from shelfhold.ops.errors import InvalidChoiceError
+from shelfhold.ops.errors import InvalidChoiceError, UnknownSubjectError
+from shelfhold.ops.opds_catalogues import OpdsCatalogueOps, is_catalogue_key
 from shelfhold.ops.wizard import FAMILY_PROPOSED
 from shelfhold.plugin_host.registry import PluginOrigin, PluginStatus
 
@@ -27,9 +28,9 @@ __all__ = ["SWITCHABLE", "SourceListOps", "apply_saved_switches"]
 
 # What each key is, for the words on the screen; a key that is in none of these is a module.
 _SERVICES: Final = frozenset({"suwayomi", "lncrawl"})
-_CATALOGS: Final = frozenset({"opds"})
-# The sources the admin may switch on or off from the screen: the free libraries and the OPDS
-# catalogue. The connected services keep their own door (their address, their account).
+# The sources the admin may switch on or off from the screen: the free libraries, her OPDS
+# catalogues (`opds`, `opds-<id>`) and Suwayomi once it is connected. The other connected services
+# keep their own door (their address, their account).
 SWITCHABLE: Final = (*FAMILY_PROPOSED, "opds")
 _LOADED: Final = frozenset({PluginStatus.LOADED, PluginStatus.LOADED_SHIM})
 
@@ -39,7 +40,7 @@ def kind_of(key: str, origin: PluginOrigin | None) -> str:
         return "service"
     if key in FAMILY_PROPOSED:
         return "library"
-    if key in _CATALOGS:
+    if is_catalogue_key(key):
         return "catalog"
     return "module" if origin is PluginOrigin.THIRD_PARTY or origin is None else "builtin"
 
@@ -47,16 +48,25 @@ def kind_of(key: str, origin: PluginOrigin | None) -> str:
 class SourceListOps:
     def __init__(self, comp: Composition) -> None:
         self._comp = comp
+        self.catalogues = OpdsCatalogueOps(comp)  # her OPDS catalogues: add, edit, delete, list
 
     def set_active(self, key: str, active: bool) -> bool:
-        """Switch a free library or the OPDS catalogue on or off, now and after a restart: the
-        choice is kept in the settings row of the source (`enabled`) and read again at start-up.
-        Anything else is refused before anything is written."""
-        if key not in SWITCHABLE:
-            raise InvalidChoiceError("only a free library or the OPDS catalogue may be switched")
+        """Switch a free library, an OPDS catalogue or Suwayomi on or off, now and after a restart:
+        the choice is kept in the settings row of the source (`enabled`) and read again at
+        start-up. Anything else is refused before anything is written."""
+        if not _switchable(key):
+            raise InvalidChoiceError("only a free library, a catalogue or Suwayomi may be switched")
         table = acquisition.source_config
         now = self._comp.clock.now()
         with self._comp.engine.execution_options(shelfhold_begin="BEGIN IMMEDIATE").begin() as c:
+            if key == "suwayomi" or is_catalogue_key(
+                key
+            ):  # a row the admin made: no row, no source
+                held = c.execute(
+                    sa.select(table.c.plugin_id).where(table.c.plugin_id == key)
+                ).first()
+                if held is None or (key == "opds" and not _has_address(c, key)):
+                    raise UnknownSubjectError("no such source")
             c.execute(
                 sqlite_insert(table)
                 .values(plugin_id=key)
@@ -70,7 +80,7 @@ class SourceListOps:
                 .values(settings=merged, updated_at=now)
             )
         registry = self._comp.plugins()
-        if registry is not None:
+        if registry is not None and key != "suwayomi":  # Suwayomi is no plugin of the registry
             registry.set_active(key, active)
         return active
 
@@ -102,7 +112,10 @@ class SourceListOps:
             active = bool(registry is not None and registry.is_active(key))
             reason: str | None = None
             if key == "suwayomi":
-                loaded, active = row is not None, row is not None
+                loaded = row is not None
+                active = row is not None and settings.get("enabled") is not False
+                if row is not None and not active:
+                    state, code = "off", None
             elif record is None:  # a row with no code behind it any more
                 state, code = "not_loaded", "source.not_loaded"
             elif not loaded:
@@ -130,6 +143,18 @@ class SourceListOps:
         return found
 
 
+def _switchable(key: str) -> bool:
+    return key in SWITCHABLE or key == "suwayomi" or is_catalogue_key(key)
+
+
+def _has_address(connection: Any, key: str) -> bool:
+    table = acquisition.source_config
+    settings = connection.execute(
+        sa.select(table.c.settings).where(table.c.plugin_id == key)
+    ).scalar()
+    return isinstance(settings, dict) and bool(settings.get("base_url"))
+
+
 def _is_source(record: Any) -> bool:
     manifest = record.manifest
     return manifest is None or getattr(manifest, "kind", "source") == "source"
@@ -138,10 +163,15 @@ def _is_source(record: Any) -> bool:
 def apply_saved_switches(engine: Any, registry: Any) -> None:
     """At start-up: what the admin switched from the screen is applied over `active_sources`."""
     table = acquisition.source_config
-    with engine.connect() as connection:
-        rows = connection.execute(
-            sa.select(table.c.plugin_id, table.c.settings).where(table.c.plugin_id.in_(SWITCHABLE))
-        ).all()
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(
+                sa.select(table.c.plugin_id, table.c.settings).where(
+                    sa.or_(table.c.plugin_id.in_(SWITCHABLE), table.c.plugin_id.like("opds-%"))
+                )
+            ).all()
+    except sa.exc.OperationalError:  # a database not migrated yet holds no switch
+        return
     for row in rows:
         if isinstance(row.settings, dict) and isinstance(row.settings.get("enabled"), bool):
             registry.set_active(row.plugin_id, row.settings["enabled"])

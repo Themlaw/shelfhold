@@ -46,12 +46,18 @@ connexion (aucun, Basic, connexion par l'interface), « Tester la connexion »
 (`POST /api/v1/sources/suwayomi/test` : le même regard que l'ajout, sans rien modifier dans Suwayomi),
 « Revérifier », « Reconnecter » et la confirmation des droits du compte de service
 (`POST /api/v1/sources/suwayomi/confirm-roles`, équivalent de `shelfhold source confirm-roles`, action
-réservée). **Catalogue OPDS** (`/sources/opds`) liste le catalogue de l'instance (nom, adresse,
-authentification facultative, essai, enregistrement) et, dans la même liste, les bibliothèques libres
-(Gutenberg et Standard Ebooks, libres de droits aux États-Unis, et Wikisource), chacune avec un interrupteur, éteint par défaut.
-L'interrupteur appelle `PUT /api/v1/sources/<clé>/active` (action réservée, mot de passe redemandé ;
-seules les bibliothèques libres et OPDS sont permises) : le choix est gardé dans les réglages de la
-source et reprend au démarrage. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
+réservée). **Catalogue OPDS** (`/sources/opds`) liste les catalogues de l'instance, aussi nombreux qu'on veut, chacun
+avec son nom, son adresse, son authentification facultative (aucune, identifiant et mot de passe, clé d'API),
+son interrupteur, « Modifier » et « Supprimer » (après confirmation) ; dans la même page, les
+bibliothèques libres (Gutenberg et Standard Ebooks, libres de droits aux États-Unis, et Wikisource), chacune
+avec un interrupteur, éteint par défaut. Chaque catalogue est une source à part : `opds` pour le premier,
+puis `opds-<8 hex>`, avec son mot de passe ou sa clé scellés comme ceux de toute source (jamais renvoyés :
+la liste dit seulement s'ils sont enregistrés). L'API : `GET` et `POST /api/v1/sources/opds/catalogues`,
+`PATCH` et `DELETE /api/v1/sources/opds/catalogues/<clé>` (la suppression est l'action réservée des secrets
+de source, mot de passe redemandé, et emporte le secret ; les livres déjà reçus restent). Les interrupteurs
+(bibliothèques libres, catalogues, Suwayomi une fois connecté) appellent `PUT /api/v1/sources/<clé>/active`
+(action réservée, mot de passe redemandé) : le choix est gardé dans les réglages de la source et reprend
+au démarrage ; un Suwayomi éteint n'est plus interrogé. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
 d'une source viennent de `GET /api/v1/sources/<clé>/settings`. Les autres étapes de la première
 installation (Kavita, dossier, étagères, trousseau, pays) se font dans l'assistant, d'un seul tenant ;
 « Mise en route » ne sert ensuite qu'à les modifier ou à reprendre celles qui ont été passées.

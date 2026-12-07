@@ -77,6 +77,13 @@ describe('Sources page', () => {
   });
 
   // req: EF-UX-001
+  it('shows Suwayomi inactive once it is switched off, whatever it was connected to', async () => {
+    server.use(serve([source('suwayomi', 'off', { active: false, base_url: 'http://suwayomi:4567' })]));
+    render(Page);
+    expect(await screen.findAllByText('Inactive')).toHaveLength(2);
+  });
+
+  // req: EF-UX-001
   it('leads the old « add a source » address to the catalogue of kinds', async () => {
     const { load } = await import('./ajouter/+page.ts');
     let thrown: { status?: number; location?: string } = {};

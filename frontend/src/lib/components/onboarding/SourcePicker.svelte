@@ -28,7 +28,7 @@
   <ul role="list">
     {#each items as item (item.id)}
       <li class:is-picked={selected.includes(item.id)}>
-        <label>
+        <label class="pick">
           <input
             type="checkbox"
             value={item.id}
@@ -37,9 +37,9 @@
           />
           <span class="entry">
             <span class="entry__title">{item.title}</span>
+            {#if item.tag}<span class="entry__tag">{item.tag}</span>{/if}
             <span class="entry__note">{item.note}</span>
           </span>
-          {#if item.tag}<span class="entry__tag">{item.tag}</span>{/if}
         </label>
       </li>
     {/each}
@@ -68,9 +68,11 @@
   li {
     border-bottom: var(--rule-hair) solid var(--color-rule);
   }
-  label {
+  /* more than the global rule of a label (a flex row centred on its content) */
+  .index .pick {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    --box: 1.375rem;
+    grid-template-columns: var(--box) minmax(0, 1fr);
     align-items: start;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-2);
@@ -85,9 +87,12 @@
   }
   input {
     appearance: none;
-    width: 1.375rem;
-    height: 1.375rem;
-    margin: 0.125rem 0 0;
+    align-self: start;
+    box-sizing: border-box;
+    width: var(--box);
+    height: var(--box);
+    /* centred on the line of the title, not on the whole entry */
+    margin: calc((var(--step-1) * var(--leading-ui) - var(--box)) / 2) 0 0;
     border: 1.5px solid var(--color-ink);
     border-radius: var(--radius-xs);
     background: var(--color-bg);
@@ -116,22 +121,29 @@
   }
   .entry {
     display: grid;
-    gap: var(--space-1);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title tag'
+      'note note';
+    gap: var(--space-1) var(--space-3);
+    align-items: baseline;
     min-width: 0;
   }
   .entry__title {
+    grid-area: title;
     font: 600 var(--step-1) / var(--leading-ui) var(--font-text);
     overflow-wrap: anywhere;
   }
   .entry__note {
+    grid-area: note;
     color: var(--color-muted);
     max-width: var(--measure);
   }
   .entry__tag {
+    grid-area: tag;
     font: italic var(--step--1) / var(--leading-ui) var(--font-text);
     color: var(--color-muted);
-    white-space: nowrap;
-    padding-top: var(--space-1);
+    white-space: nowrap; /* one line, always: it moves under the note when the width is short */
   }
   .count {
     margin: 0;
@@ -139,12 +151,12 @@
     font-style: italic;
   }
   @media (max-width: 40rem) {
-    label {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-    .entry__tag {
-      grid-column: 2;
-      padding-top: 0;
+    .entry {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'title'
+        'note'
+        'tag';
     }
   }
   @media (prefers-reduced-motion: reduce) {

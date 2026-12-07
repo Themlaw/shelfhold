@@ -13,13 +13,17 @@ const row = (key: string, over: Record<string, unknown> = {}) => ({
   family_proposed: true, reason: null, auth_mode: null, base_url: null, roles_unverified: false,
   has_settings: false, ...over
 });
-const listing = (items: unknown[]) => http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items }));
 const LIBRARIES = [row('gutenberg'), row('wikisource'), row('standardebooks')];
-const opdsRow = (over: Record<string, unknown> = {}) =>
-  row('opds', { kind: 'catalog', family_proposed: false, has_settings: true, ...over });
-const settings = (values: Record<string, unknown>) => ({
-  fields: [], values, secrets: {}, cookies: { set: false, fingerprint: null }, warnings: []
+const catalogue = (key: string, over: Record<string, unknown> = {}) => ({
+  key, label: 'Ma Calibre', base_url: 'https://calibre.example/opds', auth: 'none', username: null,
+  secret_set: false, active: true, state: 'ok', code: null, since: null, ...over
 });
+const SECOND = catalogue('opds-1a2b3c4d', { label: null, base_url: 'http://komga.example:25600/opds', auth: 'basic', username: 'lecteur', secret_set: true, active: false, state: 'off' });
+/** the sources and the catalogues of the instance */
+const serve = (items: unknown[], libraries: unknown[] = LIBRARIES) => [
+  http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items: libraries })),
+  http.get(`${BASE}/api/v1/sources/opds/catalogues`, () => HttpResponse.json({ items }))
+];
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' } as never);
@@ -33,25 +37,26 @@ afterAll(() => server.close());
 
 describe('OPDS page', () => {
   // req: EF-UX-001
-  it('says there is no catalogue of one’s own, and offers to add one here, with the free libraries off', async () => {
-    server.use(listing([...LIBRARIES, opdsRow({ state: 'off' })]), http.get(`${BASE}/api/v1/sources/opds/settings`, () => HttpResponse.json(settings({ auth: 'none' }))));
+  it('says there is no catalogue, offers « Ajouter » once (in the empty state only), libraries off', async () => {
+    server.use(...serve([]));
     render(Page);
     expect(await screen.findByRole('heading', { level: 3, name: 'Aucun catalogue OPDS' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Ajouter un catalogue OPDS' }).length).toBeGreaterThan(0);
-    // the free libraries are in the same list, each with its switch, off by default
-    for (const name of [/Gutenberg/, /Wikisource/, /Standard Ebooks/]) {
-      expect(screen.getByRole('switch', { name: new RegExp(`Activer .*${name.source}`) })).not.toBeChecked();
-    }
+    expect(screen.getAllByRole('button', { name: 'Ajouter un catalogue OPDS' })).toHaveLength(1);
+    // the free libraries are in the same list: the name in the accessible name, « Coupée » shown
+    const gutenberg = screen.getByRole('switch', { name: /^Project Gutenberg.*\s:\sCoupée$/ });
+    expect(gutenberg).not.toBeChecked();
+    expect(gutenberg.closest('label')).toHaveTextContent('Coupée');
+    expect(gutenberg.closest('label')).not.toHaveTextContent('Project Gutenberg');
   });
 
   // req: EF-UX-001
   it('draws nothing of the form until « Ajouter » is pressed, and nothing more while typing', async () => {
-    server.use(listing([...LIBRARIES, opdsRow()]), http.get(`${BASE}/api/v1/sources/opds/settings`, () => HttpResponse.json(settings({}))));
+    server.use(...serve([]));
     render(Page);
     const user = userEvent.setup();
     await screen.findByRole('heading', { level: 3, name: 'Aucun catalogue OPDS' });
     expect(screen.queryByLabelText(/Adresse du catalogue/)).toBeNull();
-    await user.click(screen.getAllByRole('button', { name: 'Ajouter un catalogue OPDS' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Ajouter un catalogue OPDS' }));
     const address = await screen.findByLabelText(/Adresse du catalogue/);
     // the account and the key wait for a chosen way: typing the address brings nothing
     expect(screen.queryByRole('textbox', { name: /^Identifiant/ })).toBeNull();
@@ -63,33 +68,28 @@ describe('OPDS page', () => {
   });
 
   // req: EF-UX-001, ENF-SEC-008
-  it('saves the catalogue, sends the secret once, switches it on and looks whether it answers', async () => {
+  it('adds a catalogue, sends the secret once and looks whether it answers', async () => {
     const calls: string[] = [];
-    let patch: unknown = null;
+    let body: unknown = null;
     let secret: unknown = null;
     server.use(
-      listing([...LIBRARIES, opdsRow()]),
-      http.get(`${BASE}/api/v1/sources/opds/settings`, () => HttpResponse.json(settings({}))),
-      http.patch(`${BASE}/api/v1/sources/opds/settings`, async ({ request }) => {
-        patch = await request.json();
-        calls.push('settings');
-        return HttpResponse.json(settings({}));
+      ...serve([]),
+      http.post(`${BASE}/api/v1/sources/opds/catalogues`, async ({ request }) => {
+        body = await request.json();
+        calls.push('add');
+        return HttpResponse.json(catalogue('opds'), { status: 201 });
       }),
       http.put(`${BASE}/api/v1/sources/opds/secrets/password`, async ({ request }) => {
         secret = await request.json();
         calls.push('secret');
         return HttpResponse.json({ set: true, fingerprint: 'ab12' });
       }),
-      http.put(`${BASE}/api/v1/sources/opds/active`, async ({ request }) => {
-        calls.push(`active:${JSON.stringify(await request.json())}`);
-        return HttpResponse.json({ key: 'opds', active: true });
-      }),
       http.get(`${BASE}/api/v1/sources/opds/search`, () => (calls.push('search'), HttpResponse.json({ items: [], next: null })))
     );
     const { container } = render(Page);
     const user = userEvent.setup();
     await screen.findByRole('heading', { level: 3, name: 'Aucun catalogue OPDS' });
-    await user.click(screen.getAllByRole('button', { name: 'Ajouter un catalogue OPDS' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Ajouter un catalogue OPDS' }));
     await user.type(await screen.findByLabelText(/Nom du catalogue/), 'Ma Calibre');
     await user.type(screen.getByLabelText(/Adresse du catalogue/), 'https://calibre.example/opds');
     await user.click(screen.getByRole('radio', { name: /Identifiant et mot de passe/ }));
@@ -97,24 +97,20 @@ describe('OPDS page', () => {
     await user.type(screen.getByLabelText('Mot de passe'), 'un-mot-de-passe-long');
     await user.click(screen.getByRole('button', { name: 'Enregistrer le catalogue' }));
     expect(await screen.findByText('Le catalogue est enregistré et activé.')).toBeInTheDocument();
-    expect(patch).toEqual({ values: { label: 'Ma Calibre', base_url: 'https://calibre.example/opds', auth: 'basic', username: 'lecteur' } });
+    expect(body).toEqual({ label: 'Ma Calibre', base_url: 'https://calibre.example/opds', auth: 'basic', username: 'lecteur' });
     expect(secret).toEqual({ value: 'un-mot-de-passe-long' });
-    expect(calls).toEqual(['settings', 'secret', 'active:{"active":true}', 'search']);
+    expect(calls).toEqual(['add', 'secret', 'search']);
     expect(container.innerHTML).not.toContain('un-mot-de-passe-long');
   });
 
   // req: EF-UX-001
   it('refuses a badly written address under its field before anything is sent', async () => {
     let calls = 0;
-    server.use(
-      listing([...LIBRARIES, opdsRow()]),
-      http.get(`${BASE}/api/v1/sources/opds/settings`, () => HttpResponse.json(settings({}))),
-      http.patch(`${BASE}/api/v1/sources/opds/settings`, () => (calls += 1, HttpResponse.json(settings({}))))
-    );
+    server.use(...serve([]), http.post(`${BASE}/api/v1/sources/opds/catalogues`, () => (calls += 1, HttpResponse.json(catalogue('opds')))));
     render(Page);
     const user = userEvent.setup();
     await screen.findByRole('heading', { level: 3, name: 'Aucun catalogue OPDS' });
-    await user.click(screen.getAllByRole('button', { name: 'Ajouter un catalogue OPDS' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Ajouter un catalogue OPDS' }));
     await user.type(await screen.findByLabelText(/Adresse du catalogue/), 'calibre.example');
     await user.click(screen.getByRole('button', { name: 'Enregistrer le catalogue' }));
     expect(await screen.findByText(/Cette adresse n’est pas valide/)).toBeInTheDocument();
@@ -122,52 +118,121 @@ describe('OPDS page', () => {
   });
 
   // req: EF-UX-001
-  it('lists the catalogue held, with its switch, and keeps the free libraries below', async () => {
-    server.use(
-      listing([...LIBRARIES, opdsRow({ state: 'ok', active: true })]),
-      http.get(`${BASE}/api/v1/sources/opds/settings`, () =>
-        HttpResponse.json(settings({ label: 'Ma Calibre', base_url: 'https://calibre.example/opds', auth: 'api_key_header' }))
-      )
-    );
+  it('lists every catalogue with its switch, « Modifier » and « Supprimer », and the header offers « Ajouter »', async () => {
+    server.use(...serve([catalogue('opds'), SECOND]));
     render(Page);
     expect(await screen.findByText('Ma Calibre')).toBeInTheDocument();
-    expect(screen.getByText('https://calibre.example/opds')).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Activer Ma Calibre' })).toBeChecked();
-    expect(screen.getByText(/clé d’API/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Ajouter un catalogue OPDS' })).toBeNull(); // one at a time
-    expect(screen.getByText(/un catalogue OPDS à la fois/)).toBeInTheDocument();
+    expect(screen.getByText('komga.example:25600')).toBeInTheDocument(); // no name: the host
+    expect(screen.getByRole('switch', { name: /^Ma Calibre\s:\sActive$/ })).toBeChecked();
+    expect(screen.getByRole('switch', { name: /^komga\.example:25600\s:\sCoupée$/ })).not.toBeChecked();
+    expect(screen.getAllByRole('button', { name: 'Modifier' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Supprimer' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Ajouter un catalogue OPDS' })).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Aucun catalogue OPDS' })).toBeNull();
   });
 
   // req: EF-UX-001
-  it('switches a free library on and off, asking the fresh password where the server wants it', async () => {
+  it('switches a catalogue, asking nothing else', async () => {
+    let sent: unknown = null;
     let active = false;
-    let attempts = 0;
+    server.use(
+      http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items: LIBRARIES })),
+      http.get(`${BASE}/api/v1/sources/opds/catalogues`, () => HttpResponse.json({ items: [{ ...SECOND, active }] })),
+      http.put(`${BASE}/api/v1/sources/opds-1a2b3c4d/active`, async ({ request }) => {
+        sent = await request.json();
+        active = true;
+        return HttpResponse.json({ key: 'opds-1a2b3c4d', active: true });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch', { name: /^komga\.example:25600\s:\sCoupée$/ }));
+    expect(await screen.findByText('komga.example:25600 est activé.')).toBeInTheDocument();
+    expect(sent).toEqual({ active: true });
+    expect(screen.getByRole('switch', { name: /^komga\.example:25600\s:\sActive$/ })).toBeChecked();
+  });
+
+  // req: EF-UX-001
+  it('edits a catalogue: the form starts from what is held, and a secret left empty is kept', async () => {
+    let edited: unknown = null;
+    let secrets = 0;
+    server.use(
+      ...serve([SECOND]),
+      http.patch(`${BASE}/api/v1/sources/opds/catalogues/opds-1a2b3c4d`, async ({ request }) => {
+        edited = await request.json();
+        return HttpResponse.json(SECOND);
+      }),
+      http.put(`${BASE}/api/v1/sources/opds-1a2b3c4d/secrets/password`, () => (secrets += 1, HttpResponse.json({ set: true }))),
+      http.get(`${BASE}/api/v1/sources/opds-1a2b3c4d/search`, () => HttpResponse.json({ items: [], next: null }))
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    expect(await screen.findByLabelText(/Adresse du catalogue/)).toHaveValue('http://komga.example:25600/opds');
+    expect(screen.getByRole('textbox', { name: /^Identifiant/ })).toHaveValue('lecteur');
+    await user.type(screen.getByLabelText(/Nom du catalogue/), 'Komga');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer les changements' }));
+    await screen.findByText('Le catalogue est enregistré et activé.');
+    expect(edited).toEqual({ label: 'Komga', base_url: 'http://komga.example:25600/opds', auth: 'basic', username: 'lecteur' });
+    expect(secrets).toBe(0);
+  });
+
+  // req: EF-UX-001, ENF-SEC-008
+  it('deletes a catalogue only after a confirmation', async () => {
+    let deleted = 0;
+    let items: unknown[] = [catalogue('opds'), SECOND];
+    server.use(
+      http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items: LIBRARIES })),
+      http.get(`${BASE}/api/v1/sources/opds/catalogues`, () => HttpResponse.json({ items })),
+      http.delete(`${BASE}/api/v1/sources/opds/catalogues/opds-1a2b3c4d`, () => {
+        deleted += 1;
+        items = [catalogue('opds')];
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    await screen.findByText('Ma Calibre');
+    await user.click(screen.getAllByRole('button', { name: 'Supprimer' })[1]!);
+    expect(deleted).toBe(0); // nothing is sent by the first press
+    const confirm = screen.getByRole('group', { name: 'Supprimer ce catalogue' });
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('group', { name: 'Supprimer ce catalogue' })).toBeNull();
+    await user.click(screen.getAllByRole('button', { name: 'Supprimer' })[1]!);
+    await user.click(screen.getByRole('button', { name: 'Supprimer ce catalogue' }));
+    expect(await screen.findByText('Le catalogue est supprimé.')).toBeInTheDocument();
+    expect(deleted).toBe(1);
+    expect(screen.queryByText('komga.example:25600')).toBeNull();
+  });
+
+  // req: EF-UX-001
+  it('switches a free library on, then says it answers', async () => {
+    let active = false;
     server.use(
       http.get(`${BASE}/api/v1/sources`, () =>
-        HttpResponse.json({ items: [row('gutenberg', { active, state: active ? 'ok' : 'off' }), row('wikisource'), row('standardebooks'), opdsRow()] })
+        HttpResponse.json({ items: [row('gutenberg', { active, state: active ? 'ok' : 'off' }), row('wikisource'), row('standardebooks')] })
       ),
-      http.get(`${BASE}/api/v1/sources/opds/settings`, () => HttpResponse.json(settings({}))),
+      http.get(`${BASE}/api/v1/sources/opds/catalogues`, () => HttpResponse.json({ items: [] })),
       http.put(`${BASE}/api/v1/sources/gutenberg/active`, async ({ request }) => {
-        attempts += 1;
-        const body = (await request.json()) as { active: boolean };
-        active = body.active;
+        active = ((await request.json()) as { active: boolean }).active;
         return HttpResponse.json({ key: 'gutenberg', active });
       })
     );
     render(Page);
     const user = userEvent.setup();
-    const toggle = await screen.findByRole('switch', { name: /Activer Project Gutenberg/ });
-    expect(toggle).not.toBeChecked();
-    await user.click(toggle);
+    await user.click(await screen.findByRole('switch', { name: /^Project Gutenberg.*\s:\sCoupée$/ }));
     expect(await screen.findByText(/Project Gutenberg.* est activé\./)).toBeInTheDocument();
-    expect(attempts).toBe(1);
-    expect(within(screen.getByRole('switch', { name: /Activer Project Gutenberg/ }).closest('li')!).getByText('Répond')).toBeInTheDocument();
+    const toggled = screen.getByRole('switch', { name: /^Project Gutenberg.*\s:\sActive$/ });
+    expect(within(toggled.closest('li')!).getByText('Répond')).toBeInTheDocument();
   });
 
   // req: EF-SRC-014
   it('shows the refusal to a role the server refuses, never an empty list', async () => {
     server.use(
       http.get(`${BASE}/api/v1/sources`, () =>
+        HttpResponse.json({ type: '/api/v1/problems/forbidden', title: 'Accès refusé', status: 403, code: 'forbidden' }, { status: 403 })
+      ),
+      http.get(`${BASE}/api/v1/sources/opds/catalogues`, () =>
         HttpResponse.json({ type: '/api/v1/problems/forbidden', title: 'Accès refusé', status: 403, code: 'forbidden' }, { status: 403 })
       )
     );

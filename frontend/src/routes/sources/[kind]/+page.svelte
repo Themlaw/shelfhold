@@ -15,7 +15,8 @@
     putSecret,
     readSettings,
     reconnectSuwayomi,
-    recheckSuwayomi
+    recheckSuwayomi,
+    switchSource
   } from '#lib/admin/api.ts';
   import {
     sourceName,
@@ -132,6 +133,12 @@
       await markFamily(on ? [...others, key] : others);
     }, t('source_sheet.family_saved'));
 
+  const toggleSuwayomi = (on: boolean) =>
+    act(
+      () => switchSource('suwayomi', on).then(() => undefined),
+      t(on ? 'source_sheet.switched_on' : 'source_sheet.switched_off', { name: sourceName(key) })
+    );
+
   const isSuwayomi = $derived(key === 'suwayomi');
   const plain = (field: SettingField) => !field.secret;
 </script>
@@ -180,6 +187,18 @@
       <p>{stateSentence(source)}</p>
       {#if source.reason}<p class="hint">{source.reason}</p>{/if}
       {#if source.base_url}<p><code>{source.base_url}</code></p>{/if}
+      {#if isSuwayomi}
+        <Switch
+          checked={source.active}
+          label={source.active ? t('source_sheet.active_on') : t('source_sheet.active_off')}
+          name={t('opds_page.switch_name', {
+            name: sourceName(key),
+            state: source.active ? t('source_sheet.active_on') : t('source_sheet.active_off')
+          })}
+          disabled={busy}
+          onchange={(event) => toggleSuwayomi(event.currentTarget.checked)}
+        />
+      {/if}
       {#if source.kind === 'library'}
         <Switch
           checked={source.family}

@@ -496,6 +496,13 @@ class PluginRegistry:
             keys.discard(key)
         self._active_keys = frozenset(keys)
 
+    def remove(self, key: str) -> None:
+        """Forget a plugin the admin added while the host runs (a catalogue she deleted): its
+        records and its place in the list of the switched-on keys."""
+        self._records = [r for r in self._records if r.key != key]
+        if self._active_keys is not None:
+            self._active_keys = self._active_keys - {key}
+
     def active(self) -> list[PluginRecord]:
         """Loaded plugins that are switched on; a fresh install switches none on (ENF-LEG-001)."""
         return [

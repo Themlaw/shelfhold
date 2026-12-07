@@ -6,7 +6,7 @@
   // is validated. Nothing is asked because of what is typed.
   import { onMount } from 'svelte';
   import { listSources, switchSource } from '#lib/admin/api.ts';
-  import { LIBRARIES, OPDS_KEY, sourceName, type SourceRow } from '#lib/admin/sources.ts';
+  import { isCatalogueKey, LIBRARIES, sourceName, type SourceRow } from '#lib/admin/sources.ts';
   import Notices from '#lib/components/onboarding/Notices.svelte';
   import SourcePicker, { type Pick } from '#lib/components/onboarding/SourcePicker.svelte';
   import OpdsForm from '#lib/components/OpdsForm.svelte';
@@ -30,6 +30,8 @@
   const guard = new Guarded();
 
   const rowOf = (key: string) => rows?.find((r) => r.key === key);
+  /** a catalogue of one's own is already switched on */
+  const hasCatalogue = (): boolean => Boolean(rows?.some((r) => isCatalogueKey(r.key) && r.active));
 
   onMount(async () => {
     await guard.run(async () => {
@@ -37,7 +39,7 @@
       selected = [
         ...(rowOf('suwayomi')?.active ? ['suwayomi'] : []),
         ...LIBRARIES.filter((key) => rowOf(key)?.active),
-        ...(rowOf(OPDS_KEY)?.active ? [OWN] : [])
+        ...(hasCatalogue() ? [OWN] : [])
       ];
     });
   });
@@ -59,7 +61,7 @@
       id: OWN,
       title: t('onb.sources.own'),
       note: t('onb.sources.own_note'),
-      tag: rowOf(OPDS_KEY)?.active ? t('onb.sources.tag_set') : t('onb.sources.tag_config')
+      tag: hasCatalogue() ? t('onb.sources.tag_set') : t('onb.sources.tag_config')
     }
   ]);
 
@@ -82,7 +84,7 @@
     if (!ok) return;
     queue = [
       ...(selected.includes('suwayomi') && !rowOf('suwayomi') ? ['suwayomi'] : []),
-      ...(selected.includes(OWN) && !rowOf(OPDS_KEY)?.active ? [OWN] : [])
+      ...(selected.includes(OWN) && !hasCatalogue() ? [OWN] : [])
     ];
     if (queue.length === 0) onnext(summary());
     else phase = 'config';

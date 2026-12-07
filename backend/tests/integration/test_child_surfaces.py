@@ -496,6 +496,10 @@ CLOSED = (
     "PUT /api/v1/sources/{key}/cookies",
     "DELETE /api/v1/sources/{key}/secrets/{name}",
     "PUT /api/v1/sources/{key}/secrets/{name}",
+    "GET /api/v1/sources/opds/catalogues",
+    "POST /api/v1/sources/opds/catalogues",
+    "PATCH /api/v1/sources/opds/catalogues/{key}",
+    "DELETE /api/v1/sources/opds/catalogues/{key}",
     "GET /api/v1/sources/{key}/settings",
     "PATCH /api/v1/sources/{key}/settings",
     "PUT /api/v1/sources/{source_key}/active",  # a free library or OPDS on or off: reserved

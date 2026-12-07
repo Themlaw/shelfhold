@@ -9,8 +9,10 @@ from shelfhold.plugin_host.registry import PluginCandidate, PluginOrigin
 __all__ = ["first_party_native_candidates", "opds_source", "standardebooks_source"]
 
 
-def opds_source() -> OpdsSource:
-    return OpdsSource(safe_parse_xml)
+def opds_source(key: str = "opds", name: str | None = None) -> OpdsSource:
+    """The generic OPDS source; another catalogue of the admin is the same source under its own
+    key (`opds-<id>`) and the name she gave it."""
+    return OpdsSource(safe_parse_xml, key=key, name=name)
 
 
 def standardebooks_source() -> StandardEbooksSource:

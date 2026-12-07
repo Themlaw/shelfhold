@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogueName, sourceTypes, type SourceRow } from '#lib/admin/sources.ts';
+import { catalogueName, isCatalogueKey, sourceTypes, type SourceRow } from '#lib/admin/sources.ts';
 import { firstToDo, journeyOf, stepOfQuery } from '#lib/onboarding.svelte.ts';
 
 const row = (key: string, over: Partial<SourceRow> = {}): SourceRow =>
@@ -48,6 +48,20 @@ describe('source kinds', () => {
     ]);
     expect(types.map((t) => t.key)).toEqual(['suwayomi', 'opds', 'lncrawl']);
     expect(types[1]).toMatchObject({ state: 'degraded', on: 2 });
+  });
+
+  // req: EF-UX-001
+  it('folds every catalogue of the admin into OPDS, however many there are', () => {
+    const types = sourceTypes([
+      row('opds', { kind: 'catalog', state: 'ok', active: true }),
+      row('opds-1a2b3c4d', { kind: 'catalog', state: 'ok', active: true }),
+      row('opds-5e6f7a8b', { kind: 'catalog', state: 'off', active: false })
+    ]);
+    expect(types.map((t) => t.key)).toEqual(['suwayomi', 'opds']);
+    expect(types[1]).toMatchObject({ state: 'ok', on: 2 });
+    expect(isCatalogueKey('opds-1a2b3c4d')).toBe(true);
+    expect(isCatalogueKey('opds-nope')).toBe(false);
+    expect(isCatalogueKey('opdsx')).toBe(false);
   });
 
   // req: EF-UX-001
