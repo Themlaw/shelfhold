@@ -150,6 +150,14 @@ describe('Mise en route', () => {
   });
 
   // req: EF-UX-001
+  it('leads a reader already connected to the list of readers, not to a second connection', async () => {
+    server.use(serve(answer({ readers: 'done' })));
+    render(Page);
+    const readers = await waitFor('readers');
+    expect(within(readers).getByRole('link', { name: 'Modifier' })).toHaveAttribute('href', '/reglages/destinations');
+  });
+
+  // req: EF-UX-001
   it('says it when the answer could not be saved, and keeps the list', async () => {
     server.use(
       serve(answer()),

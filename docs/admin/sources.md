@@ -52,12 +52,24 @@ son interrupteur, « Modifier » et « Supprimer » (après confirmation) ; dans
 bibliothèques libres (Gutenberg et Standard Ebooks, libres de droits aux États-Unis, et Wikisource), chacune
 avec un interrupteur, éteint par défaut. Chaque catalogue est une source à part : `opds` pour le premier,
 puis `opds-<8 hex>`, avec son mot de passe ou sa clé scellés comme ceux de toute source (jamais renvoyés :
-la liste dit seulement s'ils sont enregistrés). L'API : `GET` et `POST /api/v1/sources/opds/catalogues`,
-`PATCH` et `DELETE /api/v1/sources/opds/catalogues/<clé>` (la suppression est l'action réservée des secrets
-de source, mot de passe redemandé, et emporte le secret ; les livres déjà reçus restent). Les interrupteurs
-(bibliothèques libres, catalogues, Suwayomi une fois connecté) appellent `PUT /api/v1/sources/<clé>/active`
-(action réservée, mot de passe redemandé) : le choix est gardé dans les réglages de la source et reprend
-au démarrage ; un Suwayomi éteint n'est plus interrogé. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
+la liste dit seulement s'ils sont enregistrés). L'API : `GET` et `POST /api/v1/sources/opds/catalogues`, `PATCH` et `DELETE /api/v1/sources/opds/catalogues/<clé>`.
+Ajouter, modifier, allumer ou éteindre une source est l'admission dont l'administrateur se porte garant :
+c'est l'action réservée de l'interrupteur (session administrateur récente, mot de passe redemandé, jamais une
+clé d'API) ; supprimer un catalogue est l'action réservée des secrets de source. Un catalogue ajouté est
+**éteint** : on lui donne son secret (`PUT /api/v1/sources/<clé>/secrets/<nom>`), puis on l'allume par
+`PUT /api/v1/sources/<clé>/active`. Changer l'adresse vers un autre hôte, ou abandonner une façon de
+s'identifier, **efface le secret scellé** devenu sans objet : il ne suit jamais l'adresse. Une clé écrite
+dans l'adresse (Kavita l'affiche ainsi) est refusée : avec la clé dans le chemin, l'adresse porte `{apiKey}`
+à sa place et la clé est un secret à part. Une clé de catalogue qui a servi n'est jamais redonnée, même après
+une suppression : les livres déjà reçus gardent leur provenance, avec le nom du catalogue tel qu'il était.
+Les interrupteurs (bibliothèques libres, catalogues, Suwayomi une fois connecté) gardent leur choix dans les
+réglages de la source et le reprennent au démarrage ; un Suwayomi éteint n'est plus interrogé, et modifier
+son adresse ne le rallume pas. Une bibliothèque libre dont un réglage obligatoire manque (Gutenberg, libre de droits aux États-Unis, sans
+miroir) ne s'allume pas (`source.not_configured`, 409) et s'affiche « à régler », avec un lien vers sa
+fiche `/sources/<clé>`. Le journal d'audit nomme la source et le choix : `source.switched` (`<clé>:on` ou
+`<clé>:off`), `source.catalogue_added`, `source.catalogue_removed`, `source.secret_cleared`. Un interrupteur
+enregistré depuis l'écran **prime** sur `SHELFHOLD_ACTIVE_SOURCES` au démarrage : pour retirer une source par
+la configuration, éteignez-la d'abord à l'écran. `GET /api/v1/sources` (administrateur) donne la liste, et les champs
 d'une source viennent de `GET /api/v1/sources/<clé>/settings`. Les autres étapes de la première
 installation (Kavita, dossier, étagères, trousseau, pays) se font dans l'assistant, d'un seul tenant ;
 « Mise en route » ne sert ensuite qu'à les modifier ou à reprendre celles qui ont été passées.

@@ -580,7 +580,7 @@ def _enabled(world: World, key: str) -> object:
 def test_a_free_library_is_switched_on_and_off_and_the_choice_is_kept(world: World) -> None:
     assert _switch(world, "gutenberg", True).json() == {"key": "gutenberg", "active": True}
     assert _enabled(world, "gutenberg") is True
-    assert "source.mark_family" in _audit(world)
+    assert "source.switched" in _audit(world)
     assert _switch(world, "gutenberg", False).json()["active"] is False
     assert _enabled(world, "gutenberg") is False
 
@@ -612,35 +612,27 @@ def test_a_member_cannot_switch_a_source(world: World) -> None:
 
 
 @pytest.mark.req("EF-UX-001")
-def test_the_registry_applies_the_saved_switches_at_start() -> None:
+def test_the_registry_applies_the_saved_switches_at_start(world: World) -> None:
+    """The real query on a real database: a library, `opds` and an `opds-<id>` row are read, any
+    other row (here one that says `enabled` too) is not."""
     from shelfhold.ops.source_list import apply_saved_switches
     from shelfhold.plugin_host.registry import PluginRegistry
 
-    class Engine:
-        def connect(self) -> Any:
-            class Rows:
-                def all(self) -> list[Any]:
-                    from types import SimpleNamespace as N
-
-                    return [
-                        N(plugin_id="gutenberg", settings={"enabled": True}),
-                        N(plugin_id="opds", settings={"enabled": False}),
-                        N(plugin_id="wikisource", settings={}),
-                    ]
-
-            class Conn:
-                def __enter__(self) -> Any:
-                    return self
-
-                def __exit__(self, *a: object) -> None:
-                    return None
-
-                def execute(self, *_a: object) -> Rows:
-                    return Rows()
-
-            return Conn()
-
-    registry = PluginRegistry(active_keys=("opds",))
-    apply_saved_switches(Engine(), registry)
+    rows = {
+        "gutenberg": {"enabled": True},
+        "opds": {"enabled": False},
+        "opds-0a1b2c3d": {"enabled": True},
+        "wikisource": {},
+        "lncrawl": {"enabled": True},  # no switch of the screen: not applied
+    }
+    with world.inst.engine.begin() as connection:
+        for key, settings in rows.items():
+            connection.execute(
+                sa.text("INSERT INTO source_config (plugin_id, settings) VALUES (:k, :s)"),
+                {"k": key, "s": json.dumps(settings)},
+            )
+    registry = PluginRegistry(active_keys=("opds", "lncrawl"))
+    apply_saved_switches(world.inst.engine, registry)
     assert registry.is_active("gutenberg") and not registry.is_active("opds")
     assert not registry.is_active("wikisource")
+    assert registry.is_active("lncrawl")  # still what `active_sources` says

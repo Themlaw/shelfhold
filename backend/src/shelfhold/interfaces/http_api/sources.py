@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from shelfhold.headless.actor import Actor
 from shelfhold.identity.public import RESERVED_ACTIONS, Principal, audit_actor
 from shelfhold.interfaces.http_api.accepted import JobAccepted, accepted_job
-from shelfhold.interfaces.http_api.auth import require_admin_surface, reserved_action
+from shelfhold.interfaces.http_api.auth import reserved_action
 from shelfhold.interfaces.http_api.ops import refusals
 from shelfhold.interfaces.http_api.problems import ProblemError
 from shelfhold.interfaces.http_api.stats import require_admin
@@ -36,11 +36,12 @@ Admin = Annotated[Principal, Depends(require_admin)]
 # the guard writes no line (`audit=False`): the ops layer writes it, in the transaction that moves
 # the rows; a preview or a refusal leaves none
 _MIGRATE_IDS = reserved_action(RESERVED_ACTIONS["source.migrate_ids"], audit=False)
-# switching a free library or the OPDS catalogue on is the admission the admin vouches for, like
-# marking it family: the same reserved action (a fresh admin session), no new permission
-_SWITCH = reserved_action(RESERVED_ACTIONS["source.mark_family"])
+# switching a source on, adding a catalogue or changing its address is the admission the admin
+# vouches for, like marking it family: the same reserved action (a fresh admin session, never a
+# key), no new permission. The ops layer writes the audit line, with the source it names.
+_SWITCH = reserved_action(RESERVED_ACTIONS["source.mark_family"], audit=False)
 # a catalogue's sealed secret goes with it: deleting one is the action that touches source secrets
-_SECRET = reserved_action(RESERVED_ACTIONS["source.set_secret"])
+_SECRET = reserved_action(RESERVED_ACTIONS["source.set_secret"], audit=False)
 
 
 class SeriesOut(BaseModel):
@@ -66,6 +67,7 @@ class SourceStateOut(BaseModel):
     base_url: str | None = None  # Suwayomi: the address the admin gave
     roles_unverified: bool = False  # Suwayomi: the rights of the service account are not confirmed
     has_settings: bool
+    configured: bool = True  # False: a required setting has no value yet ("à régler")
 
 
 class SourceActiveIn(BaseModel):
@@ -179,12 +181,13 @@ def build_sources_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
     def switch_source(
         source_key: str,
         body: SourceActiveIn,
-        _admin: Annotated[Principal, Depends(_SWITCH)],
+        admin: Annotated[Principal, Depends(_SWITCH)],
     ) -> SourceActiveOut:
-        """Switch a free library or the OPDS catalogue on or off (any other key: 422)."""
+        """Switch a free library, an OPDS catalogue or Suwayomi on or off (any other key: 422)."""
         with refusals():
             return SourceActiveOut(
-                key=source_key, active=get_ops().sources.set_active(source_key, body.active)
+                key=source_key,
+                active=get_ops().sources.set_active(source_key, body.active, _actor(admin)),
             )
 
     @router.get("/sources/opds/catalogues")
@@ -197,10 +200,10 @@ def build_sources_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
 
     @router.post("/sources/opds/catalogues", status_code=201)
     def add_catalogue(
-        body: CatalogueIn, admin: Annotated[Principal, Depends(require_admin_surface)]
+        body: CatalogueIn, admin: Annotated[Principal, Depends(_SWITCH)]
     ) -> CatalogueOut:
-        """A new catalogue, switched on. Plain values only, like `PATCH .../settings`; its secret
-        is set on its own by `PUT /sources/{key}/secrets/{name}` (a fresh session)."""
+        """A new catalogue, switched off: a fresh admin session, like the switch. Plain values
+        only; its secret is set by `PUT /sources/{key}/secrets/{name}`, then it is switched on."""
         with refusals():
             return CatalogueOut(
                 **get_ops().sources.catalogues.add(**body.model_dump(), actor=_actor(admin))
@@ -208,18 +211,19 @@ def build_sources_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
 
     @router.patch("/sources/opds/catalogues/{key}")
     def edit_catalogue(
-        key: str, body: CatalogueIn, admin: Annotated[Principal, Depends(require_admin_surface)]
+        key: str, body: CatalogueIn, admin: Annotated[Principal, Depends(_SWITCH)]
     ) -> CatalogueOut:
+        """Name, address or sign-in of a catalogue; a new host or way drops its sealed secret."""
         with refusals():
             return CatalogueOut(
                 **get_ops().sources.catalogues.update(key, **body.model_dump(), actor=_actor(admin))
             )
 
     @router.delete("/sources/opds/catalogues/{key}", status_code=204)
-    def delete_catalogue(key: str, _admin: Annotated[Principal, Depends(_SECRET)]) -> Response:
+    def delete_catalogue(key: str, admin: Annotated[Principal, Depends(_SECRET)]) -> Response:
         """Delete a catalogue with its sealed secret: the reserved action of a source secret."""
         with refusals():
-            get_ops().sources.catalogues.remove(key)
+            get_ops().sources.catalogues.remove(key, actor=_actor(admin))
         return Response(status_code=204)
 
     @router.get("/sources/{source_key}/filters")

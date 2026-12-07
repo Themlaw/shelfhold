@@ -2588,8 +2588,8 @@ export const listCatalogues = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Add Catalogue
  *
- * A new catalogue, switched on. Plain values only, like `PATCH .../settings`; its secret
- * is set on its own by `PUT /sources/{key}/secrets/{name}` (a fresh session).
+ * A new catalogue, switched off: a fresh admin session, like the switch. Plain values
+ * only; its secret is set by `PUT /sources/{key}/secrets/{name}`, then it is switched on.
  */
 export const addCatalogue = <ThrowOnError extends boolean = false>(options: Options<AddCatalogueData, ThrowOnError>): RequestResult<AddCatalogueResponses, AddCatalogueErrors, ThrowOnError> => (options.client ?? client).post<AddCatalogueResponses, AddCatalogueErrors, ThrowOnError>({
     url: '/api/v1/sources/opds/catalogues',
@@ -2609,6 +2609,8 @@ export const deleteCatalogue = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Edit Catalogue
+ *
+ * Name, address or sign-in of a catalogue; a new host or way drops its sealed secret.
  */
 export const editCatalogue = <ThrowOnError extends boolean = false>(options: Options<EditCatalogueData, ThrowOnError>): RequestResult<EditCatalogueResponses, EditCatalogueErrors, ThrowOnError> => (options.client ?? client).patch<EditCatalogueResponses, EditCatalogueErrors, ThrowOnError>({
     url: '/api/v1/sources/opds/catalogues/{key}',
@@ -2716,7 +2718,7 @@ export const patchSettings = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Switch Source
  *
- * Switch a free library or the OPDS catalogue on or off (any other key: 422).
+ * Switch a free library, an OPDS catalogue or Suwayomi on or off (any other key: 422).
  */
 export const switchSource = <ThrowOnError extends boolean = false>(options: Options<SwitchSourceData, ThrowOnError>): RequestResult<SwitchSourceResponses, SwitchSourceErrors, ThrowOnError> => (options.client ?? client).put<SwitchSourceResponses, SwitchSourceErrors, ThrowOnError>({
     url: '/api/v1/sources/{source_key}/active',

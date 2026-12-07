@@ -13830,6 +13830,11 @@
             ],
             "title": "Code"
           },
+          "configured": {
+            "default": true,
+            "title": "Configured",
+            "type": "boolean"
+          },
           "family": {
             "title": "Family",
             "type": "boolean"
@@ -36423,7 +36428,7 @@
         ]
       },
       "post": {
-        "description": "A new catalogue, switched on. Plain values only, like `PATCH .../settings`; its secret\nis set on its own by `PUT /sources/{key}/secrets/{name}` (a fresh session).",
+        "description": "A new catalogue, switched off: a fresh admin session, like the switch. Plain values\nonly; its secret is set by `PUT /sources/{key}/secrets/{name}`, then it is switched on.",
         "operationId": "add_catalogue",
         "requestBody": {
           "content": {
@@ -36539,6 +36544,7 @@
         ]
       },
       "patch": {
+        "description": "Name, address or sign-in of a catalogue; a new host or way drops its sealed secret.",
         "operationId": "edit_catalogue",
         "parameters": [
           {
@@ -37242,7 +37248,7 @@
     },
     "/api/v1/sources/{source_key}/active": {
       "put": {
-        "description": "Switch a free library or the OPDS catalogue on or off (any other key: 422).",
+        "description": "Switch a free library, an OPDS catalogue or Suwayomi on or off (any other key: 422).",
         "operationId": "switch_source",
         "parameters": [
           {

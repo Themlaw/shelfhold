@@ -18,6 +18,7 @@
   import {
     catalogueName,
     LIBRARIES,
+    NEEDS_SETTINGS,
     sourceName,
     stateLabel,
     stateTone,
@@ -57,6 +58,8 @@
   let form = $state<'new' | CatalogueRow | null>(null);
   let removing = $state<string | null>(null);
   let looked = $state<Record<string, boolean>>({});
+  /** raised when the switches must be drawn again from what the server holds */
+  let flip = $state(0);
   const reauth = new Reauth();
 
   async function load(): Promise<void> {
@@ -80,7 +83,10 @@
       notice = done;
       await load();
     } catch (error) {
-      if (!reauth.askAgain(error, () => act(action, done))) problem = problemView(error);
+      if (!reauth.askAgain(error, () => act(action, done))) {
+        problem = problemView(error);
+        flip += 1; // a refused switch goes back to what the server holds
+      }
     } finally {
       busy = false;
     }
@@ -150,7 +156,10 @@
     <ReauthPrompt
       methods={reauth.reauthMethods}
       ondone={() => reauth.afterReauth()}
-      oncancel={() => reauth.cancelReauth()}
+      oncancel={() => {
+        reauth.cancelReauth();
+        flip += 1;
+      }}
     />
   {/if}
   {#if signedOut}
@@ -194,15 +203,19 @@
                 <p class="entry__say" role="status">{t(looked[held.key] ? 'opds_page.answers' : 'opds_page.silent')}</p>
               {/if}
               <div class="entry__act">
-                <Switch
-                  checked={held.active}
-                  label={word(held.active)}
-                  name={t('opds_page.switch_name', { name: nameOf(held), state: word(held.active) })}
-                  disabled={busy}
-                  onchange={(event) => toggle(held.key, nameOf(held), event.currentTarget.checked)}
-                />
+                {#key flip}
+                  <Switch
+                    checked={held.active}
+                    label={word(held.active)}
+                    accessibleName={nameOf(held)}
+                    disabled={busy}
+                    onchange={(event) => toggle(held.key, nameOf(held), event.currentTarget.checked)}
+                  />
+                {/key}
                 <div class="btn-row">
-                  <Button size="sm" icon="refresh" disabled={busy} onclick={() => look(held.key)}>{t('opds_page.test')}</Button>
+                  <Button size="sm" icon="refresh" disabled={busy || !held.active} onclick={() => look(held.key)}>
+                    {t('opds_page.test')}
+                  </Button>
                   <Button size="sm" variant="ghost" disabled={busy} onclick={() => (form = held)}>{t('opds_page.edit')}</Button>
                   {#if removing !== held.key}
                     <Button size="sm" variant="danger-ghost" disabled={busy} onclick={() => (removing = held.key)}>
@@ -244,19 +257,36 @@
           <li class="entry">
             <div class="entry__head">
               <span class="entry__name">{sourceName(key)}</span>
-              <Badge tone={row?.active ? stateTone(row.state) : 'neutral'}>
-                {row?.active ? stateLabel(row.state) : t('sources_page.state.inactive')}
-              </Badge>
+              {#if row && !row.configured}
+                <Badge tone="warning">{t('sources_page.to_set')}</Badge>
+              {:else}
+                <Badge tone={row?.active ? stateTone(row.state) : 'neutral'}>
+                  {row?.active ? stateLabel(row.state) : t('sources_page.state.inactive')}
+                </Badge>
+              {/if}
             </div>
             <p class="entry__say">{t(`source_add.libraries.about.${key}` as MessageKey)}</p>
+            {#if row && !row.configured}<p class="entry__say">{t('opds_page.to_set_help')}</p>{/if}
             <div class="entry__act">
-              <Switch
-                checked={Boolean(row?.active)}
-                label={word(Boolean(row?.active))}
-                name={t('opds_page.switch_name', { name: sourceName(key), state: word(Boolean(row?.active)) })}
-                disabled={busy}
-                onchange={(event) => toggle(key, sourceName(key), event.currentTarget.checked)}
-              />
+              {#key flip}
+                <Switch
+                  checked={Boolean(row?.active)}
+                  label={word(Boolean(row?.active))}
+                  accessibleName={sourceName(key)}
+                  disabled={busy || (row !== undefined && !row.configured && !row.active)}
+                  onchange={(event) => toggle(key, sourceName(key), event.currentTarget.checked)}
+                />
+              {/key}
+              {#if row && (!row.configured || NEEDS_SETTINGS.includes(key))}
+                <Button
+                  href={`/sources/${key}`}
+                  size="sm"
+                  variant={row.configured ? 'ghost' : 'primary'}
+                  aria-label={t('opds_page.settings_named', { name: sourceName(key) })}
+                >
+                  {row.configured ? t('opds_page.settings') : t('opds_page.set_up')}
+                </Button>
+              {/if}
               {#if row?.active}
                 <Switch
                   checked={Boolean(row.family)}

@@ -4,13 +4,16 @@ with a name, an address, an optional sign-in and a switch; the secret is never r
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 
 from shelfhold.plugin_host.native_sources import first_party_native_candidates
+from shelfhold.plugin_host.public import first_party_candidates
 from shelfhold.plugin_host.registry import PluginRegistry
+from tests.integration.test_auth_keys_reserved import _bearer, _create_key
 from tests.integration.test_l39_wizard import World, _call, _csrf, world  # noqa: F401
 from tests.visibility_env import add_profile
 
@@ -19,7 +22,7 @@ from tests.visibility_env import add_profile
 def registry(monkeypatch: pytest.MonkeyPatch) -> PluginRegistry:
     """The registry the server and the ops share, with the host's own sources loaded."""
     shared = PluginRegistry(active_keys=())
-    shared.load_all(first_party_native_candidates())
+    shared.load_all([*first_party_native_candidates(), *first_party_candidates()])
     monkeypatch.setattr("shelfhold.main.start_plugins", lambda *_a, **_k: (shared, []))
     return shared
 
@@ -46,6 +49,37 @@ def _list(cworld: World) -> list[dict[str, Any]]:
     return answer.json()["items"]
 
 
+def _switch(cworld: World, key: str, active: bool) -> Any:
+    return cworld.api.client.put(
+        f"/api/v1/sources/{key}/active",
+        json={"active": active},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+
+
+def _audit(cworld: World) -> list[tuple[str, str | None]]:
+    with cworld.inst.engine.connect() as connection:
+        return [tuple(r) for r in connection.execute(sa.text("SELECT action, target FROM audit"))]
+
+
+def _secrets(cworld: World, key: str) -> list[str]:
+    with cworld.inst.engine.connect() as connection:
+        return list(
+            connection.execute(
+                sa.text("SELECT field FROM source_secret WHERE plugin_id = :k"), {"k": key}
+            ).scalars()
+        )
+
+
+def _set_secret(cworld: World, key: str, name: str = "password") -> None:
+    done = cworld.api.client.put(
+        f"/api/v1/sources/{key}/secrets/{name}",
+        json={"value": "un-mot-de-passe-long"},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert done.status_code == 200, done.text
+
+
 def _row(cworld: World, key: str) -> Any:
     with cworld.inst.engine.connect() as connection:
         return connection.execute(
@@ -64,7 +98,8 @@ def test_the_first_catalogue_keeps_the_key_opds_and_the_next_ones_get_their_own(
 ) -> None:
     first = _post(cworld, ONE)
     assert first.status_code == 201, first.text
-    assert first.json()["key"] == "opds" and first.json()["active"] is True
+    # added switched OFF: it is switched on once its secret is set (a fresh session, like a switch)
+    assert first.json()["key"] == "opds" and first.json()["active"] is False
     second = _post(cworld, TWO)
     assert second.status_code == 201, second.text
     key = second.json()["key"]
@@ -106,7 +141,15 @@ def test_a_catalogue_is_edited_and_switched_and_the_choice_is_kept(cworld: World
         headers=_csrf(cworld, cworld.api.client),
     )
     assert edited.status_code == 200, edited.text
-    assert edited.json()["label"] == "Renommée" and edited.json()["active"] is True
+    assert edited.json()["label"] == "Renommée" and edited.json()["active"] is False
+    on = _switch(cworld, key, True)
+    assert on.status_code == 200 and on.json()["active"] is True
+    again = cworld.api.client.patch(
+        f"{CATALOGUES}/{key}",
+        json={**ONE, "label": "Encore"},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert again.json()["active"] is True  # editing does not move the switch
     off = cworld.api.client.put(
         f"/api/v1/sources/{key}/active",
         json={"active": False},
@@ -132,7 +175,7 @@ def test_a_wrong_address_or_sign_in_is_refused_and_nothing_is_written(cworld: Wo
 
 
 @pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
-def test_deleting_a_catalogue_takes_its_secret_with_it_and_asks_a_fresh_session(
+def test_deleting_a_catalogue_takes_its_secret_with_it(
     cworld: World,
 ) -> None:
     _post(cworld, ONE)
@@ -218,3 +261,242 @@ def test_suwayomi_is_switched_off_and_on_once_it_is_connected(cworld: World) -> 
     assert suwayomi()["active"] is False and suwayomi()["state"] == "off"
     assert put(True).json()["active"] is True
     assert suwayomi()["active"] is True
+
+
+# -- the review of the PR: the same admission as the switch, and nothing that follows by itself ----
+
+WRITES = (
+    ("POST", CATALOGUES, ONE),
+    ("PATCH", f"{CATALOGUES}/opds", {**ONE, "label": "Autre"}),
+    ("DELETE", f"{CATALOGUES}/opds", None),
+    ("PUT", "/api/v1/sources/opds/active", {"active": True}),
+)
+
+
+@pytest.mark.req("EF-SRC-006", "EF-USR-024")
+@pytest.mark.parametrize(("method", "path", "body"), WRITES)
+def test_an_admin_api_key_changes_no_catalogue_and_no_switch(
+    cworld: World,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    method: str,
+    path: str,
+    body: Any,
+) -> None:
+    assert _post(cworld, {**ONE, "label": "Avant"}).status_code == 201
+    key = _create_key(monkeypatch, capsys, cworld.api.settings)
+    before = (_list(cworld), _audit(cworld))
+    answer = _call(cworld.api.other_client("10.0.0.9"), method, path, body, _bearer(key))
+    assert answer.status_code == 403 and answer.json()["code"] == "credential_not_allowed"
+    assert (_list(cworld), _audit(cworld)) == before
+
+
+@pytest.mark.req("EF-SRC-006", "EF-USR-024")
+@pytest.mark.parametrize(("method", "path", "body"), WRITES)
+def test_a_session_three_hours_old_changes_no_catalogue_and_no_switch(
+    cworld: World, method: str, path: str, body: Any
+) -> None:
+    assert _post(cworld, {**ONE, "label": "Avant"}).status_code == 201
+    before = (_list(cworld), _audit(cworld))
+    cworld.api.clock.advance(timedelta(hours=3))
+    stale = _call(cworld.api.client, method, path, body, _csrf(cworld, cworld.api.client))
+    assert stale.status_code == 401 and stale.json()["code"] == "reauth_required"
+    assert (_list(cworld), _audit(cworld)) == before
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
+def test_a_secret_does_not_follow_the_address_to_another_host(cworld: World) -> None:
+    key = _post(cworld, TWO).json()["key"]
+    _set_secret(cworld, key)
+    assert _secrets(cworld, key) == ["password"]
+    same_host = cworld.api.client.patch(
+        f"{CATALOGUES}/{key}",
+        json={**TWO, "base_url": "http://komga.example:25600/autre"},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert same_host.json()["secret_set"] is True  # another path on the same origin: kept
+    moved = cworld.api.client.patch(
+        f"{CATALOGUES}/{key}",
+        json={**TWO, "base_url": "https://other-host.example/opds"},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert moved.status_code == 200 and moved.json()["secret_set"] is False
+    assert _secrets(cworld, key) == []
+    assert ("source.secret_cleared", f"{key}:password") in _audit(cworld)
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
+def test_a_secret_of_a_way_of_signing_in_that_is_left_is_dropped(cworld: World) -> None:
+    key = _post(cworld, TWO).json()["key"]
+    _set_secret(cworld, key)
+    left = cworld.api.client.patch(
+        f"{CATALOGUES}/{key}",
+        json={**TWO, "auth": "none", "username": None},
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert left.json()["secret_set"] is False and _secrets(cworld, key) == []
+    back = cworld.api.client.patch(
+        f"{CATALOGUES}/{key}", json=TWO, headers=_csrf(cworld, cworld.api.client)
+    )
+    assert back.json()["secret_set"] is False  # nothing comes back by itself
+
+
+@pytest.mark.req("EF-SRC-006")
+def test_a_key_that_served_is_never_given_to_another_catalogue(cworld: World) -> None:
+    assert _post(cworld, ONE).json()["key"] == "opds"
+    gone = cworld.api.client.delete(f"{CATALOGUES}/opds", headers=_csrf(cworld, cworld.api.client))
+    assert gone.status_code == 204
+    nxt = _post(cworld, TWO).json()["key"]
+    assert nxt != "opds" and nxt.startswith("opds-")
+    assert [c["key"] for c in _list(cworld)] == [nxt]
+    # and the retired record is off and holds no address, whatever `active_sources` says
+    assert _switch(cworld, "opds", True).status_code == 404
+
+
+@pytest.mark.req("EF-SRC-006")
+def test_a_key_with_something_fetched_under_it_is_not_given_either(cworld: World) -> None:
+    with cworld.inst.engine.begin() as connection:  # a catalogue of a past install, row gone
+        connection.execute(
+            sa.text(
+                "INSERT INTO source_item (id, plugin_id, source_key, remote_id) "
+                "VALUES ('01JZZZZZZZZZZZZZZZZZZZZZZZ', 'opds', 'opds', '/opds/series/1')"
+            )
+        )
+    assert _post(cworld, ONE).json()["key"] != "opds"
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-OBS-003")
+def test_the_audit_names_the_source_the_choice_and_the_catalogue(cworld: World) -> None:
+    key = _post(cworld, TWO).json()["key"]
+    _set_secret(cworld, key)
+    assert _switch(cworld, key, True).status_code == 200
+    assert _switch(cworld, key, False).status_code == 200
+    cworld.api.client.delete(f"{CATALOGUES}/{key}", headers=_csrf(cworld, cworld.api.client))
+    audit = _audit(cworld)
+    assert ("source.catalogue_added", key) in audit
+    assert ("source.switched", f"{key}:on") in audit and ("source.switched", f"{key}:off") in audit
+    assert ("source.secret_cleared", f"{key}:password") in audit
+    assert ("source.catalogue_removed", key) in audit
+    assert "source.mark_family" not in {a for a, _t in audit}  # the bare guard line is gone
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-OBS-003")
+def test_a_refusal_leaves_no_line_in_the_audit(cworld: World) -> None:
+    before = _audit(cworld)
+    assert _switch(cworld, "opds", True).status_code == 404  # no catalogue yet
+    assert _switch(cworld, "nope", True).status_code in {404, 422}
+    gone = cworld.api.client.delete(
+        f"{CATALOGUES}/opds-0a1b2c3d", headers=_csrf(cworld, cworld.api.client)
+    )
+    assert gone.status_code == 404
+    assert _audit(cworld) == before
+
+
+@pytest.mark.req("EF-SRC-006", "ENF-SEC-008")
+def test_a_key_pasted_in_the_address_is_refused_whatever_the_way(cworld: World) -> None:
+    pasted = "https://kavita.example/api/opds/0123456789abcdef0123"
+    for auth in ("api_key_path", "none", "api_key_header"):
+        answer = _post(cworld, {"base_url": pasted, "auth": auth})
+        assert answer.status_code == 422, (auth, answer.text)
+    assert _list(cworld) == []
+    with cworld.inst.engine.connect() as connection:
+        assert "0123456789abcdef0123" not in "".join(
+            map(str, connection.execute(sa.text("SELECT settings FROM source_config")).scalars())
+        )
+    # a path way needs the place of the key; the key itself is a secret
+    assert (
+        _post(
+            cworld, {"base_url": "https://kavita.example/api/opds", "auth": "api_key_path"}
+        ).status_code
+        == 422
+    )
+    ok = _post(
+        cworld, {"base_url": "https://kavita.example/api/opds/{apiKey}", "auth": "api_key_path"}
+    )
+    assert ok.status_code == 201, ok.text
+
+
+@pytest.mark.req("EF-SRC-006")
+def test_two_catalogues_do_not_share_a_key_nor_an_address() -> None:
+    from shelfhold.plugin_host.native_sources import opds_source
+
+    one = opds_source("opds-0a1b2c3d", "Komga").configured(
+        {"base_url": "https://komga.example/opds", "auth": "none"}
+    )
+    other = opds_source("opds-1a2b3c4d").configured(
+        {"base_url": "https://calibre.example/opds", "auth": "none"}
+    )
+    assert one._key == "opds-0a1b2c3d" and other._key == "opds-1a2b3c4d"
+    assert one._base == "https://komga.example/opds"
+    assert other._base == "https://calibre.example/opds"
+
+
+@pytest.mark.req("EF-SRC-006", "EF-SRC-024")
+def test_a_switched_off_suwayomi_is_not_asked_and_reconfiguring_it_keeps_it_off(
+    cworld: World,
+) -> None:
+    from shelfhold.headless import records
+
+    settings = json.dumps({"base_url": "http://suwayomi:4567", "auth_mode": "none"})
+    with cworld.inst.engine.begin() as connection:
+        connection.execute(
+            sa.text("INSERT INTO source_config (plugin_id, settings) VALUES ('suwayomi', :s)"),
+            {"s": settings},
+        )
+    assert _switch(cworld, "suwayomi", False).status_code == 200
+    assert cworld.inst.comp.suwayomi() is None  # nothing is asked of it any more
+    with cworld.inst.engine.begin() as connection:  # the admin corrects its address
+        records.update_source(
+            connection,
+            {"base_url": "http://suwayomi:4568", "auth_mode": "none"},
+            cworld.inst.comp.clock.now(),
+        )
+    assert cworld.inst.comp.suwayomi() is None
+    assert _switch(cworld, "suwayomi", True).status_code == 200
+    assert json.loads(_row(cworld, "suwayomi"))["enabled"] is True
+
+
+@pytest.mark.req("EF-SRC-006", "EF-SRC-024")
+def test_a_free_library_without_its_settings_is_not_switched_on_nor_shown_answering(
+    cworld: World,
+) -> None:
+    before = _audit(cworld)
+    refused = _switch(cworld, "gutenberg", True)
+    assert refused.status_code == 409 and refused.json()["code"] == "source.not_configured"
+    assert _audit(cworld) == before and _row(cworld, "gutenberg") is None
+
+    def gutenberg() -> dict[str, Any]:
+        items = cworld.api.client.get("/api/v1/sources").json()["items"]
+        return next(s for s in items if s["key"] == "gutenberg")
+
+    assert gutenberg()["configured"] is False and gutenberg()["has_settings"] is True
+    # its mirror is given on its settings page, then it may be switched on and shows its state
+    saved = cworld.api.client.patch(
+        "/api/v1/sources/gutenberg/settings",
+        json={
+            "values": {
+                "catalog_url": "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv",
+                "mirror_url": "https://aleph.gutenberg.org/",
+            }
+        },
+        headers=_csrf(cworld, cworld.api.client),
+    )
+    assert saved.status_code == 200, saved.text
+    assert gutenberg()["configured"] is True
+    assert _switch(cworld, "gutenberg", True).status_code == 200
+
+
+@pytest.mark.req("EF-SRC-006", "EF-SRC-024")
+def test_a_library_switched_on_before_its_settings_exist_is_shown_to_set_up(
+    cworld: World, registry: PluginRegistry
+) -> None:
+    registry.set_active("gutenberg", True)
+    with cworld.inst.engine.begin() as connection:
+        connection.execute(
+            sa.text("INSERT INTO source_config (plugin_id, settings) VALUES ('gutenberg', :s)"),
+            {"s": json.dumps({"enabled": True})},
+        )
+    items = cworld.api.client.get("/api/v1/sources").json()["items"]
+    row = next(s for s in items if s["key"] == "gutenberg")
+    assert row["configured"] is False
+    assert (row["state"], row["code"]) == ("degraded", "source.not_configured")

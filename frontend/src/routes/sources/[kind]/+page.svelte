@@ -54,6 +54,8 @@
   let problem = $state<ProblemView | null>(null);
   let notice = $state<string | null>(null);
   let busy = $state(false);
+  /** raised when a switch must be drawn again from what the server holds (a refusal, a cancelled password) */
+  let flip = $state(0);
   const reauth = new Reauth();
 
   async function load(): Promise<void> {
@@ -83,7 +85,10 @@
       notice = done;
       await load();
     } catch (error) {
-      if (!reauth.askAgain(error, () => act(action, done))) problem = problemView(error);
+      if (!reauth.askAgain(error, () => act(action, done))) {
+        problem = problemView(error);
+        flip += 1;
+      }
     } finally {
       busy = false;
     }
@@ -159,7 +164,10 @@
     <ReauthPrompt
       methods={reauth.reauthMethods}
       ondone={() => reauth.afterReauth()}
-      oncancel={() => reauth.cancelReauth()}
+      oncancel={() => {
+        reauth.cancelReauth();
+        flip += 1;
+      }}
     />
   {/if}
   {#if notice}<Alert tone="success" title={notice} live="polite" />{/if}
@@ -187,17 +195,20 @@
       <p>{stateSentence(source)}</p>
       {#if source.reason}<p class="hint">{source.reason}</p>{/if}
       {#if source.base_url}<p><code>{source.base_url}</code></p>{/if}
+      {#if !source.configured}
+        <p><Badge tone="warning">{t('sources_page.to_set')}</Badge> {t('source_sheet.to_set_help')}</p>
+      {/if}
       {#if isSuwayomi}
-        <Switch
-          checked={source.active}
-          label={source.active ? t('source_sheet.active_on') : t('source_sheet.active_off')}
-          name={t('opds_page.switch_name', {
-            name: sourceName(key),
-            state: source.active ? t('source_sheet.active_on') : t('source_sheet.active_off')
-          })}
-          disabled={busy}
-          onchange={(event) => toggleSuwayomi(event.currentTarget.checked)}
-        />
+        {#key flip}
+          <Switch
+            checked={source.active}
+            label={source.active ? t('source_sheet.active_on') : t('source_sheet.active_off')}
+            accessibleName={sourceName(key)}
+            disabled={busy}
+            onchange={(event) => toggleSuwayomi(event.currentTarget.checked)}
+          />
+        {/key}
+        {#if !source.active}<p class="hint">{t('source_sheet.suwayomi_off_help')}</p>{/if}
       {/if}
       {#if source.kind === 'library'}
         <Switch

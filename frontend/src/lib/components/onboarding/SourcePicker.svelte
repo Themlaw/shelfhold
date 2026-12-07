@@ -18,6 +18,8 @@
     count
   }: { legend: string; items: readonly Pick[]; selected?: string[]; count: string } = $props();
 
+  const uid = $props.id();
+
   function toggle(id: string, on: boolean): void {
     selected = on ? [...selected.filter((s) => s !== id), id] : selected.filter((s) => s !== id);
   }
@@ -33,12 +35,14 @@
             type="checkbox"
             value={item.id}
             checked={selected.includes(item.id)}
+            aria-labelledby="{uid}-{item.id}-title"
+            aria-describedby="{uid}-{item.id}-note"
             onchange={(event) => toggle(item.id, event.currentTarget.checked)}
           />
           <span class="entry">
-            <span class="entry__title">{item.title}</span>
+            <span class="entry__title" id="{uid}-{item.id}-title">{item.title}</span>
             {#if item.tag}<span class="entry__tag">{item.tag}</span>{/if}
-            <span class="entry__note">{item.note}</span>
+            <span class="entry__note" id="{uid}-{item.id}-note">{item.note}</span>
           </span>
         </label>
       </li>

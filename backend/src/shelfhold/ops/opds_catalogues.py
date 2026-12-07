@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 import secrets
 from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import urlsplit
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -28,6 +29,7 @@ from shelfhold.plugin_host.settings import (
     SettingValueError,
     SourceSettings,
     parse_settings_schema,
+    write_audit,
 )
 
 if TYPE_CHECKING:
@@ -84,6 +86,17 @@ def load_saved_catalogues(engine: Any, registry: Any) -> None:
     ]
     if candidates:
         registry.load_all(candidates)
+
+
+def _origin(url: object) -> tuple[str, str, int] | None:
+    """Scheme, host and port: where a credential sent with this address would go."""
+    try:
+        parts = urlsplit(str(url).strip())
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    return (parts.scheme, host, port or {"http": 80, "https": 443}.get(parts.scheme, 0))
 
 
 def _label_of(settings: Any) -> str | None:
@@ -172,12 +185,25 @@ class OpdsCatalogueOps:
         username: str | None,
         actor: Actor,
     ) -> dict[str, Any]:
-        """A new catalogue, switched on; its secret is set on its own (the reserved action of every
-        source secret). The first one takes the key `opds` while that one holds no address."""
+        """A new catalogue, switched OFF: its secret is set on its own (the reserved action of every
+        source secret), then it is switched on. The first one takes the key `opds` while that key
+        has never been used; a key that served is never given twice (what was fetched under it
+        keeps its provenance). The key is drawn and the row written in one transaction."""
         values = self._checked(label, base_url, auth, username)
-        key = self._free_key()
-        self._write(key, values, actor, enabled=True)
-        self._register(key, values.get("label"), on=True)
+        plain = {k: v for k, v in _schema().validate_values(values).items() if v is not None}
+        table = acquisition.source_config
+        with self._comp.engine.execution_options(shelfhold_begin="BEGIN IMMEDIATE").begin() as c:
+            key = self._free_key(c)
+            c.execute(
+                sqlite_insert(table)
+                .values(plugin_id=key, settings={**plain, "enabled": False})
+                .on_conflict_do_update(
+                    index_elements=["plugin_id"],
+                    set_={"settings": {**plain, "enabled": False}, "updated_at": self._now()},
+                )
+            )
+            write_audit(c, "source.catalogue_added", key, actor)
+        self._register(key, values.get("label"), on=False)
         return self._one(key)
 
     def update(
@@ -190,25 +216,42 @@ class OpdsCatalogueOps:
         username: str | None,
         actor: Actor,
     ) -> dict[str, Any]:
-        self._known(key)
+        """Name, address or sign-in; its switch is not touched. A secret never follows an address
+        to another host, nor stays for a way of signing in that is left: it is dropped, and the
+        form asks for the new one."""
+        before = self._known(key)
         values = self._checked(label, base_url, auth, username)
-        self._write(key, values, actor, enabled=None)
+        settings = self._settings()
+        for field in self._stale_secrets(before, values):
+            settings.clear_secret(key, _schema(), field, actor=actor)
+        self._write(key, values, actor)
         registry = self._comp.plugins()
         was_on = bool(registry is not None and registry.is_active(key))
         self._register(key, values.get("label"), on=was_on)
         return self._one(key)
 
-    def remove(self, key: str) -> None:
+    def remove(self, key: str, *, actor: Actor) -> None:
         """Delete a catalogue with its sealed secret. What was fetched from it stays in the
-        library, with its provenance as it was written."""
+        library, with its provenance as it was written, and its key is never given again."""
         self._known(key)
         config, secret = acquisition.source_config, acquisition.source_secret
         with self._comp.engine.execution_options(shelfhold_begin="BEGIN IMMEDIATE").begin() as c:
+            for field in c.execute(
+                sa.select(secret.c.field).where(
+                    secret.c.plugin_id == key, secret.c.kind == "secret"
+                )
+            ).scalars():
+                write_audit(c, "source.secret_cleared", f"{key}:{field}", actor)
             c.execute(sa.delete(secret).where(secret.c.plugin_id == key))
-            if key == BASE_KEY:  # the host's own record stays: only what the admin gave goes
-                c.execute(sa.update(config).where(config.c.plugin_id == key).values(settings={}))
+            if key == BASE_KEY:  # the host's own record stays, retired and off: never reused
+                c.execute(
+                    sa.update(config)
+                    .where(config.c.plugin_id == key)
+                    .values(settings={"retired": True, "enabled": False})
+                )
             else:
                 c.execute(sa.delete(config).where(config.c.plugin_id == key))
+            write_audit(c, "source.catalogue_removed", key, actor)
         registry = self._comp.plugins()
         if registry is not None:
             if key == BASE_KEY:  # the record stays, named as the host names it, and off
@@ -218,9 +261,27 @@ class OpdsCatalogueOps:
 
     # -- parts ---------------------------------------------------------------------------------
 
-    def _known(self, key: str) -> None:
-        if not is_catalogue_key(key) or not any(c["key"] == key for c in self.listed()):
+    def _now(self) -> Any:
+        return self._comp.clock.now()
+
+    def _known(self, key: str) -> dict[str, Any]:
+        found = next((c for c in self.listed() if c["key"] == key), None)
+        if found is None or not is_catalogue_key(key):
             raise UnknownSubjectError("no such catalogue")
+        return found
+
+    @staticmethod
+    def _stale_secrets(before: dict[str, Any], values: dict[str, Any]) -> list[str]:
+        """The secret fields to drop: all of them when the origin changes, else the ones the new
+        way of signing in does not use."""
+        if _origin(before["base_url"]) != _origin(values["base_url"]):
+            return ["password", "api_key"]
+        stale = []
+        if values["auth"] != "basic":
+            stale.append("password")
+        if not str(values["auth"]).startswith("api_key"):
+            stale.append("api_key")
+        return stale
 
     def _one(self, key: str) -> dict[str, Any]:
         return next(c for c in self.listed() if c["key"] == key)
@@ -236,6 +297,8 @@ class OpdsCatalogueOps:
         user = (username or "").strip()
         if auth == "basic" and not user:
             raise InvalidChoiceError("the account needs a user name")
+        if auth == "api_key_path" and "{apiKey}" not in base_url:
+            raise InvalidChoiceError("the address of a key in the path holds {apiKey}")
         try:
             OpdsSource(lambda *a, **k: None).configured({"base_url": base_url, "auth": auth})
         except NotConfigured as error:
@@ -247,44 +310,38 @@ class OpdsCatalogueOps:
             "username": user if auth == "basic" else None,
         }
 
-    def _free_key(self) -> str:
-        """`opds` while it holds no address, else a new `opds-<8 hex>` nobody holds."""
-        held = {c["key"] for c in self.listed()}
-        if BASE_KEY not in held:
+    def _free_key(self, c: Any) -> str:
+        """`opds` while it was never used, else a new `opds-<8 hex>` nobody ever held: a key with a
+        row, a retired mark or anything fetched under it is not given again."""
+        if not self._used(c, BASE_KEY):
             return BASE_KEY
-        table = acquisition.source_config
         while True:
             key = _PREFIX + secrets.token_hex(4)
-            with self._comp.engine.connect() as connection:
-                taken = connection.execute(
-                    sa.select(table.c.plugin_id).where(table.c.plugin_id == key)
-                ).first()
-            if key not in held and taken is None:
+            if not self._used(c, key):
                 return key
 
-    def _write(
-        self, key: str, values: dict[str, Any], actor: Actor, *, enabled: bool | None
-    ) -> None:
+    @staticmethod
+    def _used(c: Any, key: str) -> bool:
+        table = acquisition.source_config
+        row = c.execute(sa.select(table.c.settings).where(table.c.plugin_id == key)).first()
+        if row is not None:
+            settings = row.settings if isinstance(row.settings, dict) else {}
+            if settings.get("base_url") or settings.get("retired"):
+                return True
+        for history in (
+            acquisition.source_item.c.plugin_id,
+            acquisition.source_alias.c.plugin_id,
+            acquisition.pending_source_item.c.source_key,
+        ):
+            if c.execute(sa.select(history).where(history == key).limit(1)).first() is not None:
+                return True
+        return False
+
+    def _write(self, key: str, values: dict[str, Any], actor: Actor) -> None:
         try:
             self._settings().set_values(key, _schema(), values, actor=actor)
         except SettingValueError as error:
             raise InvalidChoiceError(f"{error.field}: {error.reason}") from None
-        if enabled is None:
-            return
-        table = acquisition.source_config
-        with self._comp.engine.execution_options(shelfhold_begin="BEGIN IMMEDIATE").begin() as c:
-            c.execute(
-                sqlite_insert(table)
-                .values(plugin_id=key)
-                .on_conflict_do_nothing(index_elements=["plugin_id"])
-            )
-            stored = c.execute(sa.select(table.c.settings).where(table.c.plugin_id == key)).scalar()
-            merged = {**(stored if isinstance(stored, dict) else {}), "enabled": enabled}
-            c.execute(
-                sa.update(table)
-                .where(table.c.plugin_id == key)
-                .values(settings=merged, updated_at=self._comp.clock.now())
-            )
 
     def _register(self, key: str, label: str | None, *, on: bool) -> None:
         """The record of the catalogue, named as the admin named it, in the running registry."""

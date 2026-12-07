@@ -3,8 +3,9 @@
   // a name, the address, and how it lets Shelfhold in. Nothing is drawn because of what is typed:
   // the account or the key appears once a way of signing in has been chosen, and the form is sent
   // by its own button. The secret is sent once, then wiped; it is never read back. A new catalogue
-  // is switched on as it is saved; saved or edited, it is asked once whether it answers.
-  import { addCatalogue, editCatalogue, putSecret, searchSource, type CatalogueBody } from '#lib/admin/api.ts';
+  // is made switched off, gets its secret, and is switched on last: a cancelled password leaves it
+  // off, never on without its account. Saved or edited, it is asked once whether it answers.
+  import { addCatalogue, editCatalogue, putSecret, searchSource, switchSource, type CatalogueBody } from '#lib/admin/api.ts';
   import type { CatalogueRow } from '#lib/admin/sources.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
@@ -61,7 +62,10 @@
   let secretError = $state<string | null>(null);
   let problem = $state<ProblemView | null>(null);
   let busy = $state(false);
-  let made: CatalogueRow | null = null;
+  let keyTaken = $state(false);
+  /** the key of the catalogue once it exists: a second send corrects it, it never adds another */
+  /* svelte-ignore state_referenced_locally */
+  let madeKey: string | null = initial?.key ?? null;
   const reauth = new Reauth();
 
   const wipe = () => {
@@ -69,9 +73,36 @@
     apiKey = '';
   };
 
-  /** an edit that changes no secret keeps the one held, when the way of signing in is the same */
+  const originOf = (url: string): string => {
+    try {
+      return new URL(url.trim()).origin;
+    } catch {
+      return '';
+    }
+  };
+
+  /** an edit that changes no secret keeps the one held: same way of signing in, same host (the
+   * server drops a secret that would follow the address to another host) */
   const keepsSecret = (): boolean =>
-    held && ((way === 'basic' && initial?.auth === 'basic') || (way === 'key' && initial?.auth !== 'basic' && initial?.auth !== 'none'));
+    held &&
+    originOf(address) === originOf(initial?.base_url ?? '') &&
+    ((way === 'basic' && initial?.auth === 'basic') || (way === 'key' && initial?.auth !== 'basic' && initial?.auth !== 'none'));
+
+  /** A key written in the address (Kavita shows it so): with the path way it is taken out, kept
+   * for the secret and replaced by the place holder; with any other way it is refused. */
+  const KEY_IN_PATH = /\/api\/opds\/(?!\{)([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}|[0-9A-Za-z_-]{16,})(?=\/|$)/;
+  function takeKeyOut(): boolean {
+    const found = KEY_IN_PATH.exec(address);
+    if (found === null) return true;
+    if (way !== 'key' || place !== 'api_key_path') {
+      addressError = t('opds.form.address_has_key');
+      return false;
+    }
+    if (apiKey.trim() === '') apiKey = found[1] ?? '';
+    address = address.replace(KEY_IN_PATH, '/api/opds/{apiKey}');
+    keyTaken = true;
+    return true;
+  }
 
   function check(): boolean {
     addressError = null;
@@ -84,6 +115,11 @@
     }
     if (parsed === null || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
       addressError = t('opds.form.address_invalid');
+      return false;
+    }
+    if (!takeKeyOut()) return false;
+    if (way === 'key' && place === 'api_key_path' && !address.includes('{apiKey}')) {
+      addressError = t('opds.form.address_path_needs');
       return false;
     }
     if (way === 'basic' && (username.trim() === '' || (password === '' && !keepsSecret()))) {
@@ -109,12 +145,14 @@
         auth,
         username: way === 'basic' ? username.trim() : null
       };
-      // a password asked again after the catalogue was made sends the secret again, never a second one
-      made ??= initial ? await editCatalogue(initial.key, body) : await addCatalogue(body);
-      const row = made;
+      // sent again (a password asked, a value refused), it corrects the catalogue made by the first
+      // send, with what is in the form now: it never adds a second one
+      const row = madeKey === null ? await addCatalogue(body) : await editCatalogue(madeKey, body);
+      madeKey = row.key;
       if (way === 'basic' && password !== '') await putSecret(row.key, 'password', password);
       if (way === 'key' && apiKey.trim() !== '') await putSecret(row.key, 'api_key', apiKey.trim());
       wipe();
+      if (initial === null || initial === undefined) await switchSource(row.key, true); // on, once its account is
       let answers = true;
       try {
         await searchSource(row.key, '');
@@ -171,6 +209,8 @@
       />
     {/snippet}
   </Field>
+
+  {#if keyTaken}<p class="hint" role="status">{t('opds.form.key_extracted')}</p>{/if}
 
   <fieldset class="way">
     <legend>{t('opds.form.way')}</legend>

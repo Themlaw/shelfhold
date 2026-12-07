@@ -8220,6 +8220,10 @@ export type SourceStateOut = {
      */
     code?: string | null;
     /**
+     * Configured
+     */
+    configured?: boolean;
+    /**
      * Family
      */
     family: boolean;

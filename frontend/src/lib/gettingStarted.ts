@@ -120,7 +120,11 @@ export function stepViews(answer: GettingStartedOut): StepView[] {
   const views: StepView[] = [];
   for (const meta of STEPS) {
     const found = answer.steps.find((s) => s.id === meta.id);
-    if (found) views.push({ ...meta, state: found.state, count: found.count ?? null });
+    if (!found) continue;
+    // a reader already connected is managed where the readers are listed: the onboarding would
+    // offer to connect a second one
+    const href = meta.id === 'readers' && found.state === 'done' ? '/reglages/destinations' : meta.href;
+    views.push({ ...meta, href, state: found.state, count: found.count ?? null });
   }
   return views;
 }

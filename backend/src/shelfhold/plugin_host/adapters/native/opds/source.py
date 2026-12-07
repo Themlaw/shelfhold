@@ -167,9 +167,10 @@ class OpdsSource:
         if "@" in parts.netloc or parts.fragment:
             # a credential belongs in the secret settings, never in an address kept in clear
             raise NotConfigured("the catalogue address holds credentials or a fragment")
-        if settings.get("auth") != "api_key_path" and _KEY_IN_PATH.search(parts.path):
-            # a key written in the address would sit in clear in the settings, references, logs
-            raise NotConfigured("the catalogue address holds a key: use the api_key_path flow")
+        if _KEY_IN_PATH.search(parts.path):
+            # a key written in the address would sit in clear in the settings, references, logs:
+            # the path way writes `{apiKey}` in its place and keeps the key as a secret
+            raise NotConfigured("the catalogue address holds a key: write {apiKey} in its place")
         return OpdsSource(
             self._parse_xml, base_url=text.rstrip("/"), key=self._key, name=self._name
         )

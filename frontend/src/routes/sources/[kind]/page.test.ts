@@ -59,13 +59,13 @@ describe('Source sheet', () => {
     );
     render(Page);
     const user = userEvent.setup();
-    const on = await screen.findByRole('switch', { name: /^Suwayomi\s:\sActive$/ });
+    const on = await screen.findByRole('switch', { name: 'Suwayomi' });
     expect(on).toBeChecked();
     expect(on.closest('label')).toHaveTextContent('Active');
     await user.click(on);
     expect(await screen.findByText('Suwayomi est coupé.')).toBeInTheDocument();
     expect(sent).toEqual({ active: false });
-    expect(screen.getByRole('switch', { name: /^Suwayomi\s:\sCoupée$/ })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Suwayomi' })).not.toBeChecked();
   });
 
   // req: EF-SRC-014

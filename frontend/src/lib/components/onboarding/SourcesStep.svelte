@@ -2,13 +2,15 @@
   // « D’où viendront vos livres ? » The sources, all at once: the person checks the ones they use
   // in an index (Suwayomi, the free libraries, a catalogue of their own), validates, and is then
   // asked to set up only the ones that need it, one after the other (the address of Suwayomi, the
-  // address of the catalogue). The free libraries need nothing: they are switched on as the choice
-  // is validated. Nothing is asked because of what is typed.
+  // mirror of Gutenberg, the address of the catalogue). The free libraries that need nothing are
+  // switched on as the choice is validated, and what was checked before and is unchecked now is
+  // switched off. Nothing is asked because of what is typed.
   import { onMount } from 'svelte';
   import { listSources, switchSource } from '#lib/admin/api.ts';
   import { isCatalogueKey, LIBRARIES, sourceName, type SourceRow } from '#lib/admin/sources.ts';
   import Notices from '#lib/components/onboarding/Notices.svelte';
   import SourcePicker, { type Pick } from '#lib/components/onboarding/SourcePicker.svelte';
+  import LibraryMirrorForm from '#lib/components/LibraryMirrorForm.svelte';
   import OpdsForm from '#lib/components/OpdsForm.svelte';
   import SuwayomiForm from '#lib/components/SuwayomiForm.svelte';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
@@ -23,6 +25,8 @@
   const OWN = 'opds-own';
   let rows = $state<SourceRow[] | null>(null);
   let selected = $state<string[]>([]);
+  /** how many were chosen when the step opened: unchecking all of them still has to switch them off */
+  let before = $state(0);
   let phase = $state<'pick' | 'config'>('pick');
   /** the sources chosen that still need their settings, asked in this order */
   let queue = $state<string[]>([]);
@@ -41,6 +45,7 @@
         ...LIBRARIES.filter((key) => rowOf(key)?.active),
         ...(hasCatalogue() ? [OWN] : [])
       ];
+      before = selected.length;
     });
   });
 
@@ -55,7 +60,7 @@
       id: key,
       title: sourceName(key),
       note: t(`source_add.libraries.about.${key}` as MessageKey),
-      tag: t('onb.sources.tag_free')
+      tag: rowOf(key)?.configured === false ? t('onb.sources.tag_config') : t('onb.sources.tag_free')
     })),
     {
       id: OWN,
@@ -73,17 +78,27 @@
       ? t('onb.sources.summary_none')
       : selected.map((id) => (id === OWN ? t('onb.sources.own') : sourceName(id))).join(', ');
 
+  /** the libraries that are chosen and still lack a required setting: asked next, one by one */
+  const unset = (): string[] => LIBRARIES.filter((key) => selected.includes(key) && rowOf(key)?.configured === false);
+
   async function validate(): Promise<void> {
     const ok = await guard.run(async () => {
       for (const key of LIBRARIES) {
         const on = selected.includes(key);
+        if (on && rowOf(key)?.configured === false) continue; // its form switches it on
         if (on !== Boolean(rowOf(key)?.active)) await switchSource(key, on);
+      }
+      const suwayomi = rowOf('suwayomi');
+      if (suwayomi && selected.includes('suwayomi') !== suwayomi.active) await switchSource('suwayomi', !suwayomi.active);
+      if (!selected.includes(OWN)) {
+        for (const row of rows ?? []) if (isCatalogueKey(row.key) && row.active) await switchSource(row.key, false);
       }
       rows = (await listSources()).items;
     });
     if (!ok) return;
     queue = [
       ...(selected.includes('suwayomi') && !rowOf('suwayomi') ? ['suwayomi'] : []),
+      ...unset(),
       ...(selected.includes(OWN) && !hasCatalogue() ? [OWN] : [])
     ];
     if (queue.length === 0) onnext(summary());
@@ -96,9 +111,15 @@
   }
 
   /** « Passer cette source »: the one in hand is left for later and leaves the choice. */
-  function leave(): void {
-    const key = queue[0];
+  async function leave(): Promise<void> {
+    const key = queue[0] ?? '';
     selected = selected.filter((id) => id !== key);
+    if (rowOf(key)?.active) {  // on but unusable: it does not stay switched on
+      await guard.run(async () => {
+        await switchSource(key, false);
+        rows = (await listSources()).items;
+      });
+    }
     queue = queue.slice(1);
     if (queue.length === 0) onnext(summary());
   }
@@ -118,13 +139,17 @@
     <SourcePicker legend={t('onb.sources.legend')} {items} bind:selected {count} />
     <div class="go">
       <Button variant="ghost" onclick={onskip}>{t('onb.skip')}</Button>
-      <Button variant="primary" size="lg" loading={guard.busy} onclick={selected.length === 0 ? onskip : validate}>
-        {selected.length === 0 ? t('onb.sources.without') : t('onb.validate')}
+      <Button variant="primary" size="lg" loading={guard.busy} onclick={selected.length === 0 && before === 0 ? onskip : validate}>
+        {selected.length === 0 && before === 0 ? t('onb.sources.without') : t('onb.validate')}
       </Button>
     </div>
   {:else if phase === 'config' && queue[0] === 'suwayomi'}
     <Ask level={1} title={t('onb.sources.config_suwayomi')} why={t('source_add.suwayomi.lede')} />
     <SuwayomiForm ondone={configured} onsignedout={() => (signedOut = true)} />
+    <div class="go go--start"><Button variant="ghost" onclick={leave}>{t('onb.sources.leave')}</Button></div>
+  {:else if phase === 'config' && queue[0] !== undefined && (LIBRARIES as readonly string[]).includes(queue[0])}
+    <Ask level={1} title={t('onb.sources.config_library')} why={t(`source_add.libraries.about.${queue[0]}` as MessageKey)} />
+    <LibraryMirrorForm ondone={configured} onsignedout={() => (signedOut = true)} />
     <div class="go go--start"><Button variant="ghost" onclick={leave}>{t('onb.sources.leave')}</Button></div>
   {:else if phase === 'config' && queue[0] === OWN}
     <Ask level={1} title={t('onb.sources.config_own')} why={t('opds_page.add_help')} />

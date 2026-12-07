@@ -95,6 +95,24 @@ describe('Sources page', () => {
     expect(thrown).toMatchObject({ status: 307, location: '/sources' });
   });
 
+  // req: EF-UX-001
+  it('keeps a sheet for a free library (its settings) and sends a catalogue to its list', async () => {
+    const { load } = await import('./[kind]/+page.ts');
+    const visit = (kind: string) => {
+      try {
+        load({ params: { kind } });
+        return null;
+      } catch (error) {
+        return error as { status?: number; location?: string };
+      }
+    };
+    expect(visit('gutenberg')).toBeNull(); // its mirror is set there: no redirection
+    expect(visit('wikisource')).toBeNull();
+    expect(visit('suwayomi')).toBeNull();
+    expect(visit('opds')).toMatchObject({ status: 307, location: '/sources/opds' });
+    expect(visit('opds-1a2b3c4d')).toMatchObject({ status: 307, location: '/sources/opds' });
+  });
+
   // req: EF-SRC-014
   it('shows the refusal to a role the server refuses, never an empty list', async () => {
     server.use(

@@ -21,6 +21,8 @@ export interface SourceRow {
   base_url: string | null;
   roles_unverified: boolean;
   has_settings: boolean;
+  /** false: a required setting has no value yet (« à régler ») */
+  configured: boolean;
 }
 
 /** One field of a source, as `GET /sources/{key}/settings` describes it. */
@@ -100,9 +102,11 @@ export interface SourceType {
   key: string;
   state: SourceState | 'inactive';
   on: number;
-  total: number;
   href: string;
 }
+
+/** The free libraries whose settings have to be given before they can be switched on. */
+export const NEEDS_SETTINGS: readonly string[] = ['gutenberg'];
 
 const isLibrary = (key: string): boolean => (LIBRARIES as readonly string[]).includes(key);
 const WORSE: Record<string, number> = { degraded: 3, paused: 2, not_loaded: 1, ok: 0 };
@@ -118,7 +122,6 @@ export function sourceTypes(rows: readonly SourceRow[]): SourceType[] {
     key: 'suwayomi',
     state: suwayomi && suwayomi.active ? suwayomi.state : 'inactive',
     on: suwayomi?.active ? 1 : 0,
-    total: 1,
     href: '/sources/suwayomi'
   });
   const members = rows.filter((row) => isCatalogueKey(row.key) || isLibrary(row.key));
@@ -131,7 +134,6 @@ export function sourceTypes(rows: readonly SourceRow[]): SourceType[] {
     key: OPDS_KEY,
     state: worst ?? 'inactive',
     on: live.length,
-    total: LIBRARIES.length + 1,
     href: '/sources/opds'
   });
   for (const row of rows) {
@@ -140,8 +142,7 @@ export function sourceTypes(rows: readonly SourceRow[]): SourceType[] {
       key: row.key,
       state: row.active ? row.state : 'inactive',
       on: row.active ? 1 : 0,
-      total: 1,
-      href: `/sources/${encodeURIComponent(row.key)}`
+        href: `/sources/${encodeURIComponent(row.key)}`
     });
   }
   return types;
