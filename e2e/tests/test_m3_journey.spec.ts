@@ -143,12 +143,11 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.getByLabel("Nom d'utilisateur").fill(ADMIN.username);
   await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
   await run.click(page.getByRole('button', { name: 'Créer le compte' }), 'create the account (signs in)', 'decision');
-  await expect(page.getByText(`Connecté en tant que ${ADMIN.username}.`)).toBeVisible();
-
-  // the account screen has nothing to ask of the administrator: it moves on by itself, to the
-  // getting-started list, and the reader is connected from the destinations
-  await expect(page).toHaveURL(/\/mise-en-route$/);
-  await expect(page.getByRole('heading', { name: 'Mise en route', level: 1 })).toBeVisible();
+  // the account made, the onboarding goes on from the same page, with the sources (« D'où viendront
+  // vos livres ? »). This journey does not wait for it: the reader is connected from the
+  // destinations (an address typed, no gesture), and every « Passer » of the other steps is a click
+  // the budget would count for nothing the journey needs.
+  await expect(page.getByRole('heading', { name: 'D’où viendront vos livres ?', level: 1 })).toBeVisible();
   await page.goto('/reglages/destinations/ajouter?kind=kavita');
   await expect(page.getByRole('heading', { name: "Quelle est l'adresse de Kavita ?", level: 2 })).toBeVisible();
   // the connection is a conversation: the way appears once the address holds (no click to move
