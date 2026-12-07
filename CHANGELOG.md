@@ -17,7 +17,11 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 
 ## Non publié
 
-Migration : non (le premier catalogue garde la clé `opds`, avec ses réglages et son secret là où ils sont).
+## 1.1.0-rc.3 - 2026-12-07
+
+Troisième candidate de la 1.1.0 : les sources repensées par type (plusieurs catalogues OPDS, interrupteurs, bibliothèques libres à régler), et un assistant de première installation d'un seul tenant, Kavita compris.
+
+Migration : non, réversible : oui (le premier catalogue garde la clé `opds`, avec ses réglages et son secret là où ils sont).
 
 ### Modifié
 
