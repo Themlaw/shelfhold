@@ -36,42 +36,81 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe('Sources page', () => {
+  // req: EF-SRC-014, EF-UX-001
+  it('lists the kinds of source, each inactive until the instance holds one, with « Voir la source »', async () => {
+    server.use(serve([])); // nothing held: the kinds are known in advance all the same
+    render(Page);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Suwayomi' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Catalogue OPDS' })).toBeInTheDocument();
+    expect(screen.getAllByText('Inactive')).toHaveLength(2);
+    const open = screen.getAllByRole('link', { name: /Voir la source/ });
+    expect(open.map((link) => link.getAttribute('href'))).toEqual(['/sources/suwayomi', '/sources/opds']);
+    // nothing is added from this page: the kinds are fixed
+    expect(screen.queryByRole('link', { name: /Ajouter/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull();
+    expect(screen.queryByText("Aucune source n'est encore ajoutée")).toBeNull();
+  });
+
   // req: EF-SRC-014
-  it('lists every source with its state, not only the unwell ones, each with a way to its sheet', async () => {
+  it('says the state of a kind that is held, and folds the free libraries into OPDS', async () => {
     server.use(
       serve([
-        source('suwayomi', 'ok', { base_url: 'http://suwayomi:4567' }),
-        source('gutenberg', 'degraded', { kind: 'library', code: 'source.broken' }),
-        source('wikisource', 'off', { kind: 'library', active: false })
+        source('suwayomi', 'degraded', { base_url: 'http://suwayomi:4567', code: 'source.broken' }),
+        source('gutenberg', 'ok', { kind: 'library' }),
+        source('wikisource', 'off', { kind: 'library', active: false }),
+        source('lncrawl', 'ok')
       ])
     );
     render(Page);
-    expect(await screen.findByText('Project Gutenberg (libre de droits aux États-Unis)')).toBeInTheDocument();
-    expect(screen.getByText('Suwayomi')).toBeInTheDocument();
-    expect(screen.getByText('Wikisource')).toBeInTheDocument();
-    expect(screen.getByText('http://suwayomi:4567')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Suwayomi' })).toHaveAttribute('href', '/sources/suwayomi');
+    expect(await screen.findByText('Dégradée')).toBeInTheDocument();
     expect(screen.getByText('Une source ne répond pas comme il faut')).toBeInTheDocument();
-    expect(screen.queryByText('Toutes les sources répondent')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Ajouter une source' })).toHaveAttribute('href', '/sources/ajouter');
-  });
-
-  // req: EF-UX-008
-  it('says every source answers only when there is at least one and none is unwell', async () => {
-    server.use(serve([source('suwayomi', 'ok')]));
-    render(Page);
-    expect(await screen.findByText('Toutes les sources répondent')).toBeInTheDocument();
+    // the libraries are no kind of their own: one OPDS entry says how many are on
+    expect(screen.queryByRole('heading', { level: 2, name: /Gutenberg/ })).toBeNull();
+    expect(screen.getByText(/Un est actif\./)).toBeInTheDocument();
+    // a kind the server names beyond the two known ones follows them
+    expect(screen.getByRole('heading', { level: 2, name: 'Lightnovel Crawler' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Voir la source/ }).map((l) => l.getAttribute('href'))).toEqual([
+      '/sources/suwayomi',
+      '/sources/opds',
+      '/sources/lncrawl'
+    ]);
   });
 
   // req: EF-UX-001
-  it('with no source, says what that means and offers to add one (no loop to Santé)', async () => {
-    server.use(serve([]));
+  it('shows Suwayomi inactive once it is switched off, whatever it was connected to', async () => {
+    server.use(serve([source('suwayomi', 'off', { active: false, base_url: 'http://suwayomi:4567' })]));
     render(Page);
-    expect(await screen.findByText("Aucune source n'est encore ajoutée")).toBeInTheDocument();
-    expect(screen.queryByText('Toutes les sources répondent')).toBeNull();
-    const add = screen.getAllByRole('link', { name: 'Ajouter une source' });
-    expect(add[0]).toHaveAttribute('href', '/sources/ajouter');
-    expect(screen.queryByRole('link', { name: 'Ouvrir la page Santé' })).toBeNull();
+    expect(await screen.findAllByText('Inactive')).toHaveLength(2);
+  });
+
+  // req: EF-UX-001
+  it('leads the old « add a source » address to the catalogue of kinds', async () => {
+    const { load } = await import('./ajouter/+page.ts');
+    let thrown: { status?: number; location?: string } = {};
+    try {
+      load();
+    } catch (error) {
+      thrown = error as typeof thrown;
+    }
+    expect(thrown).toMatchObject({ status: 307, location: '/sources' });
+  });
+
+  // req: EF-UX-001
+  it('keeps a sheet for a free library (its settings) and sends a catalogue to its list', async () => {
+    const { load } = await import('./[kind]/+page.ts');
+    const visit = (kind: string) => {
+      try {
+        load({ params: { kind } });
+        return null;
+      } catch (error) {
+        return error as { status?: number; location?: string };
+      }
+    };
+    expect(visit('gutenberg')).toBeNull(); // its mirror is set there: no redirection
+    expect(visit('wikisource')).toBeNull();
+    expect(visit('suwayomi')).toBeNull();
+    expect(visit('opds')).toMatchObject({ status: 307, location: '/sources/opds' });
+    expect(visit('opds-1a2b3c4d')).toMatchObject({ status: 307, location: '/sources/opds' });
   });
 
   // req: EF-SRC-014
@@ -86,7 +125,6 @@ describe('Sources page', () => {
     );
     render(Page);
     expect(await screen.findByRole('heading', { name: /hors de votre portée/ })).toBeInTheDocument();
-    expect(screen.queryByText('Toutes les sources répondent')).toBeNull();
-    expect(screen.queryByText("Aucune source n'est encore ajoutée")).toBeNull();
+    expect(screen.queryByRole('link', { name: /Voir la source/ })).toBeNull();
   });
 });

@@ -400,7 +400,7 @@
     {#if status === 'no_sources'}
       <EmptyState title={t('search.no_sources')}>
         <p>{t('search.no_sources_body')}</p>
-        {#snippet actions()}<Button href="/sources/ajouter" variant="primary">{t('search.open_settings')}</Button>{/snippet}
+        {#snippet actions()}<Button href="/sources" variant="primary">{t('search.open_settings')}</Button>{/snippet}
       </EmptyState>
     {/if}
 

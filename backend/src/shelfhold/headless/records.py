@@ -198,10 +198,14 @@ def insert_source(connection: Connection, settings: dict[str, Any]) -> None:
 
 def update_source(connection: Connection, settings: dict[str, Any], now: datetime) -> None:
     table = acquisition.source_config
+    held = connection.execute(
+        sa.select(table.c.settings).where(table.c.plugin_id == SUWAYOMI)
+    ).scalar()
+    kept = dict(settings)
+    if isinstance(held, dict) and isinstance(held.get("enabled"), bool):
+        kept["enabled"] = held["enabled"]  # reconfiguring it does not switch it back on
     connection.execute(
-        sa.update(table)
-        .where(table.c.plugin_id == SUWAYOMI)
-        .values(settings=settings, updated_at=now)
+        sa.update(table).where(table.c.plugin_id == SUWAYOMI).values(settings=kept, updated_at=now)
     )
 
 

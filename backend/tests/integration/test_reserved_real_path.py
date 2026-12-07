@@ -176,6 +176,16 @@ WHEN_CLOSED_AUDITED = {
     # never a secret in it
     "keys.create", "keys.rotate", "keys.revoke", "profile.reset_password",
 }  # fmt: skip
+# The doors of the sources switch and of the OPDS catalogues share their reserved action with other
+# doors, so the exemption is by route: they write none (`audit=False`), the ops layer writes the
+# line with the source it names (`source.switched`, `source.catalogue_added`, ...) in the
+# transaction that acts; the empty body below is a 422 and an unknown key a 404: no line
+AUDITED_BY_OPS = {
+    ("PUT", "/api/v1/sources/x/active"),
+    ("POST", "/api/v1/sources/opds/catalogues"),
+    ("PATCH", "/api/v1/sources/opds/catalogues/x"),
+    ("DELETE", "/api/v1/sources/opds/catalogues/x"),
+}
 # any role may do it on its own account (the guard names KNOWN_ROLES): the role loop skips it
 # M4 L12: an adult handles their own Kavita key (a member's session is not refused by role: the
 # profile of another answers 404, tested in test_destination_accounts.py); a child is refused there
@@ -219,8 +229,9 @@ def test_real_reserved_routes_follow_the_table_for_a_fresh_then_a_stale_admin(
                     "UPDATE instance SET maintenance_since = NULL, maintenance_by = NULL"
                 )  # answers before auth
                 db.commit()
+        by_ops = (method, path) in AUDITED_BY_OPS
         own = 1 if action in SELF_AUDITED else 0  # the route writes its own line, on a disclosure
-        if action in WHEN_CLOSED_AUDITED:
+        if action in WHEN_CLOSED_AUDITED or by_ops:
             assert written == [], (path, written)
             own = len(written)  # the stale call below is checked against the same count
         elif action in SERVICE_AUDITED:
@@ -240,7 +251,7 @@ def test_real_reserved_routes_follow_the_table_for_a_fresh_then_a_stale_admin(
                 assert targets[before] and targets[before].startswith(path.rsplit("/", 1)[-1]), (
                     targets
                 )
-        elif action not in WHEN_CLOSED_AUDITED:
+        else:
             assert len(written) == 1 - own
         for line in written:
             assert line[0] and line[1]  # EF-USR-022 (3): on every action, fresh or not
@@ -251,7 +262,7 @@ def test_real_reserved_routes_follow_the_table_for_a_fresh_then_a_stale_admin(
             assert stale.json()["type"] == "/api/v1/problems/reauth-required"
             lines = len(audit_rows(api, action))
             assert lines == before + (
-                0 if action in WHEN_CLOSED_AUDITED else 1 - own
+                0 if action in WHEN_CLOSED_AUDITED or by_ops else 1 - own
             )  # none for a refusal
         else:
             assert stale.status_code not in (401, 403), (path, action)

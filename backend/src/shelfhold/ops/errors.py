@@ -45,6 +45,13 @@ class NotWaitingError(OpsError):
     code = "ops.not_waiting"
 
 
+class SourceNotConfiguredError(OpsError):
+    """A required setting of the source has no value: it is not switched on (the code is the one
+    of the acquisition catalog, 409)."""
+
+    code = "source.not_configured"
+
+
 class UnknownSubjectError(OpsError):
     code = "ops.unknown_subject"
 

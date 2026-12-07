@@ -46,8 +46,10 @@ from shelfhold.interfaces.http_api.auth import (
     reserved_action,
 )
 from shelfhold.interfaces.http_api.problems import ProblemError
+from shelfhold.ops.opds_catalogues import is_catalogue_key
 from shelfhold.plugin_host import install as guard
 from shelfhold.plugin_host import lifecycle
+from shelfhold.plugin_host.adapters.native.opds.source import hides_key
 from shelfhold.plugin_host.attestation import (
     AttestationError,
     AttestationNotNeeded,
@@ -67,6 +69,7 @@ from shelfhold.plugin_host.settings import (
 __all__ = ["build_plugins_router"]
 
 _SECRET = reserved_action(RESERVED_ACTIONS["source.set_secret"])
+CATALOGUE_FIELDS = frozenset({"base_url", "auth", "username"})
 _ATTEST = reserved_action(RESERVED_ACTIONS["plugin.attest"])
 _ATTEST_PARTITIONING = reserved_action(RESERVED_ACTIONS["plugin.attest_partitioning"])
 # the audit line of the index actions carries its target (`url:key_id`), like the CLI: the
@@ -229,7 +232,9 @@ def _state(state: SecretState) -> SecretStateOut:
     return SecretStateOut(set=state.set, fingerprint=state.fingerprint)
 
 
-def _settings(view: SettingsView, schema: SettingsSchema | None = None) -> SettingsOut:
+def _settings(
+    view: SettingsView, schema: SettingsSchema | None = None, key: str = ""
+) -> SettingsOut:
     fields = [
         SettingFieldOut(
             name=f.name,
@@ -243,9 +248,12 @@ def _settings(view: SettingsView, schema: SettingsSchema | None = None) -> Setti
         )
         for f in (schema.fields if schema is not None else ())
     ]
+    values = dict(view.values)
+    if is_catalogue_key(key) and isinstance(values.get("base_url"), str):
+        values["base_url"] = hides_key(values["base_url"])  # a key written in clear is never shown
     return SettingsOut(
         fields=fields,
-        values=view.values,
+        values=values,
         secrets={name: _state(s) for name, s in view.secrets.items()},
         cookies=_state(view.cookies),
         warnings=list(view.warnings),
@@ -287,7 +295,7 @@ def build_plugins_router(
     @router.get("/sources/{key}/settings")
     def read_settings(key: str, _principal: Principal = Depends(admin_only)) -> SettingsOut:  # noqa: B008
         found = schema(key)
-        return _settings(settings().view(key, found), found)
+        return _settings(settings().view(key, found), found, key)
 
     @router.patch("/sources/{key}/settings")
     def patch_settings(
@@ -295,12 +303,18 @@ def build_plugins_router(
         body: SettingsPatch,
         principal: Principal = Depends(admin_only),  # noqa: B008
     ) -> SettingsOut:
+        if is_catalogue_key(key) and not CATALOGUE_FIELDS.isdisjoint(body.values):
+            # the address and the sign-in of a catalogue change on its own routes: a fresh session,
+            # and the secret that no longer applies goes with the change
+            raise ProblemError(
+                "ops.invalid_choice", extensions={"use": "/api/v1/sources/opds/catalogues"}
+            )
         try:
             found = schema(key)
             view = settings().set_values(key, found, body.values, actor=_actor(principal))
         except SettingValueError as error:
             raise _invalid(error) from None
-        return _settings(view, found)
+        return _settings(view, found, key)
 
     @router.put("/sources/{key}/secrets/{name}")
     def put_secret(

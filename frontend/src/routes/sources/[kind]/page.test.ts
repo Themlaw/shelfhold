@@ -46,6 +46,29 @@ afterAll(() => server.close());
 
 describe('Source sheet', () => {
   // req: EF-SRC-014
+  it('switches Suwayomi off and on: the name in the accessible name, « Active » or « Coupée » shown', async () => {
+    let active = true;
+    let sent: unknown = null;
+    server.use(
+      http.get(`${BASE}/api/v1/sources`, () => HttpResponse.json({ items: [row('suwayomi', { active, state: active ? 'ok' : 'off' })] })),
+      http.put(`${BASE}/api/v1/sources/suwayomi/active`, async ({ request }) => {
+        sent = await request.json();
+        active = (sent as { active: boolean }).active;
+        return HttpResponse.json({ key: 'suwayomi', active });
+      })
+    );
+    render(Page);
+    const user = userEvent.setup();
+    const on = await screen.findByRole('switch', { name: 'Suwayomi' });
+    expect(on).toBeChecked();
+    expect(on.closest('label')).toHaveTextContent('Active');
+    await user.click(on);
+    expect(await screen.findByText('Suwayomi est coupé.')).toBeInTheDocument();
+    expect(sent).toEqual({ active: false });
+    expect(screen.getByRole('switch', { name: 'Suwayomi' })).not.toBeChecked();
+  });
+
+  // req: EF-SRC-014
   it('shows the state, the address, and the checks of Suwayomi: recheck and reconnect', async () => {
     const calls: string[] = [];
     server.use(

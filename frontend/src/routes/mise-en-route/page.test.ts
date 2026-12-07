@@ -53,14 +53,17 @@ describe('Mise en route', () => {
     expect(within(step('backup')).getByText('Plus tard')).toBeInTheDocument();
     expect(within(step('readers')).getByText(/Kavita, Komga, Calibre-Web Automated/)).toBeInTheDocument();
     // the buttons lead to the screens of the map of the administration
+    // what the onboarding carries is taken up again there, one step at a time (not set up here);
+    // the other steps lead to the screens of the map of the administration
     const where: Record<string, string> = {
-      sources: '/sources/ajouter',
-      readers: '/reglages/destinations/ajouter',
-      shelves: '/reglages/etageres',
+      sources: '/assistant/compte?step=sources',
+      readers: '/assistant/compte?step=readers',
+      shelves: '/assistant/compte?step=shelves',
       devices: '/appareils',
       profiles: '/reglages/profils',
       backup: '/reglages/securite',
-      keyring: '/reglages/securite'
+      keyring: '/assistant/compte?step=keyring',
+      jurisdiction: '/assistant/compte?step=jurisdiction'
     };
     for (const [id, href] of Object.entries(where)) {
       expect(within(step(id)).getAllByRole('link')[0]).toHaveAttribute('href', href);
@@ -142,7 +145,16 @@ describe('Mise en route', () => {
     const readers = await waitFor('readers');
     expect(within(readers).getByText(/Vous lisez directement dans Shelfhold/)).toBeInTheDocument();
     expect(readers.textContent).not.toMatch(/Kavita|Komga/);
-    expect(within(readers).getByRole('button', { name: 'Je veux changer' })).toBeInTheDocument();
+    // a settled step is edited where it was made: « Modifier » leads back to its question
+    expect(within(readers).getByRole('link', { name: 'Modifier' })).toHaveAttribute('href', '/assistant/compte?step=readers');
+  });
+
+  // req: EF-UX-001
+  it('leads a reader already connected to the list of readers, not to a second connection', async () => {
+    server.use(serve(answer({ readers: 'done' })));
+    render(Page);
+    const readers = await waitFor('readers');
+    expect(within(readers).getByRole('link', { name: 'Modifier' })).toHaveAttribute('href', '/reglages/destinations');
   });
 
   // req: EF-UX-001
@@ -167,27 +179,16 @@ describe('Mise en route', () => {
   });
 
   // req: EF-UX-001
-  it('opens the shelves on the page itself, from the server’s own sentences', async () => {
-    server.use(
-      serve(answer()),
-      http.get(`${BASE}/api/v1/setup/state`, () =>
-        HttpResponse.json({
-          targets: [],
-          destinations: [],
-          first_run: true,
-          shelves: [{ name: 'Famille', phrase: 'Les livres pour tous les âges vont sur l’étagère Famille.', created: false }],
-          sources: [{ key: 'gutenberg', family: false }],
-          keyring_exported: false,
-          jurisdiction: { country: 'FR', confirmed: false }
-        })
-      )
-    );
+  it('configures nothing itself: « Reprendre » for a step put aside, « Modifier » for a settled one', async () => {
+    server.use(serve(answer({ shelves: 'later', sources: 'done' })));
     render(Page);
-    const user = userEvent.setup();
-    await user.click(await within(await waitFor('shelves')).findByRole('button', { name: 'Le faire ici' }));
-    expect(await screen.findByText(/Les livres pour tous les âges/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Créer les étagères' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /Gutenberg/ })).toBeChecked();
+    await waitFor('shelves');
+    expect(within(step('shelves')).getByRole('link', { name: 'Reprendre' })).toHaveAttribute('href', '/assistant/compte?step=shelves');
+    expect(within(step('sources')).getByRole('link', { name: 'Modifier' })).toHaveAttribute('href', '/assistant/compte?step=sources');
+    // no form, no field on this page: the steps are asked in the onboarding only
+    expect(screen.queryByRole('button', { name: 'Créer les étagères' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Le faire ici' })).toBeNull();
+    expect(document.querySelector('input')).toBeNull();
   });
 
   // req: ENF-OBS-005

@@ -2,8 +2,7 @@
 // server answered (so the screens triage it the same way) and sends the CSRF header.
 import { client } from '#lib/api/client.gen.ts';
 import { csrfToken } from '#lib/passkeys.ts';
-import type { SettingsOut } from './sources.ts';
-import type { SourceRow } from './sources.ts';
+import type { CatalogueRow, SettingsOut, SourceRow } from './sources.ts';
 import type { TargetRow } from './readers.ts';
 
 type Verb = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -34,6 +33,24 @@ export const putCookies = (key: string, cookies: Record<string, string>) =>
 export const recheckSuwayomi = () => send<unknown>('post', '/api/v1/sources/suwayomi/recheck');
 export const reconnectSuwayomi = () => send<unknown>('post', '/api/v1/sources/suwayomi/reconnect');
 export const confirmRoles = () => send<{ confirmed: boolean }>('post', '/api/v1/sources/suwayomi/confirm-roles');
+/** Switch a free library or the OPDS catalogue on or off (a reserved action: a fresh password). */
+export const switchSource = (key: string, active: boolean) =>
+  send<{ key: string; active: boolean }>('put', `/api/v1/sources/${enc(key)}/active`, { active });
+export interface CatalogueBody {
+  label: string | null;
+  base_url: string;
+  auth: 'none' | 'basic' | 'api_key_header' | 'api_key_query' | 'api_key_path';
+  username: string | null;
+}
+/** The OPDS catalogues of the instance (a secret is only said to be set, never returned). */
+export const listCatalogues = () => send<{ items: CatalogueRow[] }>('get', '/api/v1/sources/opds/catalogues');
+export const addCatalogue = (body: CatalogueBody) => send<CatalogueRow>('post', '/api/v1/sources/opds/catalogues', body);
+export const editCatalogue = (key: string, body: CatalogueBody) =>
+  send<CatalogueRow>('patch', `/api/v1/sources/opds/catalogues/${enc(key)}`, body);
+/** Deleting a catalogue takes its secret with it: a reserved action (a fresh password). */
+export const deleteCatalogue = (key: string) => send<unknown>('delete', `/api/v1/sources/opds/catalogues/${enc(key)}`);
+export const searchSource = (key: string, q = '') =>
+  send<{ items: unknown[]; next: string | null }>('get', `/api/v1/sources/${enc(key)}/search?q=${enc(q)}`);
 export const markFamily = (sourceKeys: string[]) =>
   send<{ family: string[] }>('put', '/api/v1/setup/sources/family', { source_keys: sourceKeys });
 

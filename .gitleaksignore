@@ -1,2 +1,5 @@
 # Synthetic test password in a commit of the sources and readers branch, replaced since.
 26ac2bc9e93980dd47f12af25e3d4f9d09dc1976:frontend/src/routes/reglages/destinations/[id]/page.test.ts:generic-api-key:103
+# Synthetic catalogue identifiers of two tests (opds-<8 hex>), no secret; the lines were rewritten since.
+588c16afedcd16f6af6e6b931d39984dbc1aa4ff:frontend/src/routes/sources/opds/page.test.ts:generic-api-key:144
+7077398418918fa1e082b53655d561b9db0fa46f:backend/tests/integration/test_opds_catalogues.py:generic-api-key:429

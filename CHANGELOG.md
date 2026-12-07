@@ -17,6 +17,18 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 
 ## Non publié
 
+Migration : non (le premier catalogue garde la clé `opds`, avec ses réglages et son secret là où ils sont).
+
+### Modifié
+
+- **Sources et première installation repensées** : `/sources` liste les types de source (inactifs par défaut) avec « Voir la source » ; `/sources/suwayomi` porte la configuration de Suwayomi et son interrupteur ; `/sources/opds` liste les catalogues OPDS de l'administrateur (état vide, « Ajouter un catalogue OPDS », formulaire clair), chacun avec son interrupteur, « Modifier » et « Supprimer » après confirmation, puis les bibliothèques libres, chacune avec un interrupteur éteint par défaut ; `/sources/ajouter` renvoie vers `/sources`.
+- **Assistant d'un seul tenant** : une question par étape, avec « Valider » ou « Continuer » (rien ne s'affiche pendant la saisie), « Modifier » sur les étapes faites, « Passer » partout, un choix multiple des sources suivi de la configuration de celles qui en ont besoin, la connexion de Kavita dans la colonne, et un compteur « Question n sur N » au vrai nombre d'étapes. Kavita, le dossier, les étagères, le trousseau et le pays se règlent là ; « Mise en route » ne garde que « Modifier » et « Reprendre ».
+
+### Ajouté
+
+- **Plusieurs catalogues OPDS** : chaque catalogue est une source à part (`opds` pour le premier, puis `opds-<8 hex>`, une clé qui a servi n'est jamais redonnée), avec son nom, son adresse, son authentification facultative et son interrupteur, et son secret scellé comme celui de toute source. `GET|POST /api/v1/sources/opds/catalogues` (liste, ajout : le catalogue naît éteint), `PATCH` et `DELETE /api/v1/sources/opds/catalogues/{clé}`. Ajout, modification et interrupteur demandent la même action réservée (session récente, jamais une clé d'API), la suppression celle des secrets de source. Le secret n'est jamais renvoyé : la liste dit seulement s'il est enregistré, et il est effacé quand l'adresse change d'hôte ou que la façon de s'identifier change. Une clé écrite dans l'adresse est refusée (`{apiKey}` à sa place).
+- `PUT /api/v1/sources/{clé}/active` : allume ou éteint une bibliothèque libre, un catalogue OPDS ou Suwayomi (action réservée existante, sans nouvelle permission) ; le choix reprend au démarrage. Un Suwayomi éteint n'est plus interrogé et reste éteint quand on modifie son adresse ; une bibliothèque libre sans son réglage obligatoire (Gutenberg sans miroir) ne s'allume pas (`source.not_configured`, 409) et s'affiche « à régler ». Le journal d'audit nomme la source et le choix (`source.switched`, `source.catalogue_added`, `source.catalogue_removed`).
+
 ## 1.1.0-rc.2 - 2026-12-04
 
 Seconde candidate de la 1.1.0 : la première installation redessinée de bout en bout (compte, mise en route, connexion de Kavita, adoption), la connexion de Kavita par clé réparée, et la langue de l'instance en réglage.

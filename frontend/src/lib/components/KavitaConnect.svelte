@@ -7,6 +7,11 @@
   // expires, and forgets what was typed: the pasted key is never kept, so the recap says only
   // « Clé fournie », and nothing at all once the form is sent. A refusal lands under the field it
   // is about, in two sentences with the gesture that repairs; the technical details stay folded.
+  // Nothing appears because of what is typed: each question is asked when the person validates
+  // the one before it (the validate and continue buttons), so an address half-written never
+  // brings the next question. In the onboarding (`embedded`) the conversation stands in the column
+  // of the page, under the journey's own counter, and ends on « Continuer » instead of moving to
+  // the sheet of the reader.
   // The same component renews the key of a reader that already exists (`mode="rotate"`): the
   // question of the way, then the key or the password, without the address (the reader has one)
   // and without the admin-rights question (it was answered when the reader was connected).
@@ -48,6 +53,8 @@
     targetId = null,
     knownUrl = null,
     askLevel = 2,
+    embedded = false,
+    onfinish,
     onconnected,
     onrotated,
     onsignedout
@@ -63,7 +70,11 @@
     /** the level of the question titles: 2 under the title of a settings page, 3 under the
      * section title of a sheet. Never 1: every screen that embeds this conversation already has
      * its own h1. */
-    askLevel?: 2 | 3;
+    askLevel?: 1 | 2 | 3;
+    /** the conversation stands inside the onboarding: no counter of its own, no move to the sheet */
+    embedded?: boolean;
+    /** embedded: the reader is connected and the person goes on */
+    onfinish?: (summary: string) => void;
     /** the server accepted: the id of the new destination server (the screen moves on by itself) */
     onconnected?: (id: string) => void;
     /** rotate: the server accepted, the key was renewed */
@@ -103,16 +114,15 @@
   onDestroy(() => cancelAdvance());
 
   const kavitaLink = $derived(openLink(mode === 'rotate' ? (knownUrl ?? '') : url, 'kavita'));
-  const urlHolds = $derived(url.trim() !== '');
   const secretHolds = $derived(
     way === 'key' ? apiKey.trim() !== '' : mode === 'rotate' ? password !== '' : username.trim() !== '' && password !== ''
   );
-  /** how many questions the answers have brought: each one appears as soon as the answer before
-   * it holds (the way waits for the address, the secret for the way, the rights for the secret). */
-  const revealed = $derived.by(() => {
-    if (mode === 'rotate') return 1 + (way !== null ? 1 : 0);
-    return 1 + (urlHolds ? 1 : 0) + (way !== null ? 1 : 0) + (secretHolds ? 1 : 0);
-  });
+  /** how many questions have been asked: the next one comes when the person validates the one in
+   * hand, never because of what is typed in it. */
+  let confirmed = $state(0);
+  /** the question whose answer is missing when « Continuer » is pressed */
+  let missing = $state<Question | null>(null);
+  const revealed = $derived(Math.min(1 + confirmed, QUESTIONS.length));
   const currentIndex = $derived(QUESTIONS.indexOf(current));
   /** the questions drawn: the one in hand, then those the answers have revealed */
   const visible = $derived(QUESTIONS.slice(currentIndex, revealed));
@@ -122,8 +132,8 @@
   /** the form has been sent: the pasted key is never kept, so the recap says nothing about it */
   const sent = $derived(busy || connected !== null);
   /** the level of a question title: the one in hand, then the ones after it one level lower */
-  const askAt = (question: Question): 2 | 3 =>
-    current === question ? askLevel : (Math.min(askLevel + 1, 3) as 2 | 3);
+  const askAt = (question: Question): 1 | 2 | 3 =>
+    current === question ? askLevel : (Math.min(Math.max(askLevel, 2) + (askLevel === 1 ? 0 : 1), 3) as 2 | 3);
   /** the field of the secret, which depends on the way the person chose */
   const secretFieldId = $derived(
     way === 'key' ? 'kavita-key' : mode === 'rotate' ? 'kavita-password' : 'kavita-username'
@@ -290,20 +300,55 @@
     return items;
   });
 
+  /** The address Shelfhold can call: a web address, http or https. */
+  function addressHolds(): boolean {
+    try {
+      const parsed = new URL(url.trim());
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  /** The validate and continue buttons: the answer holds, so the next question is asked. */
+  function advance(question: Question): void {
+    missing = null;
+    if (question === 'address') {
+      addressInvalid = !addressHolds();
+      if (addressInvalid) {
+        current = 'address';
+        focusWanted = 'address';
+        return;
+      }
+    } else if (question === 'way' && way === null) {
+      missing = 'way';
+      return;
+    } else if (question === 'secret' && !secretHolds) {
+      missing = 'secret';
+      return;
+    }
+    const at = QUESTIONS.indexOf(question);
+    confirmed = Math.max(confirmed, at + 1);
+    const next = QUESTIONS[at + 1];
+    if (next) {
+      current = next;
+      focusWanted = next;
+    }
+  }
+
   /** The question a field is the question of: moving to it folds the one in hand into the
    * answers above (the focus says it, never the screen on its own). */
   function fieldFocused(question: Question): void {
     current = question;
   }
 
-  /** Tab or Enter in a field: Enter never submits early (the only submission is the button at
-   * the end); it moves to the next question when the answer holds, as Tab does by itself. */
+  /** Enter in a field never submits early (the only submission is the button at the end): it
+   * validates the question, as its button does. */
   function keydown(question: Question, event: KeyboardEvent): void {
     if (event.key !== 'Enter') return;
-    const next = QUESTIONS[QUESTIONS.indexOf(question) + 1];
-    if (!next || revealed <= QUESTIONS.indexOf(question) + 1) return;
+    if (!QUESTIONS[QUESTIONS.indexOf(question) + 1]) return;
     event.preventDefault();
-    focusWanted = next;
+    advance(question);
   }
 
   /** « Modifier »: back to a question answered before, its field drawn again with what it holds. */
@@ -417,7 +462,7 @@
         row = null; // the summary stays without its facts; the reader is connected all the same
       }
       connected = { id: data.id, row };
-      cancelAdvance = advanceTo(`/reglages/destinations/${encodeURIComponent(data.id)}`, 3000);
+      if (!embedded) cancelAdvance = advanceTo(`/reglages/destinations/${encodeURIComponent(data.id)}`, 3000);
     } catch (error) {
       if (needsReauth(error)) {
         reauthMethods = problemOf(error).reauth_methods ?? ['password'];
@@ -508,15 +553,30 @@
         {/each}
       </dl>
     {/if}
-    <p class="next-gesture">{t('readers.kavita.done.next')}</p>
-    <div class="go go--start">
-      <div class="go__main">
-        <Button href="/reglages/destinations/{connected.id}" variant="primary" size="lg" iconEnd="right">
-          {t('readers.kavita.done.go_sheet')}
-        </Button>
-        <Button href="/reglages/adoption" variant="ghost">{t('readers.kavita.done.adopt')}</Button>
+    {#if embedded}
+      <div class="go go--start">
+        <div class="go__main">
+          <Button
+            variant="primary"
+            size="lg"
+            iconEnd="right"
+            onclick={() => onfinish?.(connected?.row?.url ?? url.trim())}
+          >
+            {t('onb.continue')}
+          </Button>
+        </div>
       </div>
-    </div>
+    {:else}
+      <p class="next-gesture">{t('readers.kavita.done.next')}</p>
+      <div class="go go--start">
+        <div class="go__main">
+          <Button href="/reglages/destinations/{connected.id}" variant="primary" size="lg" iconEnd="right">
+            {t('readers.kavita.done.go_sheet')}
+          </Button>
+          <Button href="/reglages/adoption" variant="ghost">{t('readers.kavita.done.adopt')}</Button>
+        </div>
+      </div>
+    {/if}
   {:else if busy}
     <Ask title={mode === 'rotate' ? t('readers.kavita.wait.rotate') : t('readers.kavita.wait.title')} />
     <div class="wait" role="status" aria-live="polite">
@@ -527,7 +587,7 @@
       </div>
     </div>
   {:else}
-    {#if mode === 'connect'}
+    {#if mode === 'connect' && !embedded}
       <StepRule
         line={t('admin.wizard.question', { n: currentIndex + 1, total: QUESTIONS.length })}
         name={t('admin.wizard.step.kavita')}
@@ -585,6 +645,11 @@
             <summary><Icon name="down" size="sm" />{t('readers.kavita.q.address.docker')}</summary>
             <p class="aside__body">{t('readers.kavita.q.address.docker_help')}</p>
           </details>
+          <div class="next">
+            <Button type="button" variant="primary" onclick={() => advance('address')}>
+              {t('onb.kavita.validate_address')}
+            </Button>
+          </div>
         </div>
       {/if}
 
@@ -604,6 +669,7 @@
                 value="key"
                 bind:group={way}
                 onfocus={() => fieldFocused('way')}
+                onkeydown={(event) => keydown('way', event)}
               />
               <Icon name="key" />
               <span class="way-card__body">
@@ -618,6 +684,7 @@
                 value="password"
                 bind:group={way}
                 onfocus={() => fieldFocused('way')}
+                onkeydown={(event) => keydown('way', event)}
               />
               <Icon name="user" />
               <span class="way-card__body">
@@ -626,6 +693,10 @@
               </span>
             </label>
           </fieldset>
+          <div class="next">
+            <Button type="button" variant="primary" onclick={() => advance('way')}>{t('onb.continue')}</Button>
+            {#if missing === 'way'}<p class="missing" role="alert">{t('onb.kavita.way_missing')}</p>{/if}
+          </div>
         </div>
       {/if}
 
@@ -748,6 +819,12 @@
             {/snippet}
           </Field>
         {/if}
+        {#if mode === 'connect'}
+          <div class="next">
+            <Button type="button" variant="primary" onclick={() => advance('secret')}>{t('onb.continue')}</Button>
+            {#if missing === 'secret'}<p class="missing" role="alert">{t('onb.kavita.secret_missing')}</p>{/if}
+          </div>
+        {/if}
         </div>
       {/if}
 
@@ -829,6 +906,16 @@
 </div>
 
 <style>
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .missing {
+    margin: 0;
+    color: var(--color-err);
+  }
   .conv {
     display: grid;
     gap: var(--space-5);

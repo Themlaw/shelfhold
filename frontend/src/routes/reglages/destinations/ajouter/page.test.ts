@@ -100,9 +100,12 @@ describe('Add a reader', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('radio', { name: /^Kavita/ }));
     await user.type(screen.getByLabelText(/Adresse de Kavita/), 'http://kavita:5000');
+    await user.click(screen.getByRole('button', { name: /Valider l.adresse/ }));
     // the way is a question of its own: the key field appears only once it is answered
     await user.click(screen.getByRole('radio', { name: /^J'ai une clé Kavita/ }));
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.type(screen.getByLabelText(/Clé Kavita/), KEY);
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.click(screen.getByLabelText(/j'ai compris/));
     await user.click(screen.getByRole('button', { name: 'Connecter Kavita' }));
     expect(await screen.findByRole('alert')).toBeTruthy();

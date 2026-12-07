@@ -25,13 +25,13 @@ def test_first_book_under_10_minutes() -> None:
     text = spec.read_text(encoding="utf-8")
     assert "test_first_book_under_10_minutes" in text
     assert "BUDGET_S = 600;" in text, "the 10 minute budget is not asserted"
-    assert "BUDGET_ACTIONS = 6;" in text, "the budget of 6 actions is not asserted"
+    assert "BUDGET_ACTIONS = 9;" in text, "the budget of 9 actions is not asserted"
     # the journey goes through to the book in Kavita: no marker of a gap where it would stop, and
     # the shelf is made with the instance and linked by the wizard (its screen), not by a command
     # the administrator types
     assert "KNOWN_GAP" not in text, "the journey still stops at a known gap"
-    assert "Lier cette étagère" in text, "the journey does not link a shelf to Kavita"
-    assert "Étagère liée : ses livres seront envoyés vers ce lecteur." in text, (
-        "the journey does not wait for the link to be made"
+    assert "links the shelf of the books to Kavita" in text, (
+        "the journey does not link the shelf to Kavita"
     )
+    assert "choose Kavita as the reader" in text, "Kavita is not connected in the wizard"
     assert "shelf', 'create'" not in text, "the shelf is made by command, not by the screens"

@@ -31,7 +31,7 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol
@@ -475,11 +475,31 @@ class SourceSettings:
     # -- writing -------------------------------------------------------------------------------
 
     def set_values(
-        self, plugin_id: str, schema: SettingsSchema, values: Mapping[str, Any], *, actor: Actor
+        self,
+        plugin_id: str,
+        schema: SettingsSchema,
+        values: Mapping[str, Any],
+        *,
+        actor: Actor,
+        drop_secrets: Collection[str] = (),
     ) -> SettingsView:
+        """Write plain values. A retired source (a key given up for good) is never written again.
+        The sealed secrets go in the same transaction when the address moves to another origin
+        (a credential never follows an address to another host, whatever door wrote it) or when
+        `drop_secrets` names fields that no longer apply; only the ones that exist are dropped and
+        written to the audit."""
         checked = schema.validate_values(values)
         with write_transaction(self.engine) as connection:
-            merged = {**self._plain(connection, plugin_id)}
+            held = self._plain(connection, plugin_id)
+            if held.get("retired"):
+                raise SettingValueError("retired", "key_retired")
+            merged = {**held}
+            gone = set(drop_secrets)
+            if "base_url" in checked and _origin(checked["base_url"]) != _origin(
+                held.get("base_url")
+            ):
+                gone.add("*")
+            self._drop(connection, plugin_id, gone, actor)
             for name, value in checked.items():
                 if value is None:
                     merged.pop(name, None)
@@ -538,6 +558,19 @@ class SourceSettings:
         return state
 
     # -- rows ----------------------------------------------------------------------------------
+
+    @staticmethod
+    def _drop(connection: Connection, plugin_id: str, fields: set[str], actor: Actor) -> None:
+        """Delete the sealed secrets named (`*`: all of them) that exist, one audit line each."""
+        if not fields:
+            return
+        table = acquisition.source_secret
+        wanted = [table.c.plugin_id == plugin_id, table.c.kind == "secret"]
+        if "*" not in fields:
+            wanted.append(table.c.field.in_(sorted(fields)))
+        for name in connection.execute(sa.select(table.c.field).where(*wanted)).scalars().all():
+            connection.execute(sa.delete(table).where(*wanted, table.c.field == name))
+            write_audit(connection, "source.secret_cleared", f"{plugin_id}:{name}", actor)
 
     @staticmethod
     def _plain(connection: Connection, plugin_id: str) -> dict[str, Any]:

@@ -399,8 +399,11 @@ def test_the_screen_says_that_comic_rar_seven_zip_and_pdf_are_not_probed() -> No
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[3] / "frontend/src"
+    # the conversation lives in `AdoptionFlow`, shared by the settings page and the onboarding
     page = (root / "routes/reglages/adoption/+page.svelte").read_text("utf-8")
-    assert "adoption.not_probed" in page
+    assert "<AdoptionFlow" in page
+    flow = (root / "lib/components/AdoptionFlow.svelte").read_text("utf-8")
+    assert "adoption.not_probed" in flow
     for language in ("fr", "en"):
         catalog = json.loads((root / f"lib/i18n/{language}.json").read_text("utf-8"))
         text = catalog["adoption.not_probed"]

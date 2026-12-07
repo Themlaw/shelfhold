@@ -1,15 +1,17 @@
 <script lang="ts">
   // An on/off setting that applies at once (role="switch"): the label is on the left, the switch
-  // on the right, and the whole row is the target.
+  // on the right, and the whole row is the target. `accessibleName` is the accessible name when the visible
+  // label is only the state of the switch (« Active », « Coupée »): what it is about goes there.
   import type { HTMLInputAttributes } from 'svelte/elements';
 
   let {
     checked = $bindable(false),
     label,
     hint,
+    accessibleName,
     class: className = '',
     ...rest
-  }: { checked?: boolean; label: string; hint?: string } & Omit<
+  }: { checked?: boolean; label: string; hint?: string; accessibleName?: string } & Omit<
     HTMLInputAttributes,
     'type' | 'checked' | 'role'
   > = $props();
@@ -29,7 +31,8 @@
     class="switch"
     bind:checked
     aria-checked={checked}
-    aria-labelledby="{hintId}-label"
+    aria-label={accessibleName}
+    aria-labelledby={accessibleName === undefined ? `${hintId}-label` : undefined}
     aria-describedby={hint ? `${hintId}-hint` : undefined}
   />
 </label>

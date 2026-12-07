@@ -68,12 +68,21 @@ OPDS_JSON: Final = ("application/opds+json", "application/json")
 _KEY_IN_PATH = re.compile(
     r"/api/opds/(?!\{)(?:[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}|[0-9A-Za-z_-]{16,})(?:/|$)"
 )
+
+
+def hides_key(url: str) -> str:
+    """The address with a key written in its path (Kavita shows it so) replaced by `{apiKey}`:
+    what a list may show, and what the admin is asked to keep."""
+    return _KEY_IN_PATH.sub("/api/opds/{apiKey}", url, count=1)
+
+
 _UNSAFE_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 MAX_NAME: Final = 120
 SETTINGS_SCHEMA: Final[dict[str, Any]] = {
     "type": "object",
     "required": ["base_url"],
     "properties": {
+        "label": {"type": "string", "title": "Name shown in the list"},
         "base_url": {"type": "string", "title": "Catalogue address (the OPDS root)"},
         "auth": {
             "type": "string",
@@ -88,16 +97,17 @@ SETTINGS_SCHEMA: Final[dict[str, Any]] = {
 }
 
 
-def build_manifest() -> SourceManifest:
-    """Same content as `sources/opds/manifest.json` (a test keeps the two equal)."""
+def build_manifest(key: str = KEY, name: str | None = None) -> SourceManifest:
+    """Same content as `sources/opds/manifest.json` (a test keeps the two equal). Another
+    catalogue of the admin is the same source under its own key (`opds-<id>`) and name."""
     from shelfhold_sdk.models import DomainRule, Permissions
 
     return SourceManifest(
-        key=KEY,
+        key=key,
         kind=PluginKind.SOURCE,
         version="0.1.0",
         api=API,
-        name="OPDS catalogue (Kavita, Komga, Calibre-web, ...)",
+        name=name or "OPDS catalogue (Kavita, Komga, Calibre-web, ...)",
         terms_url="https://github.com/Themlaw/shelfhold/blob/main/docs/admin/sources.md",
         permissions=Permissions(
             # the host is the one the admin configured: `opds.invalid` reaches nothing alone
@@ -132,8 +142,17 @@ def _memo_of(entry: Entry) -> dict[str, Any]:
 
 
 class OpdsSource:
-    def __init__(self, parse_xml: ParseXml, *, base_url: str | None = None) -> None:
-        self.manifest = build_manifest()
+    def __init__(
+        self,
+        parse_xml: ParseXml,
+        *,
+        base_url: str | None = None,
+        key: str = KEY,
+        name: str | None = None,
+    ) -> None:
+        self._key = key
+        self._name = name
+        self.manifest = build_manifest(key, name)
         self._parse_xml = parse_xml
         self._base = base_url
         self._seen: dict[str, Feed] = {}  # what this handle already read: one operation's memo
@@ -156,10 +175,23 @@ class OpdsSource:
         if "@" in parts.netloc or parts.fragment:
             # a credential belongs in the secret settings, never in an address kept in clear
             raise NotConfigured("the catalogue address holds credentials or a fragment")
-        if settings.get("auth") != "api_key_path" and _KEY_IN_PATH.search(parts.path):
-            # a key written in the address would sit in clear in the settings, references, logs
-            raise NotConfigured("the catalogue address holds a key: use the api_key_path flow")
-        return OpdsSource(self._parse_xml, base_url=text.rstrip("/"))
+        segments = unquote(parts.path).replace("\\", "/").split("/")
+        if (
+            ".." in segments
+            or "." in segments
+            or parts.path.lower().count("%2f")
+            or unquote(parts.path).count("{apiKey}") > 1
+        ):
+            raise NotConfigured(
+                "the catalogue address must be a plain path, with one {apiKey} at most"
+            )
+        if _KEY_IN_PATH.search(parts.path):
+            # a key written in the address would sit in clear in the settings, references, logs:
+            # the path way writes `{apiKey}` in its place and keeps the key as a secret
+            raise NotConfigured("the catalogue address holds a key: write {apiKey} in its place")
+        return OpdsSource(
+            self._parse_xml, base_url=text.rstrip("/"), key=self._key, name=self._name
+        )
 
     def filters(self) -> list[FilterSpec]:
         return []
@@ -274,11 +306,11 @@ class OpdsSource:
         title = entry.title or entry.id
         if entry.subsection is not None:
             return SeriesRef(
-                source_key=KEY, remote_id=self._relative(entry.subsection), title=title
+                source_key=self._key, remote_id=self._relative(entry.subsection), title=title
             )
         if entry.acquisitions or entry.locked:
             return SeriesRef(
-                source_key=KEY, remote_id=self._relative(feed_url), title=title,
+                source_key=self._key, remote_id=self._relative(feed_url), title=title,
                 memo=_memo_of(entry),
             )  # fmt: skip
         return None

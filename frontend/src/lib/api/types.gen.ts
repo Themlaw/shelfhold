@@ -1225,6 +1225,86 @@ export type CancelOut = {
 };
 
 /**
+ * CatalogueIn
+ *
+ * What the admin gives of an OPDS catalogue: no secret here, it is set on its own.
+ */
+export type CatalogueIn = {
+    /**
+     * Auth
+     */
+    auth?: 'none' | 'basic' | 'api_key_header' | 'api_key_query' | 'api_key_path';
+    /**
+     * Base Url
+     */
+    base_url: string;
+    /**
+     * Label
+     */
+    label?: string | null;
+    /**
+     * Username
+     */
+    username?: string | null;
+};
+
+/**
+ * CatalogueOut
+ */
+export type CatalogueOut = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Auth
+     */
+    auth: string;
+    /**
+     * Base Url
+     */
+    base_url: string;
+    /**
+     * Code
+     */
+    code?: string | null;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Label
+     */
+    label: string | null;
+    /**
+     * Secret Set
+     */
+    secret_set: boolean;
+    /**
+     * Since
+     */
+    since?: string | null;
+    /**
+     * State
+     */
+    state: 'ok' | 'degraded' | 'paused' | 'off' | 'not_loaded';
+    /**
+     * Username
+     */
+    username: string | null;
+};
+
+/**
+ * CataloguesOut
+ */
+export type CataloguesOut = {
+    /**
+     * Items
+     */
+    items: Array<CatalogueOut>;
+};
+
+/**
  * CeilingIn
  */
 export type CeilingIn = {
@@ -8029,6 +8109,30 @@ export type Source = {
 };
 
 /**
+ * SourceActiveIn
+ */
+export type SourceActiveIn = {
+    /**
+     * Active
+     */
+    active: boolean;
+};
+
+/**
+ * SourceActiveOut
+ */
+export type SourceActiveOut = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Key
+     */
+    key: string;
+};
+
+/**
  * SourceFamilyIn
  */
 export type SourceFamilyIn = {
@@ -8115,6 +8219,10 @@ export type SourceStateOut = {
      * Code
      */
     code?: string | null;
+    /**
+     * Configured
+     */
+    configured?: boolean;
     /**
      * Family
      */
@@ -21392,6 +21500,148 @@ export type AddSourceResponses = {
 
 export type AddSourceResponse = AddSourceResponses[keyof AddSourceResponses];
 
+export type ListCataloguesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sources/opds/catalogues';
+};
+
+export type ListCataloguesErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type ListCataloguesError = ListCataloguesErrors[keyof ListCataloguesErrors];
+
+export type ListCataloguesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CataloguesOut;
+};
+
+export type ListCataloguesResponse = ListCataloguesResponses[keyof ListCataloguesResponses];
+
+export type AddCatalogueData = {
+    body: CatalogueIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sources/opds/catalogues';
+};
+
+export type AddCatalogueErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type AddCatalogueError = AddCatalogueErrors[keyof AddCatalogueErrors];
+
+export type AddCatalogueResponses = {
+    /**
+     * Successful Response
+     */
+    201: CatalogueOut;
+};
+
+export type AddCatalogueResponse = AddCatalogueResponses[keyof AddCatalogueResponses];
+
+export type DeleteCatalogueData = {
+    body?: never;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/sources/opds/catalogues/{key}';
+};
+
+export type DeleteCatalogueErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type DeleteCatalogueError = DeleteCatalogueErrors[keyof DeleteCatalogueErrors];
+
+export type DeleteCatalogueResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCatalogueResponse = DeleteCatalogueResponses[keyof DeleteCatalogueResponses];
+
+export type EditCatalogueData = {
+    body: CatalogueIn;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/v1/sources/opds/catalogues/{key}';
+};
+
+export type EditCatalogueErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type EditCatalogueError = EditCatalogueErrors[keyof EditCatalogueErrors];
+
+export type EditCatalogueResponses = {
+    /**
+     * Successful Response
+     */
+    200: CatalogueOut;
+};
+
+export type EditCatalogueResponse = EditCatalogueResponses[keyof EditCatalogueResponses];
+
 export type ConfirmRolesData = {
     body?: never;
     path?: never;
@@ -21754,6 +22004,44 @@ export type PatchSettingsResponses = {
 };
 
 export type PatchSettingsResponse = PatchSettingsResponses[keyof PatchSettingsResponses];
+
+export type SwitchSourceData = {
+    body: SourceActiveIn;
+    path: {
+        /**
+         * Source Key
+         */
+        source_key: string;
+    };
+    query?: never;
+    url: '/api/v1/sources/{source_key}/active';
+};
+
+export type SwitchSourceErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SwitchSourceError = SwitchSourceErrors[keyof SwitchSourceErrors];
+
+export type SwitchSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceActiveOut;
+};
+
+export type SwitchSourceResponse = SwitchSourceResponses[keyof SwitchSourceResponses];
 
 export type FiltersData = {
     body?: never;

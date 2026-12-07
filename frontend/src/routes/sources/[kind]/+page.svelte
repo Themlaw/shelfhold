@@ -15,7 +15,8 @@
     putSecret,
     readSettings,
     reconnectSuwayomi,
-    recheckSuwayomi
+    recheckSuwayomi,
+    switchSource
   } from '#lib/admin/api.ts';
   import {
     sourceName,
@@ -27,6 +28,7 @@
     type SourceRow
   } from '#lib/admin/sources.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
+  import SuwayomiForm from '#lib/components/SuwayomiForm.svelte';
   import { Reauth } from '#lib/guard.svelte.ts';
   import { needsReauth } from '#lib/triage.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -52,6 +54,8 @@
   let problem = $state<ProblemView | null>(null);
   let notice = $state<string | null>(null);
   let busy = $state(false);
+  /** raised when a switch must be drawn again from what the server holds (a refusal, a cancelled password) */
+  let flip = $state(0);
   const reauth = new Reauth();
 
   async function load(): Promise<void> {
@@ -81,7 +85,10 @@
       notice = done;
       await load();
     } catch (error) {
-      if (!reauth.askAgain(error, () => act(action, done))) problem = problemView(error);
+      if (!reauth.askAgain(error, () => act(action, done))) {
+        problem = problemView(error);
+        flip += 1;
+      }
     } finally {
       busy = false;
     }
@@ -131,6 +138,12 @@
       await markFamily(on ? [...others, key] : others);
     }, t('source_sheet.family_saved'));
 
+  const toggleSuwayomi = (on: boolean) =>
+    act(
+      () => switchSource('suwayomi', on).then(() => undefined),
+      t(on ? 'source_sheet.switched_on' : 'source_sheet.switched_off', { name: sourceName(key) })
+    );
+
   const isSuwayomi = $derived(key === 'suwayomi');
   const plain = (field: SettingField) => !field.secret;
 </script>
@@ -151,13 +164,23 @@
     <ReauthPrompt
       methods={reauth.reauthMethods}
       ondone={() => reauth.afterReauth()}
-      oncancel={() => reauth.cancelReauth()}
+      oncancel={() => {
+        reauth.cancelReauth();
+        flip += 1;
+      }}
     />
   {/if}
   {#if notice}<Alert tone="success" title={notice} live="polite" />{/if}
 
   {#if !loaded}
     <div aria-busy="true"><Skeleton /><Skeleton short /></div>
+  {:else if !source && key === 'suwayomi'}
+    <!-- the kind is known in advance and inactive until it is connected: its page is the form -->
+    <section aria-labelledby="connect-h">
+      <h2 id="connect-h">{t('source_sheet.suwayomi_inactive')}</h2>
+      <p>{t('source_add.suwayomi.lede')}</p>
+      <SuwayomiForm ondone={() => act(async () => undefined, t('source_sheet.suwayomi_connected'))} onsignedout={() => (problem = null)} />
+    </section>
   {:else if !source}
     {#if !problem}
       <Alert tone="warning" title={t('source_sheet.unknown')}>
@@ -172,6 +195,21 @@
       <p>{stateSentence(source)}</p>
       {#if source.reason}<p class="hint">{source.reason}</p>{/if}
       {#if source.base_url}<p><code>{source.base_url}</code></p>{/if}
+      {#if !source.configured}
+        <p><Badge tone="warning">{t('sources_page.to_set')}</Badge> {t('source_sheet.to_set_help')}</p>
+      {/if}
+      {#if isSuwayomi}
+        {#key flip}
+          <Switch
+            checked={source.active}
+            label={source.active ? t('source_sheet.active_on') : t('source_sheet.active_off')}
+            accessibleName={sourceName(key)}
+            disabled={busy}
+            onchange={(event) => toggleSuwayomi(event.currentTarget.checked)}
+          />
+        {/key}
+        {#if !source.active}<p class="hint">{t('source_sheet.suwayomi_off_help')}</p>{/if}
+      {/if}
       {#if source.kind === 'library'}
         <Switch
           checked={source.family}
