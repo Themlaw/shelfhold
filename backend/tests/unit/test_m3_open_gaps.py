@@ -30,6 +30,8 @@ def test_first_book_under_10_minutes() -> None:
     # the shelf is made with the instance and linked by the wizard (its screen), not by a command
     # the administrator types
     assert "KNOWN_GAP" not in text, "the journey still stops at a known gap"
-    assert "links the shelf of the books to Kavita" in text, "the journey does not link the shelf to Kavita"
+    assert "links the shelf of the books to Kavita" in text, (
+        "the journey does not link the shelf to Kavita"
+    )
     assert "choose Kavita as the reader" in text, "Kavita is not connected in the wizard"
     assert "shelf', 'create'" not in text, "the shelf is made by command, not by the screens"
