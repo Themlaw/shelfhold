@@ -11,7 +11,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // host, then runs this file with `playwright.image.config.ts`.
 //
 // ENF-UX-001: "first 10 minutes" — a new installation to the first Gutenberg book listed by Kavita
-// in at most 10 minutes (BUDGET_S) and at most 6 actions (BUDGET_ACTIONS).
+// in at most 10 minutes (BUDGET_S) and at most 9 actions (BUDGET_ACTIONS; raised from 6 by the decision of the owner of 07/12: Kavita in
+// the wizard).
 //
 // What an action is (decision M3, L57 "définition d'une action"): one gesture of the person on a
 // control that is not a text field — a click on a button, a link or a checkbox, a submission.
@@ -20,7 +21,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // (it sends something to the server), `navigation` (a link to the next screen) or `host` (a
 // command typed on the machine: the only one the journey allows is `docker compose up`, which is
 // the install itself and is not counted). The budget is read on ALL of them: the interface and the
-// host together, no more than 6.
+// host together, no more than 9.
 //
 // The journey starts at `/`, on a new instance: the app leads to the wizard by itself (nothing to
 // type), the account is made on its first screen with the secret that the compose holds, and each
@@ -42,7 +43,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // refuses to run in the CI: see `e2e/README.md`.
 
 const BUDGET_S = 600;
-const BUDGET_ACTIONS = 6;
+// decision of the owner of 07/12: Kavita is connected in the wizard (the most pleasant way), so the
+// ceiling of 6 actions is raised to the real count of the wizard: 9 (see docs/decisions/M3.md)
+const BUDGET_ACTIONS = 9;
 const ADMIN = { username: 'admin', password: 'synthetic-admin-password-1' };
 // the value of SHELFHOLD_SETUP_TOKEN in `e2e/m3.yaml`
 const SETUP_TOKEN = 'synthetic-setup-token-0123456789abcdef';
@@ -147,13 +150,13 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.getByLabel("Nom d'utilisateur").press('Enter');
   await page.getByLabel('Mot de passe', { exact: true }).fill(ADMIN.password);
   await run.click(page.getByRole('button', { name: 'Créer le compte' }), 'create the account (signs in)', 'decision');
-  // the account made, the onboarding goes on from the same page with the reader (the sources are
-  // already in place on a new instance). This journey does not follow it: the reader is connected
-  // from the destinations (an address opened, no gesture), because the onboarding's own way costs
-  // the choice and « Valider » on top of the connection and would exceed the budget of actions.
+  // the account made, the onboarding goes on from the same page, in the same journey: the reader
+  // (decision of the owner of 07/12: Kavita is connected in the wizard, not from the destinations),
+  // its shelf of the books linked to it and its shared folder
   await expect(page.getByRole('heading', { name: 'Avec quoi lisez-vous ?', level: 1 })).toBeVisible();
-  await page.goto('/reglages/destinations/ajouter?kind=kavita');
-  await expect(page.getByRole('heading', { name: "Quelle est l'adresse de Kavita ?", level: 2 })).toBeVisible();
+  await run.click(page.getByRole('radio', { name: /Kavita/ }), 'choose Kavita as the reader', 'decision');
+  await run.click(page.getByRole('button', { name: 'Valider' }), 'validate the reader', 'navigation');
+  await expect(page.getByRole('heading', { name: "Quelle est l'adresse de Kavita ?" })).toBeVisible();
   // the connection is a conversation: each question is validated before the next is asked, and
   // Enter in a field (or on the chosen card) does it: a key pressed, no click
   await page.getByLabel('Adresse de Kavita').fill('http://127.0.0.1:5000');
@@ -169,18 +172,24 @@ async function firstBook(page: Page, run: Run): Promise<void> {
   await page.getByLabel('Chemins des dossiers (avancé)').fill('/library=/library');
   await run.click(page.getByLabel(/j'ai compris/), 'accept the admin key', 'decision');
   await run.click(page.getByRole('button', { name: 'Connecter Kavita' }), 'connect Kavita', 'decision');
-  // once connected, the screen shows what the server knows (the address, the account, when the key
-  // expires), then opens the sheet of the new reader by itself: no gesture, none counted. There the
-  // shelf linked to it is chosen: the instance already holds its proposed shelves, "Livres" is
-  // offered in the folder "Livres", and one click links it (`shelf create --target --subpath`, the
-  // shelf kept as it is)
-  await expect(page).toHaveURL(/\/reglages\/destinations\/(?!ajouter)[^/?]+$/);
+  // connected: the summary of what the server knows, then « Continuer »: that one gesture links the
+  // shelf of the books (the instance already holds it) to the new Kavita and moves on
   await run.click(
-    page.getByRole('button', { name: 'Lier cette étagère' }),
-    'link the shelf of the books to Kavita',
+    page.getByRole('button', { name: 'Continuer' }),
+    'go on after the connection (links the shelf of the books to Kavita)',
     'decision'
   );
-  await expect(page.getByText('Étagère liée : ses livres seront envoyés vers ce lecteur.')).toBeVisible();
+  // the shared folder holds no book yet, nothing to adopt: the step is left. Its question is
+  // waited for first (« Passer » also stands on the screen of the connection)
+  await expect(page.getByRole('heading', { name: 'Regarder ce que contient ce Kavita ?', level: 1 })).toBeVisible();
+  await run.click(page.getByRole('button', { name: 'Passer' }), 'leave the folder with nothing to adopt', 'navigation');
+  // the next question (the keyring) is asked: the book does not wait for it. The shelf of the books
+  // is linked to the Kavita just connected (read back, not a gesture)
+  const bindings = await page.request.get('/api/v1/destinations');
+  expect(
+    ((await bindings.json()) as { items: { shelf_name: string }[] }).items.map((b) => b.shelf_name),
+    'the shelf of the books is linked to Kavita by the wizard'
+  ).toContain('Livres');
 
   // the first book is asked for from the search, by its source and its number
   await run.post(page, '/api/v1/acquire', { source_key: 'gutenberg', remote_id: FIRST_BOOK.id }, 'launch the first book');

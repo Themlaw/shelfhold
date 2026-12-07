@@ -97,9 +97,10 @@ def playwright(
 @pytest.mark.req("ENF-UX-001", "EF-UX-001")
 def test_first_book_under_10_minutes(journey_m3: Journey) -> None:
     """A new installation to the first Gutenberg book listed by Kavita, played in a browser from
-    `docker compose up`: at most 10 minutes and 6 actions, the account and the shelf linked to
-    Kavita made by the wizard itself, nothing typed on the host. The book is in Kavita as a file
-    the shared volume holds, and nothing left the network namespace."""
+    `docker compose up`: at most 10 minutes and 9 actions (owner's decision of 07/12: Kavita in
+    the wizard), the account, Kavita and the shelf of the books linked to it made by the wizard itself,
+    nothing typed on the host. The book is in Kavita as a file the shared volume holds, and
+    nothing left the network namespace."""
     j = journey_m3  # no account, no command: the person opens `/`
     done = playwright(j, "test_first_book_under_10_minutes", 720)
     assert done.returncode == 0, "the timed journey failed (see the output of the spec)"

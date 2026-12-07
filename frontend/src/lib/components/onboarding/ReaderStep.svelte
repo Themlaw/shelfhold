@@ -2,7 +2,8 @@
   // « Avec quoi lisez-vous ? » One choice, then « Valider »: Kavita (connected here, in the
   // column, one question at a time) or reading in Shelfhold itself. Another reader (Komga, a Kobo,
   // a folder) is set up later from the settings: « Passer » leaves it for then.
-  import { setStepChoice } from '#lib/api/index.ts';
+  import { listTargets } from '#lib/admin/api.ts';
+  import { setStepChoice, wizardShelf, wizardState } from '#lib/api/index.ts';
   import Notices from '#lib/components/onboarding/Notices.svelte';
   import KavitaConnect from '#lib/components/KavitaConnect.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -29,6 +30,30 @@
   let phase = $state<'choose' | 'kavita'>('choose');
   let signedOut = $state(false);
   const guard = new Guarded();
+  const BOOKS_SHELF = 'Livres';
+  /** the Kavita connected in this run */
+  let readerId: string | null = null;
+
+  /** « Continuer » after the connection: the shelf of the books is linked to the new reader, in
+   * the folder of the same name, the shelf kept as it is (`shelf create --target --subpath`). A new
+   * instance already holds its shelves, so no later step of the journey makes them: this is where
+   * the one shelf of the books meets the reader. The others (manga, comics, family) are linked
+   * from the sheet of the reader, one decision each. */
+  async function linkShelves(address: string): Promise<void> {
+    const headers = { 'X-CSRF-Token': csrfToken() };
+    const ok = await guard.run(async () => {
+      const reader = (await listTargets()).items.find((row) => row.id === readerId);
+      if (!reader) return;
+      const { data } = await wizardState({ throwOnError: true });
+      if (!data.shelves.some((shelf) => shelf.name === BOOKS_SHELF)) return;
+      await wizardShelf({
+        headers,
+        body: { name: BOOKS_SHELF, target: reader.name, max_age: 'keep', subpath: BOOKS_SHELF },
+        throwOnError: true
+      });
+    });
+    if (ok) onnext(t('onb.reader.summary_kavita', { address }));
+  }
 
   async function validate(): Promise<void> {
     missing = choice === null;
@@ -57,10 +82,15 @@
       <KavitaConnect
         embedded
         askLevel={1}
-        onconnected={() => onconnected()}
-        onfinish={(address) => onnext(t('onb.reader.summary_kavita', { address }))}
+        onconnected={(id) => {
+          readerId = id;
+          onconnected();
+        }}
+        onfinish={linkShelves}
         onsignedout={() => (signedOut = true)}
       />
+      <Notices {guard} />
+      <p class="hint">{t('onb.reader.kavita_shelves')}</p>
       <div class="go go--start">
         <Button variant="ghost" onclick={() => (phase = 'choose')}>{t('onb.back')}</Button>
         <Button variant="ghost" onclick={onskip}>{t('onb.skip')}</Button>

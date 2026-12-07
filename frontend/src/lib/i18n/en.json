@@ -3033,6 +3033,7 @@
   "onb.sources.leave": "Skip this source",
   "onb.reader.why": "This is where you will read your books. One choice is enough to start; another reader (Komga, a Kobo e-reader, a folder) is added later from the settings.",
   "onb.reader.kavita": "Kavita",
+  "onb.reader.kavita_shelves": "“Continue” links the “Livres” shelf to Kavita, in a folder of the same name. The other shelves are linked later, from the reader's sheet.",
   "onb.reader.kavita_help": "Shelfhold connects to it once, with a key or an account, then forgets what you typed.",
   "onb.reader.shelfhold_help": "No reader is connected: you read directly in Shelfhold.",
   "onb.reader.other": "Another reader? « Skip » leaves it for later, in the settings.",

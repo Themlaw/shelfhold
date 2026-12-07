@@ -3033,6 +3033,7 @@
   "onb.sources.leave": "Passer cette source",
   "onb.reader.why": "C’est là que vous lirez vos livres. Un seul choix suffit pour commencer ; un autre lecteur (Komga, une liseuse Kobo, un dossier) se branche plus tard depuis les réglages.",
   "onb.reader.kavita": "Kavita",
+  "onb.reader.kavita_shelves": "« Continuer » lie l'étagère « Livres » à Kavita, dans un dossier du même nom. Les autres étagères se lient plus tard, depuis la fiche du lecteur.",
   "onb.reader.kavita_help": "Shelfhold s’y connecte une fois, avec une clé ou un compte, puis oublie ce que vous avez saisi.",
   "onb.reader.shelfhold_help": "Aucun lecteur n’est branché : vous lisez directement dans Shelfhold.",
   "onb.reader.other": "Un autre lecteur ? « Passer » le laisse pour plus tard, dans les réglages.",
