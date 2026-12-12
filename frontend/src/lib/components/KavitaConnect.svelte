@@ -102,6 +102,8 @@
   let addressInvalid = $state(false);
   let mapInvalid = $state(false);
   let reauthMethods = $state<string[] | null>(null);
+  /** what to run once the password is typed again: the connection, or the look (L91) */
+  let replay = $state<(() => Promise<void>) | null>(null);
   /** « Tester la connexion »: what the look found, or the refusal, before anything is created */
   let testing = $state(false);
   let looked = $state<{ ok: boolean; what: string; how: string | null } | null>(null);
@@ -418,9 +420,8 @@
         wipe();
         onrotated?.();
       } catch (error) {
-        if (needsReauth(error)) {
-          reauthMethods = problemOf(error).reauth_methods ?? ['password'];
-        } else if (needsSession(error)) {
+        if (askAgain(error, connect)) return; // the password is asked in place, then it runs again
+        if (needsSession(error)) {
           wipe();
           onsignedout?.();
         } else {
@@ -467,9 +468,8 @@
       connected = { id: data.id, row };
       if (!embedded) cancelAdvance = advanceTo(`/reglages/destinations/${encodeURIComponent(data.id)}`, 3000);
     } catch (error) {
-      if (needsReauth(error)) {
-        reauthMethods = problemOf(error).reauth_methods ?? ['password'];
-      } else if (needsSession(error)) {
+      if (askAgain(error, connect)) return; // the password is asked in place, then it runs again
+      if (needsSession(error)) {
         wipe();
         onsignedout?.();
       } else {
@@ -510,6 +510,7 @@
       ].filter((fact): fact is string => fact !== null);
       looked = { ok: true, what: t('readers.test.ok'), how: facts.join(' · ') || null };
     } catch (error) {
+      if (askAgain(error, testConnection)) return; // the password is asked in place
       const view = problemView(error);
       looked = {
         ok: false,
@@ -526,12 +527,23 @@
     return connect();
   };
 
+  /** A stale password is asked in place, and the gesture that needed it runs once more. */
+  function askAgain(error: unknown, again: () => Promise<void>): boolean {
+    if (!needsReauth(error)) return false;
+    replay = again;
+    reauthMethods = problemOf(error).reauth_methods ?? ['password'];
+    return true;
+  }
+
   async function afterReauth(): Promise<void> {
+    const again = replay;
+    replay = null;
     reauthMethods = null;
-    await connect();
+    if (again) await again();
   }
 
   function cancelReauth(): void {
+    replay = null;
     reauthMethods = null;
     wipe();
   }
@@ -855,21 +867,6 @@
             {/snippet}
           </Field>
         {/if}
-        {#if secretHolds}
-          <div class="next">
-            <Button type="button" variant="ghost" loading={testing} onclick={testConnection}>
-              {t('readers.test.do')}
-            </Button>
-          </div>
-          {#if looked}
-            <Say
-              tone={looked.ok ? 'success' : 'danger'}
-              what={looked.what}
-              how={looked.how}
-              live={looked.ok ? 'polite' : 'assertive'}
-            />
-          {/if}
-        {/if}
         {#if mode === 'connect'}
           <div class="next">
             <Button type="button" variant="primary" onclick={() => advance('secret')}>{t('onb.continue')}</Button>
@@ -940,8 +937,19 @@
       {/if}
 
       {#if ready}
+        {#if looked}
+          <Say
+            tone={looked.ok ? 'success' : 'danger'}
+            what={looked.what}
+            how={looked.how}
+            live={looked.ok ? 'polite' : 'assertive'}
+          />
+        {/if}
         <div class="go">
           <div class="go__main">
+            <Button type="button" variant="ghost" loading={testing} onclick={testConnection}>
+              {t('readers.test.do')}
+            </Button>
             <Button type="submit" variant="primary" size="lg" icon="plug" loading={busy}>
               {mode === 'rotate' ? t('readers.sheet.rotate_do') : t('admin.wizard.kavita.connect')}
             </Button>

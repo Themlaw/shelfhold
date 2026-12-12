@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/client.gen.ts';
+import fr from '#lib/i18n/fr.json';
 import ReaderForm from './ReaderForm.svelte';
 
 const BASE = 'http://shelfhold.test';
@@ -46,14 +47,14 @@ describe('The form of a reader', () => {
     expect(container.innerHTML).not.toContain(KEY);
   });
 
-  // req: EF-INT-024
+  // req: EF-EXP-020
   it('says why the connection to Komga failed, and keeps the key out of the page', async () => {
     server.use(
       http.post(`${BASE}/api/v1/targets/komga/test`, () =>
         problem(502, {
           code: 'target.exchange_failed',
-          title: 'Komga a refusé cette clé.',
-          cause: 'La clé est erronée ou expirée.',
+          title: "Shelfhold n'a pas pu se connecter à Kavita.",
+          cause: 'Kavita a refusé la connexion.',
           reason: 'key_refused'
         })
       )
@@ -63,9 +64,80 @@ describe('The form of a reader', () => {
     await user.type(screen.getByLabelText(/Adresse de Komga/), 'http://komga:25600');
     await user.type(screen.getByLabelText(/Clé d'API de Komga/), KEY);
     await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
-    expect(await screen.findByText('Komga a refusé cette clé.')).toBeInTheDocument();
-    expect(screen.getByText(/La clé est erronée ou expirée\./)).toBeInTheDocument();
+    // the sentence the server writes is Kavita's: the form says the one of a Komga
+    expect(await screen.findByText(fr['readers.komga.err.key_refused.what'])).toBeInTheDocument();
+    expect(screen.getByText(fr['readers.komga.err.key_refused.how'])).toBeInTheDocument();
+    expect(container.innerHTML).not.toContain('Kavita');
     expect(container.innerHTML).not.toContain(KEY);
+  });
+
+  // req: EF-EXP-020
+  it.each(['unreachable', 'key_refused', 'not_admin'] as const)(
+    'says the refusal %s of a Komga in a sentence of its own',
+    async (reason) => {
+      const catalog: Record<string, string> = fr;
+      server.use(
+        http.post(`${BASE}/api/v1/targets/komga/test`, () =>
+          problem(502, { code: 'target.exchange_failed', reason })
+        )
+      );
+      render(ReaderForm, { kind: 'komga' });
+      const user = userEvent.setup();
+      await user.type(screen.getByLabelText(/Adresse de Komga/), 'http://komga:25600');
+      await user.type(screen.getByLabelText(/Clé d'API de Komga/), KEY);
+      await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
+      const what = catalog[`readers.komga.err.${reason}.what`] ?? reason;
+      const how = catalog[`readers.komga.err.${reason}.how`] ?? reason;
+      expect(await screen.findByText(what)).toBeInTheDocument();
+      expect(screen.getByText(how)).toBeInTheDocument();
+    }
+  );
+
+  // req: EF-EXP-020
+  it('keeps a refusal of another kind as the server wrote it', async () => {
+    server.use(
+      http.post(`${BASE}/api/v1/targets/komga/test`, () =>
+        problem(502, { code: 'target.exchange_failed', title: 'Un autre refus.', reason: null })
+      )
+    );
+    render(ReaderForm, { kind: 'komga' });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Adresse de Komga/), 'http://komga:25600');
+    await user.type(screen.getByLabelText(/Clé d'API de Komga/), KEY);
+    await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
+    expect(await screen.findByText('Un autre refus.')).toBeInTheDocument();
+  });
+
+  // req: EF-USR-022
+  it('asks for the password in place when the look needs a fresh session', async () => {
+    let attempts = 0;
+    server.use(
+      http.post(
+        `${BASE}/api/v1/targets/komga/test`,
+        () =>
+          ++attempts === 1
+            ? problem(401, {
+                type: '/api/v1/problems/reauth-required',
+                code: 'reauth_required',
+                reauth_methods: ['password']
+              })
+            : HttpResponse.json({ version: '1.22.1', account: null })
+      ),
+      http.post(`${BASE}/api/v1/auth/reauth`, () =>
+        HttpResponse.json({ auth_time: 'now', csrf_token: 'tok456' })
+      )
+    );
+    render(ReaderForm, { kind: 'komga' });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Adresse de Komga/), 'http://komga:25600');
+    await user.type(screen.getByLabelText(/Clé d'API de Komga/), KEY);
+    await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
+    // the stale password is asked in place, not reported as a failure of the connection
+    await user.type(await screen.findByLabelText('Mot de passe'), 'portail');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('La connexion fonctionne.')).toBeInTheDocument();
+    expect(attempts).toBe(2);
+    expect(screen.queryByText('Refusé.')).toBeNull();
   });
 
   // req: EF-UX-001

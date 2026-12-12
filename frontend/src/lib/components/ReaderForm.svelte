@@ -48,6 +48,20 @@
 
   const komgaLink = $derived(kind === 'komga' ? openLink(url, 'komga') : null);
 
+  /* The three refusals of a Komga look, said in a sentence of ours: the server's own is written
+     for Kavita, and a Komga key refused for a key Komga does not know is not the same thing as an
+     address out of reach or a key of a plain account (L91, EF-EXP-020). */
+  const REFUSALS = ['unreachable', 'key_refused', 'not_admin'] as const;
+
+  function refusal(view: ProblemView): { what: string; how: string } | null {
+    const reason = view.reason;
+    if (kind !== 'komga' || !reason || !(REFUSALS as readonly string[]).includes(reason)) return null;
+    return {
+      what: t(`readers.komga.err.${reason}.what` as MessageKey),
+      how: t(`readers.komga.err.${reason}.how` as MessageKey)
+    };
+  }
+
   /** The facts of a look that went through: the version, then the account when the server says. */
   function look(version: string | null, account: string | null): string | null {
     const facts = [
@@ -65,11 +79,13 @@
       const seen = await testKomga(url.trim(), apiKey);
       tested = { ok: true, what: t('readers.test.ok'), how: look(seen.version, seen.account) };
     } catch (error) {
+      if (reauth.askAgain(error, test)) return; // the password is asked in place, then it runs again
       const view = problemView(error);
+      const said = refusal(view);
       tested = {
         ok: false,
-        what: view.title,
-        how: [view.cause, view.action].filter(Boolean).join(' ') || null
+        what: said?.what ?? view.title,
+        how: said?.how ?? ([view.cause, view.action].filter(Boolean).join(' ') || null)
       };
     } finally {
       testing = false;

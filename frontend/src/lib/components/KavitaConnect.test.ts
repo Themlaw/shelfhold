@@ -151,6 +151,60 @@ describe('Kavita connection', () => {
     expect(container.innerHTML).not.toContain(KEY);
   });
 
+  // req: EF-INT-024
+  it('tests the connection with the pasted key before anything is created', async () => {
+    let looked: unknown = null;
+    let added = 0;
+    server.use(
+      http.post(`${BASE}/api/v1/targets/kavita/test`, async ({ request }) => {
+        looked = await request.json();
+        return HttpResponse.json({ version: '0.9.1.4', account: 'reader-admin' });
+      }),
+      http.post(`${BASE}/api/v1/targets`, () => (added += 1, HttpResponse.json({ id: 'T1' }, { status: 201 })))
+    );
+    const { container } = render(KavitaConnect);
+    const user = userEvent.setup();
+    await answerUpToRights(user);
+    await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
+    expect(await screen.findByText('La connexion fonctionne.')).toBeInTheDocument();
+    expect(screen.getByText(/Version 0\.9\.1\.4/)).toBeInTheDocument();
+    expect(screen.getByText(/Compte reader-admin/)).toBeInTheDocument();
+    expect(looked).toEqual({ url: 'http://kavita:5000', api_key: KEY });
+    expect(added).toBe(0); // a look, never an add
+    expect(container.innerHTML).not.toContain(KEY);
+  });
+
+  // req: EF-USR-022
+  it('asks for the password in place when the look needs a fresh session', async () => {
+    let attempts = 0;
+    server.use(
+      http.post(
+        `${BASE}/api/v1/targets/kavita/test`,
+        () =>
+          ++attempts === 1
+            ? problem(401, {
+                type: '/api/v1/problems/reauth-required',
+                code: 'reauth_required',
+                reauth_methods: ['password']
+              })
+            : HttpResponse.json({ version: '0.9.1.4', account: 'reader-admin' })
+      ),
+      http.post(`${BASE}/api/v1/auth/reauth`, () =>
+        HttpResponse.json({ auth_time: 'now', csrf_token: 'tok456' })
+      )
+    );
+    render(KavitaConnect);
+    const user = userEvent.setup();
+    await answerUpToRights(user);
+    await user.click(screen.getByRole('button', { name: 'Tester la connexion' }));
+    // the stale password is asked in place, not reported as a failure of the connection
+    await user.type(await screen.findByLabelText('Mot de passe'), 'portail');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('La connexion fonctionne.')).toBeInTheDocument();
+    expect(attempts).toBe(2);
+    expect(screen.queryByText('Refusé.')).toBeNull();
+  });
+
   // req: EF-UX-001
   it('goes back to a question with « Modifier »: the field is in hand again, the answer kept', async () => {
     render(KavitaConnect);
