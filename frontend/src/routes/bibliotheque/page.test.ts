@@ -280,7 +280,7 @@ describe('Library screen', () => {
     }
     // the four hundred and fiftieth book is reached, and the list says there is nothing after it
     expect((await screen.findAllByText('Titre 450', undefined, { timeout: 20000 })).length).toBeGreaterThan(0);
-    expect(screen.getByText('450 livres')).toBeInTheDocument();
+    expect(screen.getByText('Livres 1 à 450 sur 450')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Afficher plus de livres' })).toBeNull();
     // every slice is whole rows and follows the previous one: no cap, no half row, no hole
     const slices = seen.map((url) => Number(url.searchParams.get('limit')));
