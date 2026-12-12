@@ -3003,6 +3003,10 @@ export type GapAckIn = {
  */
 export type GettingStartedOut = {
     /**
+     * Awaiting Shelf
+     */
+    awaiting_shelf?: number;
+    /**
      * Remaining
      */
     remaining: number;
@@ -9713,6 +9717,22 @@ export type WizardDestinationOut = {
 };
 
 /**
+ * WizardFollowingOut
+ *
+ * What a source brings: the size of the library its last cycle listed (L92).
+ */
+export type WizardFollowingOut = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Series
+     */
+    series: number;
+};
+
+/**
  * WizardJurisdictionOut
  */
 export type WizardJurisdictionOut = {
@@ -9908,7 +9928,7 @@ export type WizardShelfMakeIn = {
     /**
      * Subpath
      */
-    subpath: string;
+    subpath?: string | null;
     /**
      * Target
      */
@@ -9920,9 +9940,17 @@ export type WizardShelfMakeIn = {
  */
 export type WizardShelfOut = {
     /**
+     * Adult
+     */
+    adult: boolean;
+    /**
      * Created
      */
     created: boolean;
+    /**
+     * Linked
+     */
+    linked: boolean;
     /**
      * Name
      */
@@ -9952,6 +9980,10 @@ export type WizardSourceOut = {
  */
 export type WizardStateOut = {
     /**
+     * Awaiting Shelf
+     */
+    awaiting_shelf: number;
+    /**
      * Destinations
      */
     destinations: Array<WizardDestinationOut>;
@@ -9959,6 +9991,10 @@ export type WizardStateOut = {
      * First Run
      */
     first_run: boolean;
+    /**
+     * Following
+     */
+    following: Array<WizardFollowingOut>;
     jurisdiction: WizardJurisdictionOut;
     /**
      * Keyring Exported
@@ -9990,6 +10026,10 @@ export type WizardTargetOut = {
      * Key Expires At
      */
     key_expires_at: string | null;
+    /**
+     * Kind
+     */
+    kind: string;
     /**
      * Name
      */

@@ -12,7 +12,9 @@ import copy
 import hmac
 import json
 import os
+import re
 import secrets
+import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -301,6 +303,15 @@ def _suwayomi_address(url: str) -> str:
     return _service_url(url, "the Suwayomi address")
 
 
+def shelf_subpath(name: str) -> str:
+    """The folder a shelf gets from the name the administrator wrote: `SHELF_SUBPATH_PATTERN`,
+    never a path. « Bandes dessinées » → « Bandes dessinees »; a name that keeps nothing in ASCII
+    is « shelf » (the folder is not the name: the name stays as it is)."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    folder = " ".join(_UNSAFE_SUBPATH.sub(" ", plain).split())[:SHELF_SUBPATH_MAX]
+    return folder.strip(" -_") or SHELF_SUBPATH_FALLBACK
+
+
 def _normalise_path_map(raw: object) -> list[dict[str, str]]:
     if not isinstance(raw, list):
         raise InvalidConfigValue("path_map is a list of {local, remote, mode}")
@@ -335,6 +346,9 @@ KEEP_CEILING = "keep"  # `shelf_create(max_age="keep")`: link a shelf that exist
 
 # One plain name under the shared folder, as the wizard takes it: never a path, never a dot first.
 SHELF_SUBPATH_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$"
+SHELF_SUBPATH_MAX = 64
+SHELF_SUBPATH_FALLBACK = "shelf"  # a name with nothing left of it in ASCII: a plain folder
+_UNSAFE_SUBPATH = re.compile(r"[^A-Za-z0-9 _-]+")
 
 WAKE_KINDS = ("follow.cycle", "export.run")
 

@@ -91,3 +91,16 @@ describe('i18n', () => {
     expect(detectLanguage(undefined)).toBe('fr');
   });
 });
+
+describe('le trousseau (L92)', () => {
+  // req: ENF-SEC-005
+  it('tells the person that keeping the file is her own gesture, and that Shelfhold does not keep it safe', () => {
+    // the step must not let anyone believe the instance holds a copy: the file is theirs to store
+    expect(fr['admin.wizard.fin.keyring_help']).toMatch(/gestionnaire de mots de passe/);
+    expect(fr['admin.wizard.fin.keyring_help']).toMatch(/clé USB/);
+    expect(fr['admin.wizard.fin.keyring_help']).toMatch(/Shelfhold ne/);
+    expect(en['admin.wizard.fin.keyring_help']).toMatch(/password manager/);
+    expect(en['admin.wizard.fin.keyring_help']).toMatch(/USB/);
+    expect(en['admin.wizard.fin.keyring_help']).toMatch(/Shelfhold never|Shelfhold does not/);
+  });
+});

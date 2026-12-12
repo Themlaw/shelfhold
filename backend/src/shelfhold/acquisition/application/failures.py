@@ -217,6 +217,12 @@ class FailureLedger:
         self._unset(connection, "$.outage")
         self._unset(connection, "$.unavailable")
 
+    # -- the library the service follows (L92) ---------------------------------------------------
+    def set_library(self, connection: Connection, series: int) -> bool:
+        """How many series the service's library holds, as the last cycle listed it: the wizard
+        says what a source brings (« Suwayomi suit 39 séries ») without asking the service."""
+        return self._set(connection, "$.library", series)
+
     # -- units left out because their reference held a secret (EF-SRC-035) -------------------------
     def quarantine(self, connection: Connection, binding_id: str, reason: str, count: int) -> bool:
         """Remember why a series has Units left out; True the first time of an episode (the one

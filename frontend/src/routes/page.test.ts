@@ -426,4 +426,66 @@ describe('home page', () => {
     render(Page);
     expect(await screen.findByRole('link', { name: 'Ajouter un premier livre' })).toBeInTheDocument();
   });
+
+  // req: EF-UX-001, EF-SRC-009
+  it('an administrator whose series wait for a shelf is offered the choice, not « Bibliothèque vide »', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/requests/queue`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/health/page`, () => HttpResponse.json(HEALTH_OK)),
+      http.get(`${BASE}/api/v1/setup/steps`, () =>
+        HttpResponse.json({
+          remaining: 1,
+          awaiting_shelf: 3,
+          steps: [{ id: 'shelves', state: 'todo', count: 4 }]
+        })
+      )
+    );
+    render(Page, { data: { user: { name: 'Claire', role: 'admin' } } });
+    expect(await screen.findByText('3 séries attendent une étagère.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choisir une étagère' })).toHaveAttribute(
+      'href',
+      '/assistant/compte?step=shelves'
+    );
+    expect(screen.queryByText('Bibliothèque vide')).toBeNull();
+  });
+
+  // req: EF-UX-001, EF-SRC-009
+  it('a reader is never told of the series waiting for a shelf: that is the administrator’s', async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/setup/steps`, () =>
+        HttpResponse.json({
+          remaining: 1,
+          awaiting_shelf: 3,
+          steps: [{ id: 'shelves', state: 'todo', count: 4 }]
+        })
+      )
+    );
+    render(Page, { data: { user: { name: 'Antoine', role: 'member' } } });
+    await screen.findByRole('link', { name: 'Ajouter un premier livre' });
+    expect(screen.queryByText(/attendent une étagère/)).toBeNull();
+  });
+
+  // req: EF-UX-001, EF-SRC-009
+  it('says the series wait for a shelf even when the library already holds works', async () => {
+    works = [{ work_id: 'w1', title: 'Un livre', kind: 'manga' }];
+    server.use(
+      http.get(`${BASE}/api/v1/requests/queue`, () => HttpResponse.json({ items: [] })),
+      http.get(`${BASE}/api/v1/health/page`, () => HttpResponse.json(HEALTH_OK)),
+      http.get(`${BASE}/api/v1/setup/steps`, () =>
+        HttpResponse.json({
+          remaining: 1,
+          awaiting_shelf: 3,
+          steps: [{ id: 'shelves', state: 'todo', count: 4 }]
+        })
+      )
+    );
+    render(Page, { data: { user: { name: 'Claire', role: 'admin' } } });
+    expect(await screen.findByText('3 séries attendent une étagère.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choisir une étagère' })).toHaveAttribute(
+      'href',
+      '/assistant/compte?step=shelves'
+    );
+    // and the works themselves are shown: the band does not replace the library
+    expect((await screen.findAllByText('Un livre')).length).toBeGreaterThan(0);
+  });
 });

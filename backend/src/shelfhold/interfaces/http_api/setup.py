@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from shelfhold.export.domain.bindings import BindingError
 from shelfhold.headless import HeadlessAdmin
 from shelfhold.headless.actor import Actor
-from shelfhold.headless.admin import SHELF_SUBPATH_PATTERN
+from shelfhold.headless.admin import SHELF_SUBPATH_PATTERN, shelf_subpath
 from shelfhold.headless.errors import HeadlessError
 from shelfhold.identity.public import RESERVED_ACTIONS, Principal, audit_actor
 from shelfhold.infrastructure.http_headers import attachment_disposition
@@ -51,6 +51,7 @@ FamilyAdmin = Annotated[Principal, Depends(reserved_action(RESERVED_ACTIONS["sou
 class WizardTargetOut(BaseModel):
     id: str
     name: str
+    kind: str  # the server's kind, for the words of the screen (« Kavita »), never an address
     key_expires_at: str | None  # when the dedicated key lapses; the key itself is never shown
 
 
@@ -64,7 +65,16 @@ class WizardDestinationOut(BaseModel):
 class WizardShelfOut(BaseModel):
     name: str
     phrase: str  # the sentence the admin reads: where the files of this shelf go
-    created: bool
+    created: bool  # the instance holds it (else it is one the wizard proposes to make)
+    linked: bool  # a reader reads it: a destination of this shelf exists
+    adult: bool  # no ceiling, or 18+: a series of a source may be filed on it (EF-EXP-050)
+
+
+class WizardFollowingOut(BaseModel):
+    """What a source brings: the size of the library its last cycle listed (L92)."""
+
+    key: str
+    series: int
 
 
 class WizardSourceOut(BaseModel):
@@ -83,6 +93,8 @@ class WizardStateOut(BaseModel):
     first_run: bool
     shelves: list[WizardShelfOut]
     sources: list[WizardSourceOut]
+    following: list[WizardFollowingOut]  # the sources that follow series, with how many
+    awaiting_shelf: int  # the series a source holds that no shelf can take yet (EF-SRC-009)
     keyring_exported: bool  # the server's word: the screen never decides it
     jurisdiction: WizardJurisdictionOut
 
@@ -181,8 +193,9 @@ class WizardShelfMakeIn(BaseModel):
     target: str = Field(default="kavita", min_length=1, max_length=128)  # the name the wizard gave
     # "18+", "13+", "X": as on the host; "keep": a shelf that already exists, with its own ceiling
     max_age: str = Field(pattern=r"^(X|\d{1,2}\+?|keep)$")
-    # one folder under the shared one, as `shelf create --subpath` takes it; never a path
-    subpath: str = Field(pattern=SHELF_SUBPATH_PATTERN)
+    # one folder under the shared one, as `shelf create --subpath` takes it; never a path. Left
+    # out, the server derives it from `name` (`shelf_subpath`): a name is not a path
+    subpath: str | None = Field(default=None, pattern=SHELF_SUBPATH_PATTERN)
 
 
 class WizardShelfMadeOut(BaseModel):
@@ -219,6 +232,7 @@ class StepOut(BaseModel):
 class GettingStartedOut(BaseModel):
     steps: list[StepOut]
     remaining: int  # the steps still to do: what the menu shows
+    awaiting_shelf: int = 0  # the series waiting for a shelf: the home band reads it (L92)
 
 
 class StepChoiceIn(BaseModel):
@@ -269,14 +283,17 @@ def build_setup_router(
         body: WizardShelfMakeIn,
         principal: CeilingAdmin,  # the reserved action of every other door that makes a shelf
     ) -> WizardShelfMadeOut:
-        """The shelf linked to Kavita, made as `shelfhold shelf create` makes it (same service):
-        the age ceiling and the family cap, the folder under a registered root, the Kavita library
-        and the audit of who may read it. The guard is that of `POST /shelves` (the reserved
-        action `shelf.max_age_rating`: an admin session, never a key).
+        """The shelf linked to the reader the screen names (`target`, its name; `kavita` when the
+        screen says nothing), made as `shelfhold shelf create` makes it (same service): the age
+        ceiling and the family cap, the folder under a registered root, the reader's library and
+        the audit of who may read it. The folder is `subpath` or, left out, the name made plain
+        (`shelf_subpath`). The guard is that of `POST /shelves` (the reserved action
+        `shelf.max_age_rating`: an admin session, never a key).
         """
         try:
             made = get_admin().shelf_create(
-                name=body.name, max_age=body.max_age, target=body.target, subpath=body.subpath,
+                name=body.name, max_age=body.max_age, target=body.target,
+                subpath=body.subpath or shelf_subpath(body.name),
                 actor=Actor(audit_actor(principal), principal.session_id, principal.auth_time),
             )  # fmt: skip
         except HeadlessError as error:

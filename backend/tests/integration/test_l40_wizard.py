@@ -146,15 +146,23 @@ def test_wizard_screens_say_nothing_that_is_not_in_the_catalogue() -> None:
 
 @pytest.mark.req("EF-UX-001", "EF-UX-007")
 def test_state_carries_the_sentences_of_the_shelves_the_server_will_make(world: World) -> None:
-    """The screen shows the server's own sentences, before and after the shelves exist."""
+    """The screen shows the server's own sentences, before and after the shelves exist; the shelf
+    the instance already holds comes first, with the sentence it carries (L92)."""
     before = _state(world)["shelves"]
-    assert [s["name"] for s in before] == SHELF_NAMES
-    assert all(not s["created"] and s["phrase"] for s in before)
-    assert before[0]["phrase"] == "Les mangas sont rangés dans l'étagère « Manga »"
+    assert [s["name"] for s in before] == ["Adultes", *SHELF_NAMES]  # the shelf of the instance
+    assert [s["created"] for s in before] == [True, False, False, False, False]
+    assert all(s["phrase"] for s in before)
+    assert before[0]["phrase"] == "Adultes"
+    assert before[1]["phrase"] == "Les mangas sont rangés dans l'étagère « Manga »"
     made = world.api.post("/api/v1/shelves/precreate", json={"adopted": []})
     assert made.status_code == 201, made.text
-    assert [s["phrase"] for s in _state(world)["shelves"]] == [s["phrase"] for s in before]
-    assert all(s["created"] for s in _state(world)["shelves"])
+    after = _state(world)["shelves"]
+    # the sentence of each shelf is the server's, and making the others changes none of them
+    assert {s["name"]: s["phrase"] for s in after} == {s["name"]: s["phrase"] for s in before}
+    assert all(s["created"] for s in after)  # the shelves the wizard proposed now exist
+    linked = {s["name"] for s in after if s["linked"]}
+    assert linked == {s["name"] for s in before if s["linked"]}  # making them links nothing
+    assert "Adultes" in linked  # the shelf the instance already had: a reader reads it
 
 
 @pytest.mark.req("EF-UX-001", "EF-SRC-024")

@@ -385,15 +385,19 @@ def _discovery(connection: Connection) -> list[WaitingItem]:
     )
     items: list[WaitingItem] = []
     seen: set[tuple[str, str]] = set()
+    awaiting = 0  # one row per series that waits: one line of the report (L92)
     for row in rows:
+        if row.kind == "awaiting_shelf":
+            awaiting += 1
+            continue
         if (row.kind, row.subject) in seen:  # one adopted series, several near matches: one line
             continue
         seen.add((row.kind, row.subject))
-        if row.kind == "pending_pairing":
-            reason = "a series of the library looks like this adopted series"
-            items.append(_item("pending_pairing", "catalog", row.subject, reason))
-        else:
-            items.append(_item("awaiting_shelf", "catalog", "-", "no adult shelf to file them on"))
+        reason = "a series of the library looks like this adopted series"
+        items.append(_item("pending_pairing", "catalog", row.subject, reason))
+    if awaiting:
+        reason = f"no adult shelf to file {awaiting} series on"
+        items.append(_item("awaiting_shelf", "catalog", "-", reason))
     return items
 
 

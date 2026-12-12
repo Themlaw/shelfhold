@@ -11,7 +11,7 @@
   import { onMount } from 'svelte';
   import { client } from '#lib/api/client.gen.ts';
   import { listTargets } from '#lib/admin/api.ts';
-  import { readerName, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
+  import { readerName, targetLabel, waitingLabel, type TargetRow } from '#lib/admin/readers.ts';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import TypedConfirm from '#lib/components/TypedConfirm.svelte';
@@ -89,6 +89,9 @@
   let retry: (() => Promise<void>) | null = null;
 
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
+
+  /** The readers no shelf is bound to yet: a series of a source has nowhere to go on them (L92). */
+  const unlinked = $derived(targets.filter((target) => target.shelves.length === 0));
 
   /** « Détacher » is the target's: every shelf bound to it goes with it. */
   const concerned = (dest: Destination): string =>
@@ -337,14 +340,33 @@
         <h2 id="readers-h">{t('destinations.readers')}</h2>
         <ul class="entries">
           {#each targets as target (target.id)}
+            {@const name = targetLabel(target)}
             <li class="reader">
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the app is served at the root of its origin -->
-              <a href={`/reglages/destinations/${encodeURIComponent(target.id)}`}>{target.name}</a>
-              <span class="hint">{readerName(target.kind)}</span>
+              <a href={`/reglages/destinations/${encodeURIComponent(target.id)}`}>{name}</a>
+              <!-- the kind is said once: a name that is only the kind (« kavita ») reads as it -->
+              {#if name !== readerName(target.kind)}<span class="hint">{readerName(target.kind)}</span>{/if}
               {#if target.waiting_state}<span class="hint">{waitingLabel(target.waiting_state)}</span>{/if}
             </li>
           {/each}
         </ul>
+        {#if unlinked.length > 0}
+          <div class="linking">
+            <p>{t('destinations.link_shelf_help')}</p>
+            <ul class="entries" role="list">
+              {#each unlinked as target (target.id)}
+                <li>
+                  <Button
+                    href={`/assistant/compte?step=shelves&target=${encodeURIComponent(target.id)}`}
+                    variant="primary"
+                  >
+                    {t('destinations.link_shelf', { reader: targetLabel(target) })}
+                  </Button>
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
       </section>
     {/if}
     {#if destinations.length === 0}
@@ -522,6 +544,25 @@
     align-items: center;
     min-height: var(--target);
     min-width: var(--target);
+  }
+  .linking {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-left: var(--rule-thick) solid var(--color-shelf, var(--color-rule-strong));
+    background: var(--color-surface);
+  }
+  .linking p {
+    margin: 0;
+    max-width: var(--measure);
+  }
+  .linking .entries {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
   .dest {
     display: grid;

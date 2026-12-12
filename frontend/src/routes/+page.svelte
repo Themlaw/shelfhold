@@ -7,7 +7,7 @@
   // whatever the reason. A list the server could not give is said in its own block; the rest of
   // the page stands.
   import { onMount } from 'svelte';
-  import { listWorks, mine as myRequests, queue as approvalQueue, readerContinue } from '#lib/api/index.ts';
+  import { gettingStarted, listWorks, mine as myRequests, queue as approvalQueue, readerContinue } from '#lib/api/index.ts';
   import type { ContinueItemOut, QueueItemOut, RequestOut, WorkItemOut } from '#lib/api/types.gen.ts';
   import { chapterLabel } from '#lib/chapters.ts';
   import HealthStatus from '#lib/components/HealthStatus.svelte';
@@ -37,6 +37,8 @@
   const child = $derived(user?.role === 'child');
 
   let works = $state<WorkItemOut[]>([]);
+  /** the series a source holds that no shelf can take yet: the administrator files them (L92) */
+  let awaiting = $state(0);
   let requests = $state<RequestOut[]>([]);
   let resume = $state<ContinueItemOut[]>([]);
   let pending = $state<QueueItemOut[]>([]);
@@ -48,16 +50,19 @@
     error !== undefined && (response === undefined || response.status >= 500);
 
   async function load(): Promise<void> {
-    const [recent, own, again, waiting] = await Promise.all([
+    const [recent, own, again, waiting, questions] = await Promise.all([
       listWorks({ query: { sort: 'recent', limit: RECENT } }).catch(() => ({ data: undefined, error: true, response: undefined })),
       myRequests().catch(() => ({ data: undefined, error: true, response: undefined })),
       readerContinue({ query: { limit: RESUME } }).catch(() => ({ data: undefined })),
-      admin ? approvalQueue().catch(() => ({ data: undefined })) : Promise.resolve({ data: undefined })
+      admin ? approvalQueue().catch(() => ({ data: undefined })) : Promise.resolve({ data: undefined }),
+      // the shelves step of the journey says how many series wait for a shelf
+      admin ? gettingStarted().catch(() => ({ data: undefined })) : Promise.resolve({ data: undefined })
     ]);
     resume = again.data?.items ?? [];
     works = recent.data?.items ?? [];
     requests = own.data?.items ?? [];
     pending = waiting.data?.items ?? [];
+    awaiting = questions.data?.awaiting_shelf ?? 0;
     failed = { works: broken(recent.response, recent.error), requests: broken(own.response, own.error) };
     loaded = true;
   }
@@ -244,6 +249,18 @@
       </section>
     {/if}
 
+    {#if admin && awaiting > 0}
+      <!-- the series a source holds that no shelf can take: the band stays whatever the library
+           holds, and its way out is the shelves step (L92) -->
+      <div class="section awaiting-shelf">
+        <Alert tone="info" title={t('home.awaiting_shelf', { count: awaiting })} headingLevel={3}>
+          {#snippet actions()}
+            <Button href="/assistant/compte?step=shelves" variant="primary">{t('home.awaiting_shelf_action')}</Button>
+          {/snippet}
+        </Alert>
+      </div>
+    {/if}
+
     <section class="section recently-arrived" aria-labelledby="recent-title">
       <div class="section-head">
         <h2 id="recent-title">{t('home.recently_arrived')}</h2>
@@ -263,7 +280,7 @@
             <p>{t('home.empty_child_body')}</p>
             {#snippet actions()}<Button href="/chercher">{t('home.empty_child_action')}</Button>{/snippet}
           </EmptyState>
-        {:else}
+        {:else if !admin || awaiting === 0}
           <EmptyState title={t('home.empty_library')} headingLevel={3} art={false}>
             {#snippet actions()}<Button href="/chercher" variant="primary">{t('home.add_first_book')}</Button>{/snippet}
           </EmptyState>
