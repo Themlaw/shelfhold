@@ -45,6 +45,7 @@ import structlog
 from sqlalchemy import Engine
 from structlog.contextvars import bound_contextvars
 
+from shelfhold.acquisition.application.series_cover import cover_from_source
 from shelfhold.acquisition.application.team_switch import (
     TEAM_SWITCH_JOB_KIND,
     StaleSwitchError,
@@ -204,6 +205,7 @@ from shelfhold.ops.events import BusTargetEvents
 from shelfhold.ops.kavita_accounts import declared_children
 from shelfhold.ops.lazy_headless import LazyHeadless
 from shelfhold.ops.library import LibraryOps
+from shelfhold.ops.meta import EnrichQueue, register_enrich_job
 from shelfhold.ops.notifications import LazyNotificationSweep
 from shelfhold.ops.webhooks import LazyWebhookSweep
 from shelfhold.progress_lease import build_progress_lease
@@ -535,6 +537,12 @@ def follow_handler(comp: Composition, pools: JobPools) -> Callable[[JobContext],
                         repairer=_LazyRepairer(comp, lazy),
                         policy=CadencePolicy.from_settings(comp.settings),
                         root_guard=RootGuard(),  # EF-EXP-010: the loop guard, every cycle
+                        # EF-BIB-020: the thumbnail of a series the service gives becomes its
+                        # cover; bounded like any download of the host (ENF-SEC-003)
+                        covers=cover_from_source(
+                            link.guarded, data_dir=comp.settings.data_dir,
+                            authorize=getattr(link.fetcher, "authorize", None),
+                        ),
                     )  # fmt: skip
                     prefix = "" if position == 0 else f"{link.service.manifest.key}_"
 
@@ -548,6 +556,8 @@ def follow_handler(comp: Composition, pools: JobPools) -> Callable[[JobContext],
                     report = asyncio.run(once())
                     context.record(**{f"{prefix}{k}": v for k, v in report.counters().items()})
                     arrived.append(report.fetched)
+                    if report.new_editions:  # L93: the enrichment of a new Edition, in the queue
+                        EnrichQueue(pools).queue(report.new_editions)
                     if report.counters().get("created"):  # EF-BIB-004: a title may repeat
                         suggest_on_arrival(comp)
         except (NoLibraryError, KeyringUnavailableError) as error:
@@ -1804,6 +1814,7 @@ def register_runtime_jobs(pools: JobPools, comp: Composition) -> None:
     register_safeguard_job(pools, comp)  # "Mettre à l'abri" and the optional purge (L16)
     register_integrity_job(pools, comp)  # the rolling integrity check (M3 L23)
     register_thumbnail_jobs(pools, comp)  # cover thumbnails: collect, catch up (M3 L24)
+    register_enrich_job(pools, comp)  # L93: the metadata of a new Edition, in the background
     register_teardown_jobs(pools, comp, LazyHeadless(comp.settings))  # M4 L34: remove, detach
     register_bulk_jobs(  # M4 L28: the bulk rating of "À classer", one job per order
         pools, BulkOps(comp.engine, comp.clock, fresh_auth_s=comp.settings.fresh_auth_s)

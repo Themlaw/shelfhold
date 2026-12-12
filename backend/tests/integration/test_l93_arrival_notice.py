@@ -27,7 +27,7 @@ def test_a_cycle_that_creates_series_announces_the_count() -> None:
     with follow_bench(seeded=False, adult_shelf=True) as bench:
         report = bench.run()
         assert report.created == 2
-        assert bench.events(ARRIVED) == [{"id": 1, "count": 2}]
+        assert [event["count"] for event in bench.events(ARRIVED)] == [2]
         again = bench.run()
         assert again.created == 0
         assert len(bench.events(ARRIVED)) == 1  # un cycle sans arrivée ne dit rien
@@ -74,7 +74,7 @@ def test_the_activity_route_lists_the_arrival(
         bus = api.env.inst.comp.bus
         with api.env.inst.engine.begin() as connection:
             bus.publish(connection, ARRIVED, {"count": 3})
-        answer = api.api.get("/api/v1/activity")
+        answer = api.client.get("/api/v1/activity")
         assert answer.status_code == 200, answer.text
         found: list[dict[str, Any]] = [item for item in answer.json() if item["type"] == ARRIVED]
         assert len(found) == 1

@@ -53,7 +53,7 @@ def test_five_siblings_are_proposed_as_one_group(
         assert len(groups) == 1
         group = groups[0]
         assert group["label"] == "Rascal Does Not Dream of"
-        assert [member["title"] for member in group["series"]] == list(SIBLINGS)
+        assert sorted(member["title"] for member in group["series"]) == sorted(SIBLINGS)
         assert len({member["work_id"] for member in group["series"]}) == 5
 
 

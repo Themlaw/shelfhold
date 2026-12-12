@@ -86,6 +86,8 @@ CODES: tuple[ErrorCode, ...] = (
     ErrorCode("source.fallback", 409, "admin", event=True),
     # EF-SRC-009: series of the Suwayomi library wait for an adult shelf to be filed on
     ErrorCode("series.awaiting_shelf", 409, "admin", event=True),
+    # EF-SRC-009 (L93): a cycle filed series — an announcement, counted, never a title
+    ErrorCode("series.arrived", 409, "admin", event=True),
     # EF-EXP-053: a backfill over 100 Units or 5 GiB starts only once the estimate is confirmed
     ErrorCode("backfill.confirmation_required", 409, "user"),
     # EF-SRC-029: following from Shelfhold is refused while the service is paused, and leaving the

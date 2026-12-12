@@ -20,21 +20,25 @@ from decimal import Decimal
 import sqlalchemy as sa
 import structlog
 from shelfhold_sdk.age import AgeRating
+from shelfhold_sdk.metadata import FieldProposal, Provenance
 from shelfhold_sdk.refs import SeriesRef, UnitInfo
 from shelfhold_sdk.source import SubSource
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from shelfhold.acquisition.application.series_cover import CoverFetch
 from shelfhold.acquisition.application.sub_sources import upsert_sub_sources
 from shelfhold.acquisition.domain.failures import Disposition, classify, disposition_of
 from shelfhold.acquisition.domain.follow_intent import FollowIntent
 from shelfhold.acquisition.domain.watermark import Watermark
 from shelfhold.catalog.public import (
+    COVER_FIELD,
     Catalog,
     EditionSpec,
     LanguageError,
     content_warning_age,
     edition_key_lang,
     numbered_mark,
+    propose_fields,
     track_shelf_changes,
     track_work_changes,
     translation_type_for,
@@ -168,6 +172,7 @@ class Discovery:
     awaiting_shelf: int = 0
     skipped_pending_pairing: int = 0
     created_unknown_language: int = 0  # filed, `language_unknown` until `edition set-lang`
+    editions: list[str] = field(default_factory=list)  # the Editions made now, the enrichment's
     units: dict[str, list[UnitInfo]] = field(default_factory=dict)  # binding -> its listing
 
 
@@ -180,6 +185,7 @@ class SeriesDiscovery:
         tombstones: TombstoneGate,
         emit: Emit,
         translation_nature: str = "unknown",
+        covers: CoverFetch | None = None,
     ) -> None:
         self._engine = engine
         self._nature = translation_nature
@@ -187,6 +193,7 @@ class SeriesDiscovery:
         self._plugin_id = plugin_id
         self._tombstones = tombstones
         self._emit = emit
+        self._covers = covers  # EF-BIB-020: the thumbnail of a series, kept as its cover
         self._notices = Notices(clock)
 
     async def run(
@@ -264,23 +271,34 @@ class SeriesDiscovery:
             held = ref.source_key in held_sources
             chosen = intents.get(self._key(ref))
             placed = chosen.shelf_id if chosen and chosen.shelf_id else (None if held else shelf_id)
-            binding_id = self._create(
+            # the network is spent before the transaction opens, never inside it
+            cover = await self._cover(ref)
+            made = self._create(
                 ref, lang, placed, chosen.watermark() if chosen else _watermark(units),
                 # a series whose sub-source was not listed is not known to be safe either
-                suggested=warned.get(ref.source_key, unknown_age),
+                suggested=warned.get(ref.source_key, unknown_age), cover=cover,
             )  # fmt: skip
             log.debug(
                 "discovery.series_created",
-                binding_id=binding_id,
+                binding_id=None if made is None else made[0],
                 remote_id=ref.remote_id,
                 units=len(units),
                 language=lang,
             )
-            if binding_id is not None:
+            if made is not None:
+                binding_id, edition_id = made
                 found.created += 1
                 found.created_unknown_language += int(lang is None)
+                found.editions.append(edition_id)
                 found.units[binding_id] = units
         return found
+
+    async def _cover(self, ref: SeriesRef) -> str | None:
+        """The reference of the cover the worker made from the service's thumbnail, or None: a
+        series that gives none, a service that does not answer, an image the worker refuses."""
+        if self._covers is None or ref.cover is None:
+            return None
+        return await self._covers(ref.cover)
 
     # -- what is told, what waits -------------------------------------------------------------
     def _sync(
@@ -409,10 +427,11 @@ class SeriesDiscovery:
     # -- the five rows, in one transaction ------------------------------------------------------
     def _create(
         self, ref: SeriesRef, lang: str | None, shelf_id: str | None, mark: Watermark | None,
-        *, suggested: AgeRating | None = None,
-    ) -> str | None:  # fmt: skip
+        *, suggested: AgeRating | None = None, cover: str | None = None,
+    ) -> tuple[str, str] | None:  # fmt: skip
         """Work, Edition, `source_item`, binding and follow, all or none. Read again under the
-        write lock: two cycles racing leave one of each. `None`: another cycle got there first."""
+        write lock: two cycles racing leave one of each. `(binding, edition)`; `None`: another
+        cycle got there first. `cover` is a reference the worker made before this transaction."""
         now = self._clock.now()
         translation_type = translation_type_for(self._nature)
         with self._engine.connect() as connection:
@@ -442,6 +461,16 @@ class SeriesDiscovery:
                         .where(catalog.edition.c.id == edition_id)
                         .values(shelf_id=shelf_id)
                     )
+                if cover is not None:  # the thumbnail the service gave (EF-BIB-020)
+                    propose_fields(
+                        connection, {"edition": edition_id},
+                        [FieldProposal(
+                            entity_type="edition", field=COVER_FIELD, value=cover,
+                            confidence=0.5,
+                            provenance=Provenance(provider=self._plugin_id, fetched_at=now),
+                        )],
+                        now=now, origin="source",
+                    )  # fmt: skip
                 if suggested is not None:  # the sub-source says X (`isNsfw`): never a rating
                     with track_work_changes(connection, [work_id], now=now):
                         connection.execute(
@@ -477,7 +506,7 @@ class SeriesDiscovery:
                     .values(edition_id=edition_id, work_id=work_id, **values)
                     .on_conflict_do_nothing(index_elements=["edition_id"])
                 )
-                return binding_id
+                return binding_id, edition_id
 
     def _source_item(self, connection: sa.Connection, ref: SeriesRef, now: object) -> str:
         item = acquisition.source_item

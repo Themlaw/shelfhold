@@ -40,6 +40,7 @@ OPERATING_EVENTS: frozenset[str] = frozenset(
         "plugin.incompatible",
         "reconcile.drift",
         "secret.undecryptable",
+        "series.arrived",  # L93: a cycle filed series (EF-SRC-009): the count, never a title
         "series.awaiting_shelf",
         "series.gap",
         "series.stale",

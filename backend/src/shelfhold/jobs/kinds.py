@@ -43,6 +43,7 @@ DECLARED: Final[dict[str, KindTraits]] = {
     "target.access_audit": KindTraits(security_repair=True),  # EF-EXP-055; registered by L26/L37
     "target.komga_audit": KindTraits(security_repair=True),  # EF-EXP-047; the proof of partitioning
     "export.run": _STEPS,
+    "metadata.enrich": KindTraits(background=True),  # L93: the provider of a new Edition, by title
     "read_state.push": KindTraits(background=True),  # EF-SRC-026: the owner's « read », to Suwayomi
     "progress.sync": KindTraits(background=True),  # EF-EXP-026: Kavita's progress, member by member
     "vacuum_monthly": _STEPS,

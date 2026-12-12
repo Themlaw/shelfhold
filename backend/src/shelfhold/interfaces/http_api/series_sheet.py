@@ -81,6 +81,7 @@ class SheetAttachOut(BaseModel):
 
 class SheetCanOut(BaseModel):
     check: bool
+    enrich: bool  # « Compléter les infos » : the providers of the genre, in the background (L93)
     reorder: bool
     acknowledge_gap: bool
     set_upstream_status: bool
@@ -88,6 +89,11 @@ class SheetCanOut(BaseModel):
     edit_field: bool
     separate: bool
     confirm_attach: bool
+
+
+class EnrichOut(BaseModel):
+    queued: bool  # False: the job of this Edition is already in the queue
+    message: str
 
 
 class SheetRelationOut(BaseModel):
@@ -202,6 +208,14 @@ def build_series_sheet_router(get_ops: Callable[[], OpsServices]) -> APIRouter:
     def edition_sheet(edition_id: str, admin: Admin) -> SheetOut:
         with refusals():
             return SheetOut(**get_ops().sheet.sheet(edition_id, admin.user_id))
+
+    @router.post("/editions/{edition_id}/enrich")
+    def enrich_edition(edition_id: str, _admin: Admin) -> EnrichOut:
+        """ "Complete the information" (L93): `shelfhold meta enrich` from the sheet, run in the
+        background because the providers answer over the network."""
+        with refusals():
+            answer = get_ops().meta.request_enrich(edition_id)
+        return EnrichOut(**answer)
 
     @router.post("/editions/{edition_id}/bindings/order")
     def bindings_order(edition_id: str, body: BindingOrderIn, _admin: Admin) -> BindingOrderOut:

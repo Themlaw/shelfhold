@@ -4253,6 +4253,24 @@
         "title": "ElsewhereIn",
         "type": "object"
       },
+      "EnrichOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued",
+          "message"
+        ],
+        "title": "EnrichOut",
+        "type": "object"
+      },
       "EntryOut": {
         "properties": {
           "href": {
@@ -9883,6 +9901,22 @@
               }
             ],
             "title": "Shelf"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work"
           }
         },
         "title": "QueryIn",
@@ -12962,6 +12996,10 @@
             "title": "Edit Field",
             "type": "boolean"
           },
+          "enrich": {
+            "title": "Enrich",
+            "type": "boolean"
+          },
           "prefer_team": {
             "title": "Prefer Team",
             "type": "boolean"
@@ -12981,6 +13019,7 @@
         },
         "required": [
           "check",
+          "enrich",
           "reorder",
           "acknowledge_gap",
           "set_upstream_status",
@@ -14356,53 +14395,22 @@
         "title": "StorageOut",
         "type": "object"
       },
-      "SuggestionOut": {
+      "SuggestionMemberOut": {
         "properties": {
-          "a": {
-            "title": "A",
+          "title": {
+            "title": "Title",
             "type": "string"
           },
-          "b": {
-            "title": "B",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "state": {
-            "title": "State",
+          "work_id": {
+            "title": "Work Id",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "a",
-          "b",
-          "reason",
-          "state"
+          "work_id",
+          "title"
         ],
-        "title": "SuggestionOut",
-        "type": "object"
-      },
-      "SuggestionsOut": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SuggestionOut"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "SuggestionsOut",
+        "title": "SuggestionMemberOut",
         "type": "object"
       },
       "SupportAuthorOut": {
@@ -17255,6 +17263,55 @@
         "title": "WorksPageOut",
         "type": "object"
       },
+      "shelfhold__interfaces__http_api__catalog_admin__SuggestionOut": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "string"
+          },
+          "b": {
+            "title": "B",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "a",
+          "b",
+          "reason",
+          "state"
+        ],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "shelfhold__interfaces__http_api__catalog_admin__SuggestionsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/shelfhold__interfaces__http_api__catalog_admin__SuggestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SuggestionsOut",
+        "type": "object"
+      },
       "shelfhold__interfaces__http_api__collections__ImportOut": {
         "properties": {
           "collection": {
@@ -17847,6 +17904,43 @@
           "total"
         ],
         "title": "SearchOut",
+        "type": "object"
+      },
+      "shelfhold__interfaces__http_api__selections__SuggestionOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionMemberOut"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "series"
+        ],
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "shelfhold__interfaces__http_api__selections__SuggestionsOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/shelfhold__interfaces__http_api__selections__SuggestionOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "SuggestionsOut",
         "type": "object"
       },
       "shelfhold__interfaces__http_api__shelves__ShelfOut": {
@@ -24385,6 +24479,69 @@
         ]
       }
     },
+    "/api/v1/editions/{edition_id}/enrich": {
+      "post": {
+        "description": "\"Complete the information\" (L93): `shelfhold meta enrich` from the sheet, run in the\nbackground because the providers answer over the network.",
+        "operationId": "enrich_edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "title": "Edition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Enrich Edition",
+        "tags": [
+          "series-sheet"
+        ]
+      }
+    },
     "/api/v1/editions/{edition_id}/exports": {
       "get": {
         "operationId": "edition_exports",
@@ -28531,7 +28688,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuggestionsOut"
+                  "$ref": "#/components/schemas/shelfhold__interfaces__http_api__catalog_admin__SuggestionsOut"
                 }
               }
             },
@@ -34377,6 +34534,58 @@
           }
         },
         "summary": "Create Selection",
+        "tags": [
+          "selections"
+        ]
+      }
+    },
+    "/api/v1/selections/suggestions": {
+      "get": {
+        "description": "The sibling groups of this reader's library (L93): what one selection could gather.\nNothing is created, and no Work is merged (EF-BIB-004).",
+        "operationId": "suggestions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/shelfhold__interfaces__http_api__selections__SuggestionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Suggestions",
         "tags": [
           "selections"
         ]
@@ -43799,6 +44008,10 @@
     },
     "/api/v1/problems/series.already-attached": {
       "code": "series.already_attached",
+      "status": 409
+    },
+    "/api/v1/problems/series.arrived": {
+      "code": "series.arrived",
       "status": 409
     },
     "/api/v1/problems/series.awaiting-shelf": {

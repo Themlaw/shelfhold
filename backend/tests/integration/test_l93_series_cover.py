@@ -14,10 +14,10 @@ from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from shelfhold.acquisition.application.series_cover import cover_from_source
 from shelfhold_sdk.metadata import FieldProposal, Provenance
 from shelfhold_sdk.refs import ImageRequest
 
+from shelfhold.acquisition.application.series_cover import cover_from_source
 from shelfhold.catalog.application.fields import propose_fields, read_field
 from shelfhold.catalog.domain.provenance import FieldKey
 from shelfhold.infrastructure.db import write_transaction
@@ -120,7 +120,7 @@ def test_a_discovered_series_takes_the_cover_of_its_source() -> None:
     with follow_bench(seeded=False, adult_shelf=True) as bench:
         report = asyncio.run(bench.new_cycle(covers=covers).run())
         assert report.created == 2
-        ids = [str(manga["id"]) for manga in bench.server.state["mangas"]]
+        ids = [str(manga["id"]) for manga in bench.server.state["mangas"] if manga["inLibrary"]]
         assert [request.url for request in asked] == [
             f"{BASE_URL}/api/v1/manga/{manga}/thumbnail" for manga in sorted(ids, key=int)
         ]

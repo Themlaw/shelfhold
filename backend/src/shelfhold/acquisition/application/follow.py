@@ -67,6 +67,7 @@ from shelfhold.acquisition.application.preference import TeamPreference, record_
 from shelfhold.acquisition.application.presence import present_for_acquisition
 from shelfhold.acquisition.application.ranges import Keeper, RangeTickets, RangeUnit
 from shelfhold.acquisition.application.root_guard import RootGuard
+from shelfhold.acquisition.application.series_cover import CoverFetch
 from shelfhold.acquisition.application.source_migration import number_map_of
 from shelfhold.acquisition.application.staleness import stale_series
 from shelfhold.acquisition.application.tickets import (
@@ -139,6 +140,8 @@ from shelfhold.plugin_host.refs_guard import screened, secret_of, values_of
 log = structlog.get_logger(__name__)
 
 FOLLOW_JOB_KIND = "follow.cycle"
+# A cycle that filed series says how many arrived: the count alone (EF-INT-006, L93).
+SERIES_ARRIVED = "series.arrived"
 
 # What a cycle does only for a service that declares the capability (EF-SRC-033).
 _OPTIONAL_STEPS: tuple[tuple[ConnectedCapability, str], ...] = (
@@ -205,6 +208,8 @@ class FollowReport:
     spilled: int = 0  # Units over a series' per-cycle cap, asked as catch-up (EF-SRC-039)
     gaps: int = 0  # numbering gaps told in this cycle (EF-BIB-056)
     tickets: TicketReport = field(default_factory=TicketReport)
+    # the Editions discovered now: the enrichment of a new Edition is queued from them (L93)
+    new_editions: list[str] = field(default_factory=list)
 
     def counters(self) -> dict[str, object]:
         """What the job line says of the cycle (numbers and a waiting state, never a title)."""
@@ -286,6 +291,7 @@ class FollowCycle:
         upgrader: Upgrader | None = None,
         repairer: Repairer | None = None,
         root_guard: RootGuard | None = None,
+        covers: CoverFetch | None = None,
     ) -> None:
         self._root_guard = root_guard  # EF-EXP-010: the loop guard, looked at again every cycle
         self._min_page_ratio = min_page_ratio
@@ -335,6 +341,7 @@ class FollowCycle:
         self._discovery = SeriesDiscovery(
             engine, clock, self._plugin_id, tombstones, self._emit,
             translation_nature=getattr(service.manifest, "translation_nature", "unknown"),
+            covers=covers,  # EF-BIB-020: the thumbnail of a discovered series becomes its cover
         )  # fmt: skip
         self._receive_files = receive
         self._keep_range = keep_range  # the host store of a ranged file (EF-SRC-032)
@@ -683,6 +690,10 @@ class FollowCycle:
         with write_transaction(self._engine) as connection:  # what the source brings (L92)
             self._ledger.set_library(connection, len(library))
         self._listed = found.units
+        if found.created:  # « N séries arrivées » : the count alone, never a title
+            with write_transaction(self._engine) as connection:
+                self._emit(connection, SERIES_ARRIVED, {"count": found.created})
+        report.new_editions.extend(found.editions)
         report.created += found.created
         report.tombstoned += found.tombstoned
         report.skipped_pending_pairing += found.skipped_pending_pairing

@@ -192,6 +192,8 @@ def conditions(
         found.append(_reading_state(scope, user_id, query.reading_state))
     if query.kind:
         found.append(work.kind.in_(query.kind))
+    if query.work:  # L93: the Works a group of sibling series named, and nothing else
+        found.append(work.id.in_(query.work))
     if query.shelf:
         found.append(
             sa.select(sa.literal(1))

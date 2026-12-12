@@ -76,10 +76,12 @@ def test_the_enrichment_of_a_cycle_is_bounded() -> None:
     """Un cycle qui découvre une bibliothèque entière n'en lance pas des centaines d'un coup."""
     pools = _Pools()
     queue = EnrichQueue(pools)  # type: ignore[arg-type]
-    editions = [f"01EDITION{i:0<17}" for i in range(MAX_ENRICH_PER_CYCLE + 8)]
+    extra = 8
+    editions = [f"01EDITION{number:017d}" for number in range(MAX_ENRICH_PER_CYCLE + extra)]
     assert queue.queue(editions) == MAX_ENRICH_PER_CYCLE
-    assert queue.queue(editions) == 0  # la file est pleine : le cycle suivant prend la suite
-    assert len(pools.submitted) == MAX_ENRICH_PER_CYCLE
+    assert len(pools.submitted) == MAX_ENRICH_PER_CYCLE  # le surplus attend le cycle suivant
+    assert queue.queue(editions) == extra  # le cycle suivant prend la suite
+    assert len(pools.submitted) == MAX_ENRICH_PER_CYCLE + extra
 
 
 @pytest.mark.req("EF-BIB-013")

@@ -796,6 +796,7 @@
   follow_check_recent = "Source interviewed less than an hour ago: request ignored, nothing was provided."
   follow_check_always_on = "“Always active” mode: no source is queried by Shelfhold, monitoring will only read back what the service knows."
   follow_check_queued = "Verification requested: the series will be watched on the next pass, at the pace permitted by its source."
+  meta_enrich_queued = "Enrichment requested: the metadata providers will be asked in the background."
   help_unfollow_confirm = "Confirms removal of the library from the connected service."
   help_source_search = "Search for a series or book in a source (read only)."
   help_source_filters = "Lists the search filters that the source declares."
@@ -1722,6 +1723,11 @@
     title = "Series are no longer updated."
     action = "Check the status of the source, then start tracing again."
     cause = "The source hasn't delivered any new chapters or answers for longer than expected."
+
+  [errors."series.arrived"]
+    title = "Series have arrived in the library."
+    action = "Open the activity screen to see what arrived, then complete the sheets if needed."
+    cause = "A tracing cycle has just created one or more series from a connected service."
 
   [errors."series.awaiting_shelf"]
     title = "Series from the Suwayomi library await an adult shelf to be stored."
