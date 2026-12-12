@@ -8,7 +8,8 @@
     createSelection,
     deleteSelection,
     listSelections,
-    readSelection
+    readSelection,
+    suggestions as siblingSuggestions
   } from '#lib/api/index.ts';
   import type { SelectionDetailOut, SelectionOut } from '#lib/api/types.gen.ts';
   import CoverGrid, { type CoverItem } from '#lib/components/CoverGrid.svelte';
@@ -135,10 +136,9 @@
   let groups = $state<Group[]>([]);
 
   async function suggest(): Promise<void> {
-    const answer = await fetch('/api/v1/selections/suggestions', { credentials: 'same-origin' });
-    if (!answer.ok) return; // no proposal is no problem: the screen simply shows none
-    const body = (await answer.json()) as { groups?: Group[] };
-    groups = Array.isArray(body.groups) ? body.groups : [];
+    const { data } = await siblingSuggestions();
+    // no proposal is no problem: the screen simply shows none
+    groups = Array.isArray(data?.groups) ? (data.groups as Group[]) : [];
   }
 
   /** « Regrouper ces N séries » : one selection on the Works of the group, and no merge of them. */

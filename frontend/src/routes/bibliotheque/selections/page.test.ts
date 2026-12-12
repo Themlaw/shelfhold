@@ -7,7 +7,10 @@ import { client } from '#lib/api/client.gen.ts';
 import Page from './+page.svelte';
 
 const BASE = 'http://shelfhold.test';
-const server = setupServer();
+// the screen also asks for the sibling series it may propose (L93): none, unless a test says otherwise
+const server = setupServer(
+  http.get(`${BASE}/api/v1/selections/suggestions`, () => HttpResponse.json({ groups: [] }))
+);
 const ID = '01SELECTIONAAAAAAAAAAAAAAA';
 const row = {
   id: ID,
