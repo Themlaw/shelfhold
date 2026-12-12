@@ -315,6 +315,48 @@ def test_the_connection_to_komga_is_tested_once_and_nothing_is_stored(
         assert KOMGA_UNKNOWN not in refused.text
 
 
+# -- a rotation leaves the admin's own key alone (L91) --------------------------------------
+
+
+@pytest.mark.req("EF-INT-024", "ENF-SEC-013")
+def test_a_rotation_leaves_the_key_the_admin_pasted_alone(settings: Settings) -> None:
+    """A reader whose key is the one the admin made in Kavita: renewing it creates a key of
+    Shelfhold's own and seals it, and never deletes the admin's key — nor, by a name it deduced,
+    a « shelfhold » key of another installation."""
+    with headless(settings) as env:
+        added = env.admin.target_add_kavita(
+            name="kavita", url=KAVITA_URL, accept_admin_risk=True, api_key=PASTED
+        )
+        [(config,)] = db_rows(settings, "SELECT config FROM export_target")
+        assert json.loads(config)["key_source"] == "pasted"  # the row says where the key is from
+        env.kavita.calls.clear()
+        env.admin.target_rotate_key(target=added.id, api_key=PASTED)
+        assert env.kavita.revoked == []  # the key the admin made is theirs: it is never deleted
+        assert str(env.kavita.calls[-1]["key_name"])  # a key of Shelfhold's own, under its own name
+        [(config,)] = db_rows(settings, "SELECT config FROM export_target")
+        row = json.loads(config)
+        assert row["key_source"] == "exchanged" and row["key_name"]
+
+
+@pytest.mark.req("EF-EXP-020")
+def test_the_look_at_komga_says_which_of_the_three_refusals_it_is() -> None:
+    """A key Komga does not know, a key that is not an administrator's, an address out of reach:
+    the closed reasons of the exchange, so that the screen can say what to do (L91)."""
+    for keys, key, reason in (
+        ({}, KOMGA_UNKNOWN, "key_refused"),
+        ({KOMGA_KEY: False}, KOMGA_KEY, "not_admin"),
+    ):
+        probe = HttpKomgaProbe(lambda _url, server=keys: komga_fetcher(FakeKomga(keys=server)))
+        with pytest.raises(TargetExchangeFailed) as failed:
+            probe.probe(url=KOMGA_URL, api_key=key)
+        assert failed.value.reason == reason
+    asleep = FakeKomga(keys={KOMGA_KEY: True})
+    asleep.asleep = True
+    with pytest.raises(TargetExchangeFailed) as unreachable:
+        HttpKomgaProbe(lambda _url: komga_fetcher(asleep)).probe(url=KOMGA_URL, api_key=KOMGA_KEY)
+    assert unreachable.value.reason == "unreachable"
+
+
 # -- the wizard's shelf on a folder that does not exist yet -----------------------------------
 
 
@@ -349,14 +391,20 @@ class ShelfWorld:
 
 
 def _shelf_world(
-    monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path, *, mounted: bool
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+    tmp_path: Path,
+    *,
+    mounted: bool,
+    declared_root: bool = False,
 ) -> Iterator[ShelfWorld]:
     """A reader whose map declares a folder the disk does not have: `mounted` says whether the
-    library volume above it is there."""
+    library volume above it is there, and `declared_root` that the map declares the library
+    folder itself, the one the volume carries (`/library` with no volume)."""
     library = tmp_path / "library"
     if mounted:
         library.mkdir()
-    root = library / "manga"
+    root = library if declared_root else library / "manga"
     engine = create_db_engine(settings.database_path)
     try:
         # the reader is added once the application runs: the keyring of the test is then the one
@@ -394,6 +442,13 @@ def bare(
     yield from _shelf_world(monkeypatch, settings, tmp_path, mounted=False)
 
 
+@pytest.fixture
+def unmounted(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
+) -> Iterator[ShelfWorld]:
+    yield from _shelf_world(monkeypatch, settings, tmp_path, mounted=False, declared_root=True)
+
+
 @pytest.mark.req("EF-UX-001", "EF-EXP-059")
 def test_the_wizard_makes_the_shelf_when_the_folder_of_the_reader_does_not_exist_yet(
     mounted: ShelfWorld,
@@ -409,6 +464,22 @@ def test_the_wizard_makes_the_shelf_when_the_folder_of_the_reader_does_not_exist
         roots = connection.execute(sa.text("SELECT path_entry FROM physical_root")).scalars().all()
     assert str(mounted.root) in roots  # a root like any other, sentinel and row
     assert mounted.count("shelf") == 1 and mounted.count("shelf_destination") == 1
+
+
+@pytest.mark.req("EF-UX-001", "EF-EXP-059")
+def test_the_library_folder_itself_is_never_made_on_the_disk_of_the_container(
+    unmounted: ShelfWorld,
+) -> None:
+    """The map declares the library folder itself and no volume was mounted there: it is not made
+    (the `mkdir` would land on the container's own disk, and the admin would never see the volume
+    was forgotten). The refusal names it, like the one of a folder above a missing mount."""
+    answer = unmounted.make()
+    assert answer.status_code == 422, answer.text  # never a 500
+    problem = answer.json()
+    assert problem["code"] == "target.root_missing"
+    assert str(unmounted.root) in problem["detail"]
+    assert not unmounted.library.exists()  # nothing was written on the container
+    assert unmounted.count("shelf") == 0 and unmounted.count("shelf_destination") == 0
 
 
 @pytest.mark.req("EF-UX-001", "EF-EXP-059")

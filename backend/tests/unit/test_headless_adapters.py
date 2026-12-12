@@ -342,6 +342,40 @@ def test_the_look_at_kavita_with_a_pasted_key_reads_the_account_and_creates_noth
     assert PASTED not in " ".join(str(request.url) for request in seen)
 
 
+def test_the_look_at_kavita_asks_the_administrator_route_with_the_session_of_the_key() -> None:
+    """`/api/Users` is the administrator's route and takes the session an Auth Key sign-in opened
+    (`Authorization: Bearer`), as the exchange of the account does; read with `x-api-key` a Kavita
+    answers 401 and every key would be called a member's. The version is read with the key
+    itself, as the exchange reads the key it created (L91)."""
+    handler, seen = _look()
+    _by_key(handler).check_key(url=BASE, api_key=PASTED)
+    users = next(request for request in seen if request.url.path == "/api/Users")
+    assert users.headers["authorization"] == "Bearer jwt-0038"
+    info = next(r for r in seen if r.url.path == "/api/Server/server-info-slim")
+    assert info.headers["x-api-key"] == PASTED
+
+
+def test_a_revoke_given_no_name_never_deletes_the_key_of_another_installation() -> None:
+    """Kavita may hold a key named « shelfhold » from another installation. A revocation that
+    knows no name of its own finds the old key by value only, and leaves that one alone (L91)."""
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if request.url.path == "/api/Account/login":
+            return httpx2.Response(200, json={"token": "jwt-0038"})
+        if request.url.path == "/api/Account/auth-keys":
+            return httpx2.Response(
+                200, json=[{"id": 1, "key": "another-installation-key", "name": "shelfhold"}]
+            )
+        return httpx2.Response(200)
+
+    assert not _by_key(handler).revoke(
+        url=BASE, username="u", password="pw-0038", key="gone", key_name=""
+    )
+    assert not [request for request in seen if request.method == "DELETE"]
+
+
 def test_the_look_at_kavita_with_the_account_and_its_password_names_the_account() -> None:
     """L91: the other way of the reader forms: the account signs in once and is named back."""
     handler, seen = _look(named=False)
