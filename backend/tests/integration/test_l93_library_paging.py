@@ -64,7 +64,7 @@ def test_showing_more_reloads_the_same_prefix_in_the_same_order(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
     """« Afficher plus » ne fait pas une page de plus : la grille garde le même début, dans
-    le même ordre, et le nombre demandé reste un multiple des colonnes."""
+    le même ordre, et le nombre demandé est toujours un multiple des colonnes."""
     with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
         one = _works(api, limit=9, offset=0)
         twice = _works(api, limit=18, offset=0)

@@ -66,7 +66,7 @@ def _request(url: str = f"{BASE_URL}/api/v1/manga/1/thumbnail") -> ImageRequest:
 
 @pytest.mark.req("EF-BIB-020", "ENF-SEC-003")
 def test_the_source_cover_is_downloaded_bounded_and_reencoded(tmp_path: Path) -> None:
-    """La borne de l'hôte est celle d'une couverture, et les octets gardés sont ceux du worker."""
+    """The bound is the one of a cover, and the bytes kept are what the worker produced."""
     guarded = _Guarded(png(11))
     fetch = cover_from_source(guarded, data_dir=tmp_path)
 
@@ -108,8 +108,8 @@ def test_a_refused_credential_is_no_cover_and_never_a_failed_cycle(tmp_path: Pat
 
 @pytest.mark.req("EF-BIB-020")
 def test_the_cover_of_a_lost_race_is_erased(tmp_path: Path) -> None:
-    """La création perd la course (un autre cycle a créé la série) : l'image téléchargée pour rien
-    ne reste pas dans `/data`."""
+    """The creation loses the race (another cycle made the series): the image fetched for nothing
+    is not left behind in `/data`."""
     fetch = cover_from_source(_Guarded(png(5)), data_dir=tmp_path)
     request = _request()
     reference = asyncio.run(fetch(request))
@@ -194,7 +194,7 @@ def test_a_cover_the_winner_also_took_is_not_erased() -> None:
 
     with follow_bench(seeded=False, adult_shelf=True) as bench:
         _lost_race(bench, covers, cover_in_the_way=reference)
-    assert erased == []  # l'autre série la porte : elle reste
+    assert erased == []  # another series carries it: the file stays
 
 
 @pytest.mark.req("EF-SRC-035")
@@ -256,8 +256,8 @@ def test_a_cover_the_worker_refuses_leaves_the_series_without_one() -> None:
 
 @pytest.mark.req("EF-BIB-013", "EF-BIB-020")
 def test_a_provider_replaces_the_cover_of_the_source() -> None:
-    """La couverture de la source n'est pas verrouillée : un fournisseur la remplace, et une
-    valeur tapée à la main, elle, ne l'est jamais."""
+    """The cover of the source is not locked: a provider takes its place, and a value typed by
+    hand is never overridden."""
 
     async def covers(_request: ImageRequest) -> str | None:
         return "covers/" + "b" * 64 + ".webp"

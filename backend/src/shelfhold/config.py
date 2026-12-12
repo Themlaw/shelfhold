@@ -251,6 +251,12 @@ class Settings(BaseModel):
     # project; never logged, never in a diagnostic bundle (presence only).
     comicvine_enabled: bool = False
     comicvine_api_key: SecretStr | None = None
+    # L93 (EF-BIB-013, ENF-SEC-003): the metadata providers this instance may ask on its own, by
+    # name, in the order of the genre. Empty by default: the enrichment of a new Edition runs by
+    # itself, so discovering a whole library sends nothing out of the house until an operator
+    # names a provider here (`SHELFHOLD_METADATA_PROVIDERS=anilist,mangaupdates`). A name that is
+    # not one of the providers of the instance is never asked (the genre decides first).
+    metadata_providers: tuple[str, ...] = ()
     # M4 L21a (ENF-LEG-005): the daily budget of Google Books, in requests per Pacific day. Google
     # publishes no figure (the real one is the owner's cloud console): 1000 is the lowest reported.
     # The key itself is never a setting: it is sealed in the database (`meta provider-key set`).
@@ -362,7 +368,7 @@ class Settings(BaseModel):
 
     @field_validator(
         "plugin_repos", "active_sources", "http_trusted_proxies", "wake_suwayomi",
-        "wake_kavita", mode="before",
+        "wake_kavita", "metadata_providers", mode="before",
     )  # fmt: skip
     @classmethod
     def _split_list(cls, value: object) -> object:

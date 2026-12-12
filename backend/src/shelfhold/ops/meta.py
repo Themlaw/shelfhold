@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
+import structlog
 from shelfhold_sdk.metadata import MatchHints, MetadataProvider
 
 from shelfhold.catalog.application.enrich import DAILY_QUOTA
@@ -64,6 +65,8 @@ if TYPE_CHECKING:
     from shelfhold.composition import Composition
 
 __all__ = ["MetaOps"]
+
+log = structlog.get_logger(__name__)
 
 
 def _report(report: EnrichReport) -> dict[str, Any]:
@@ -122,6 +125,16 @@ MANGA_KINDS = frozenset({"manga", "manhwa", "manhua", "webtoon"})
 def enrich_providers(kind: str) -> tuple[str, ...]:
     """The providers that answer for a Work of this genre (EF-BIB-013)."""
     return MANGA_PROVIDERS if kind in MANGA_KINDS else OTHER_PROVIDERS
+
+
+def activated_providers(kind: str, switched_on: Iterable[str]) -> tuple[str, ...]:
+    """The providers of this genre the administrator switched on, in the order of the genre.
+
+    The enrichment of a new Edition runs by itself, so it may not be what opens the house to the
+    internet (ENF-SEC-003): a provider it asks is one of the genre *and* one the instance named in
+    `SHELFHOLD_METADATA_PROVIDERS`. Empty by default, hence no request at all."""
+    wanted = set(switched_on)
+    return tuple(provider for provider in enrich_providers(kind) if provider in wanted)
 
 
 def _queued(created: Any) -> bool:
@@ -272,9 +285,10 @@ class MetaOps:
         return {"queued": _queued(created), "message": t("ops.meta_enrich_queued")}
 
     def auto_enrich(self, edition_id: str) -> dict[str, Any]:
-        """The enrichment of an Edition nobody asked for: the providers of its genre, by its title.
-        The first one that enriches answers; a provider that has nothing to say is passed over, and
-        the next Edition of the cycle is asked next cycle."""
+        """The enrichment of an Edition nobody asked for: the providers of its genre that the
+        administrator switched on, by its title. The first one that enriches answers; a provider
+        that has nothing to say is passed over, and the next Edition of the cycle is asked next
+        cycle. Nothing switched on: nothing is asked, and nothing leaves the house."""
         with self._comp.engine.connect() as connection:
             row = connection.execute(
                 sa.select(catalog.work.c.kind, catalog.work.c.title)
@@ -292,8 +306,12 @@ class MetaOps:
             self._comp.engine, self._comp.clock, self._comp.bus,
             data_dir=self._comp.settings.data_dir,
         )  # fmt: skip
+        asked = activated_providers(kind, self._comp.settings.metadata_providers)
+        if not asked:
+            log.info("meta.enrich_none_activated", edition_id=edition_id, kind=kind)
+            return {"outcome": "nothing", "provider": None, "tried": 0}
         tried: list[str] = []
-        for provider in enrich_providers(kind):
+        for provider in asked:
             tried.append(provider)
             try:
                 report = asyncio.run(self._enrich(service, edition_id, provider, title))

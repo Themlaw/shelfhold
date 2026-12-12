@@ -47,7 +47,7 @@ def test_the_arrival_is_an_operating_event_with_its_code() -> None:
 @pytest.mark.req("EF-INT-006", "EF-USR-016")
 def test_the_arrival_shows_in_the_notification_centre_for_the_admin_only() -> None:
     """L'écran d'activité est le centre de notifications : l'administrateur y lit l'arrivée, un
-    enfant n'en voit rien (la visibilité est celle des événements d'exploitation)."""
+    enfant n'en voit rien (elle suit la visibilité des événements d'exploitation)."""
     event = ActivityEvent(
         id=1, type=ARRIVED, visibility="ops", payload={"count": 39}, owner_id=None, owner_role=None
     )
@@ -86,7 +86,7 @@ def test_the_activity_route_lists_the_arrival(
 
 @pytest.mark.req("EF-INT-006")
 def test_the_announcement_is_never_told_twice_for_the_same_arrival() -> None:
-    """La date de l'annonce est celle de l'horloge de l'instance : deux cycles du même jour ne
+    """La date de l'annonce vient de l'horloge de l'instance : deux cycles du même jour ne
     disent pas deux fois la même arrivée."""
     with follow_bench(seeded=False, adult_shelf=True) as bench:
         first = bench.run()

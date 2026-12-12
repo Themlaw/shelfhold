@@ -79,8 +79,6 @@
   const editionId = $derived(page.params.id ?? '');
   // the exports are the admin's: the other roles do not see the tab, and the route is not asked
   const canExports = $derived(roleOf((page.data as { user?: { role?: unknown } } | undefined)?.user?.role) === 'admin');
-  // the sheet is the administrator's: « Compléter les infos » is offered to them alone (L93)
-  const isAdmin = canExports;
   let sheet = $state<SheetOut | null>(null);
   let readScope = $state<'full' | 'excerpt' | null>(null); // what the read button found: a copy is kept only for a full read
   let problem = $state<ProblemView | null>(null);
@@ -399,7 +397,8 @@
           {#if sheet.can.check}
             <Button variant="secondary" size="lg" onclick={checkNow}>{t('sheet.check')}</Button>
           {/if}
-          {#if isAdmin}
+          {#if canExports}
+            <!-- « Compléter les infos » is the administrator's act, like the exports (L93) -->
             <Button variant="secondary" size="lg" onclick={enrich}>{t('sheet.enrich')}</Button>
           {/if}
         </div>

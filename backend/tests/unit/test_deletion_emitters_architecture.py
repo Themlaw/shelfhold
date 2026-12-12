@@ -195,6 +195,8 @@ EXPECTED_CLOSED = {
         "shelfhold/plugin_host/index/staging.py::discard_staged_wheel",
         f"{FSOPS}/probe.py::_remove_probe_dir",
         f"{FSOPS}/facade.py::Fsops.same_path_discard",  # L16: the staged copy, never served
+        # L93: the cover the store wrote under /data/covers that no Edition carries
+        "shelfhold/infrastructure/cover_store.py::CoverStore.discard",
     },
     "backup_directory": {
         "shelfhold/ops/backup/store.py::BackupDirectory._discard",

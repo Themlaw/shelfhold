@@ -1,10 +1,10 @@
-"""L93: l'enrichissement se lance de lui-même à la création d'une Édition (EF-BIB-013).
+"""L93: the enrichment of a new Edition starts by itself (EF-BIB-013).
 
-Un cycle qui crée des séries les rend toutes à la file : un travail de fond, en classe basse, une
-fois par Édition — la classe basse et les seaux des fournisseurs bornent le débit, pas un plafond
-par cycle qui perdrait le reste. Les fournisseurs suivent le genre : la bande dessinée asiatique
-(manga, manhwa, manhua, webtoon) se demande par titre à AniList puis MangaUpdates. La fiche de la
-série offre le même geste que `shelfhold meta enrich`.
+A cycle that makes series hands every one of them over: one background job per Edition, in the
+lowest class — that class and the budget of each provider bound the rate, not a cap per cycle that
+would lose what is left. The providers follow the genre: the Asian comic (manga, manhwa, manhua,
+webtoon) is asked by title at AniList, then MangaUpdates. The sheet of the series offers the same
+gesture as `shelfhold meta enrich`.
 """
 
 from pathlib import Path
@@ -39,7 +39,7 @@ class _Pools:
 
 
 class _SilentPools:
-    """Une file qui ne dit rien de ce qu'elle fait (les bancs du projet répondent None)."""
+    """A queue that says nothing about what it does (the benches answer None)."""
 
     def __init__(self) -> None:
         self.kinds: list[str] = []
@@ -105,9 +105,9 @@ def test_a_cycle_that_creates_a_whole_library_enriches_every_series() -> None:
 
         pools = _Pools()
         assert EnrichQueue(pools).queue(report.new_editions) == 39
-        assert len(pools.submitted) == 39  # aucun plafond par cycle ne perd le reste
+        assert len(pools.submitted) == 39  # no cap per cycle leaves anything behind
 
-        empty = bench.run()  # un cycle qui ne crée rien n'ajoute rien
+        empty = bench.run()  # a cycle that makes nothing adds nothing
         assert empty.created == 0 and empty.new_editions == []
         assert EnrichQueue(pools).queue(empty.new_editions) == 0
         assert len(pools.submitted) == 39
@@ -115,14 +115,14 @@ def test_a_cycle_that_creates_a_whole_library_enriches_every_series() -> None:
 
 @pytest.mark.req("EF-BIB-013", "EF-INT-018")
 def test_enrichment_is_declared_as_a_background_job() -> None:
-    """Personne n'attend ce travail : il est déclaré en fond, donc en classe basse."""
+    """Nobody waits for this job: it is declared background, hence the lowest class."""
     assert traits_of(ENRICH).background is True
     assert traits_of(ENRICH).security_repair is False
 
 
 @pytest.mark.req("EF-BIB-013")
 def test_a_queue_that_says_nothing_is_not_an_error() -> None:
-    """Les bancs du projet répondent None à `submit` : le cycle ne s'arrête pas pour autant."""
+    """The benches answer None to `submit`: the cycle does not stop for all that."""
     silent = _SilentPools()
     handed = EnrichQueue(silent).queue(["01EDITION0000000000000000", "01EDITION0000000000000001"])
     assert silent.kinds == [ENRICH, ENRICH]
@@ -131,8 +131,8 @@ def test_a_queue_that_says_nothing_is_not_an_error() -> None:
 
 @pytest.mark.req("EF-BIB-013")
 def test_the_providers_follow_the_genre() -> None:
-    """La bande dessinée asiatique se demande par titre à AniList puis MangaUpdates ; le reste à
-    OpenLibrary, seul fournisseur qui répond par identifiant."""
+    """The Asian comic is asked by title at AniList then MangaUpdates; the other genres at
+    OpenLibrary, the one provider that answers by identifier."""
     for kind in ("manga", "manhwa", "manhua", "webtoon"):
         assert enrich_providers(kind) == ("anilist", "mangaupdates"), kind
     for kind in ("book", "comic", "novel", "light_novel"):
@@ -177,7 +177,7 @@ def test_the_sheet_offers_the_enrich_button_only_to_the_admin(
             reader = add_profile(api.api, name, role, f"203.0.113.{20 + len(name)}", **extra)
             refused = reader.post(url, headers={"X-CSRF-Token": api.api.csrf(reader)})
             assert refused.status_code == 403, (name, refused.text)
-        assert _jobs(api) == []  # rien n'a été mis en file
+        assert _jobs(api) == []  # nothing was queued
 
         missing = api.api.post("/api/v1/editions/01NOSUCHEDITION00000000000/enrich")
         assert missing.status_code == 404
@@ -187,6 +187,6 @@ def test_the_sheet_offers_the_enrich_button_only_to_the_admin(
         assert body["queued"] is True and body["message"].strip()
         assert [job["dedupe_key"] for job in _jobs(api)] == [f"{ENRICH}:{edition}"]
         assert _jobs(api)[0]["priority_class"] == "backfill"
-        again = api.api.post(url)  # une seconde demande ne fait pas un second travail
+        again = api.api.post(url)  # a second request makes no second job
         assert again.status_code == 200 and again.json()["queued"] is False
         assert len(_jobs(api)) == 1

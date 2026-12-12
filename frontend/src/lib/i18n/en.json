@@ -3172,7 +3172,7 @@
   "readers.test.version": "Version {version}",
   "library.show_more": "Show more books",
   "sheet.enrich": "Complete the information",
-  "sheet.enrich_queued": "Enrichment requested: the providers will be asked in the background.",
+  "sheet.enrich_queued": "Enrichment requested: the providers switched on for this instance will be asked in the background.",
   "ui.notice.series_arrived_title": "{count, plural, one {# series arrived} other {# series arrived}}",
   "ui.notice.series_arrived_body": "Open the activity screen to see what arrived.",
   "selections.suggestions_title": "Sibling series",

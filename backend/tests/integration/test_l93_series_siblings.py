@@ -1,8 +1,8 @@
-"""L93: des séries sœurs proposées en une sélection, jamais fusionnées (EF-BIB-017, EF-BIB-004).
+"""L93: sibling series offered as one selection, never merged (EF-BIB-017, EF-BIB-004).
 
-Cinq « Rascal Does Not Dream of … » sont un groupe au long préfixe commun : l'écran des sélections
-propose « Regrouper ces 5 séries », qui crée une sélection nommée sur ces cinq Œuvres. Rien n'est
-automatique, et deux titres courts qui partagent un mot ne font pas un groupe.
+Five "Rascal Does Not Dream of …" share a long prefix: the selections screen offers to gather those
+five Works in one named selection. Nothing is automatic, and two short titles that have one word in
+common are no sibling series.
 """
 
 from pathlib import Path
@@ -21,7 +21,7 @@ SIBLINGS = (
     "Rascal Does Not Dream of a Dreaming Girl",
     "Rascal Does Not Dream of a Sister Home Alone",
     "Rascal Does Not Dream of a Knapsack Kid",
-    "Rascal Does Not Dream of Santa Claus",
+    "Rascal Does Not Dream of Petite Devil Kohai",
 )
 SHORT = ("One Piece", "One Punch Man")
 
@@ -47,7 +47,7 @@ def _works(api: Live, **query: Any) -> dict[str, Any]:
 def test_five_siblings_are_proposed_as_one_group(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """Le groupe des cinq, son préfixe lisible, et aucune proposition pour deux titres courts."""
+    """The five siblings, their readable prefix, and no offer for two short titles."""
     with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
         groups = _groups(api)
         assert len(groups) == 1
@@ -75,7 +75,7 @@ def test_two_short_titles_are_not_a_group(monkeypatch: pytest.MonkeyPatch) -> No
 def test_grouping_creates_a_selection_and_merges_nothing(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """« Regrouper ces 5 séries » écrit une sélection ; les cinq Œuvres restent cinq Œuvres."""
+    """« Regrouper ces 5 séries » écrit une sélection ; les cinq Œuvres demeurent cinq Œuvres."""
     with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
         group = _groups(api)[0]
         ids = [member["work_id"] for member in group["series"]]
@@ -105,8 +105,7 @@ def test_grouping_creates_a_selection_and_merges_nothing(
 def test_a_group_that_became_a_selection_is_no_longer_proposed(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """« Regrouper ces 5 séries » une fois : la proposition disparaît, et un second clic ne fait pas
-    une seconde sélection du même groupe."""
+    """Gathering the five once: the offer is gone, and a second click makes no other selection."""
     with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
         group = _groups(api)[0]
         ids = [member["work_id"] for member in group["series"]]
@@ -121,7 +120,7 @@ def test_a_group_that_became_a_selection_is_no_longer_proposed(
 def test_a_group_larger_than_a_selection_is_not_proposed(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """Une sélection tient vingt Œuvres : un groupe plus large n'est pas proposé tronqué."""
+    """Une sélection tient vingt Œuvres : une série sœur plus large n'est pas proposée tronquée."""
     many = tuple(f"Rascal Does Not Dream of Volume {number:02d}" for number in range(25))
 
     def seed_many(env: Any, series: Any) -> None:

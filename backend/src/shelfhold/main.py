@@ -281,6 +281,8 @@ LOGGED_SETTINGS: dict[str, str] = {
     "stream_max_per_profile": "stream_max_per_profile",
     "adopt_probe_workers": "adopt_probe_workers",
     "comicvine_enabled": "comicvine_enabled",  # a switch
+    # L93: the providers the background enrichment may ask, by name (never a secret)
+    "metadata_providers": "metadata_providers",
     "googlebooks_daily_budget": "googlebooks_daily_budget",  # a number, no secret
     "cache_thumbnails_quota_mib": "cache_thumbnails_quota_mib",
     "cache_thumbnails_retention_days": "cache_thumbnails_retention_days",
