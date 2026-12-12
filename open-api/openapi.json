@@ -12996,10 +12996,6 @@
             "title": "Edit Field",
             "type": "boolean"
           },
-          "enrich": {
-            "title": "Enrich",
-            "type": "boolean"
-          },
           "prefer_team": {
             "title": "Prefer Team",
             "type": "boolean"
@@ -13019,7 +13015,6 @@
         },
         "required": [
           "check",
-          "enrich",
           "reorder",
           "acknowledge_gap",
           "set_upstream_status",
@@ -34541,7 +34536,7 @@
     },
     "/api/v1/selections/suggestions": {
       "get": {
-        "description": "The sibling groups of this reader's library (L93): what one selection could gather.\nNothing is created, and no Work is merged (EF-BIB-004).",
+        "description": "The sibling groups of this reader's library (L93): what one selection could gather.\nNothing is created, and no Work is merged (EF-BIB-004). A group already gathered in one of\nher selections is not offered again.",
         "operationId": "suggestions",
         "responses": {
           "200": {

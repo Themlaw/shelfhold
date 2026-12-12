@@ -102,6 +102,37 @@ def test_grouping_creates_a_selection_and_merges_nothing(
 
 
 @pytest.mark.req("EF-BIB-017")
+def test_a_group_that_became_a_selection_is_no_longer_proposed(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
+) -> None:
+    """« Regrouper ces 5 séries » une fois : la proposition disparaît, et un second clic ne fait pas
+    une seconde sélection du même groupe."""
+    with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
+        group = _groups(api)[0]
+        ids = [member["work_id"] for member in group["series"]]
+        made = api.api.post(
+            "/api/v1/selections", json={"name": group["label"], "query": {"work": ids}}
+        )
+        assert made.status_code == 201, made.text
+        assert _groups(api) == []  # déjà réuni : plus de proposition
+
+
+@pytest.mark.req("EF-BIB-017")
+def test_a_group_larger_than_a_selection_is_not_proposed(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
+) -> None:
+    """Une sélection tient vingt Œuvres : un groupe plus large n'est pas proposé tronqué."""
+    many = tuple(f"Rascal Does Not Dream of Volume {number:02d}" for number in range(25))
+
+    def seed_many(env: Any, series: Any) -> None:
+        for title in many:
+            env.new_series(title=title)
+
+    with live(monkeypatch, settings, tmp_path, chapters=(), seed=seed_many) as api:
+        assert _groups(api) == []
+
+
+@pytest.mark.req("EF-BIB-017")
 def test_a_selection_of_works_is_a_closed_list() -> None:
     """Le critère est une liste de ULID d'Œuvres : rien d'autre n'est accepté, et pas plus de
     vingt."""

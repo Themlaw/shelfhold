@@ -106,41 +106,46 @@ TITLE_OPTIONAL = frozenset({"bnf", "hardcover", "googlebooks"})  # a title when 
 # enriches the Edition answers instead.
 FALLBACKS: dict[str, tuple[str, ...]] = {"googlebooks": ("openlibrary", "bnf")}
 
-# L93 (EF-BIB-013): the enrichment of a new Edition is a background job, once per Edition, bounded
-# per cycle so that discovering a whole library does not spend the day of every provider at once.
+# L93 (EF-BIB-013): the enrichment of a new Edition is a background job, once per Edition. Every
+# new Edition is handed over: the `backfill` class and the budget of each provider bound the rate,
+# not a cap here (a library discovered in one cycle would otherwise be left half enriched).
 ENRICH_JOB_KIND = "metadata.enrich"
-MAX_ENRICH_PER_CYCLE = 12
 # Providers by genre, by title: a manga is looked up on AniList, then MangaUpdates if AniList has
 # nothing (a provider that cannot answer the rest of its day leaves the next one to answer).
 MANGA_PROVIDERS: tuple[str, ...] = ("anilist", "mangaupdates")
 OTHER_PROVIDERS: tuple[str, ...] = ("openlibrary",)
+# the genres a manga provider answers for: a Work the cycle creates is always `manga`, and a
+# webtoon, a manhwa or a manhua is the same shelf, reached by the same lookup
+MANGA_KINDS = frozenset({"manga", "manhwa", "manhua", "webtoon"})
 
 
 def enrich_providers(kind: str) -> tuple[str, ...]:
     """The providers that answer for a Work of this genre (EF-BIB-013)."""
-    return MANGA_PROVIDERS if kind == "manga" else OTHER_PROVIDERS
+    return MANGA_PROVIDERS if kind in MANGA_KINDS else OTHER_PROVIDERS
+
+
+def _queued(created: Any) -> bool:
+    """Whether the queue added the job: a queue that answers nothing took it all the same."""
+    return bool(getattr(created, "created", True))
 
 
 class EnrichQueue:
-    """The enrichment of the Editions a cycle just made: one background job each, at most
-    `MAX_ENRICH_PER_CYCLE` per cycle. The dedupe key of the job is the Edition, so a second pass
-    over the same Editions finds the same jobs and queues nothing."""
+    """The enrichment of the Editions a cycle just made: one background job each. The dedupe key of
+    the job is the Edition, so a second pass over the same Editions finds the same jobs and queues
+    nothing."""
 
-    def __init__(self, pools: JobPools, *, limit: int = MAX_ENRICH_PER_CYCLE) -> None:
+    def __init__(self, pools: JobPools) -> None:
         self._pools = pools
-        self._limit = limit
 
     def queue(self, editions: Iterable[str]) -> int:
         """How many jobs this call added to the queue."""
         queued = 0
         for edition_id in editions:
-            if queued >= self._limit:
-                break  # the rest waits for the next cycle
             created = self._pools.submit(
                 ENRICH_JOB_KIND, dedupe_key=f"{ENRICH_JOB_KIND}:{edition_id}",
                 priority_class="backfill",
             )  # fmt: skip
-            queued += int(created.created)
+            queued += int(_queued(created))
         return queued
 
 
@@ -152,7 +157,8 @@ def register_enrich_job(pools: JobPools, comp: Composition) -> None:
         if not edition_id:
             raise JobFailedError("metadata.enrich") from None
         report = MetaOps(comp).auto_enrich(edition_id)
-        context.record(**report)
+        # `outcome` is the job's own: the counters say what the providers said, under another name
+        context.record(result=report["outcome"], provider=report["provider"], tried=report["tried"])
 
     pools.register(ENRICH_JOB_KIND, pool="io", handler=handle)
 
@@ -263,7 +269,7 @@ class MetaOps:
             ENRICH_JOB_KIND, dedupe_key=f"{ENRICH_JOB_KIND}:{edition_id}",
             priority_class="backfill",
         )  # fmt: skip
-        return {"queued": bool(created.created), "message": t("ops.meta_enrich_queued")}
+        return {"queued": _queued(created), "message": t("ops.meta_enrich_queued")}
 
     def auto_enrich(self, edition_id: str) -> dict[str, Any]:
         """The enrichment of an Edition nobody asked for: the providers of its genre, by its title.

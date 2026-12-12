@@ -15,15 +15,18 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 from shelfhold_sdk.metadata import FieldProposal, Provenance
-from shelfhold_sdk.refs import ImageRequest
+from shelfhold_sdk.refs import ImageRequest, SeriesRef
 
 from shelfhold.acquisition.application.series_cover import cover_from_source
 from shelfhold.catalog.application.fields import propose_fields, read_field
 from shelfhold.catalog.domain.provenance import FieldKey
 from shelfhold.infrastructure.db import write_transaction
+from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.imaging import ImageKind, caps_for
+from shelfhold.infrastructure.schema import acquisition
 from tests.follow_env import BASE_URL, follow_bench
 from tests.import_corpus import png
+from tests.integration.test_schema_catalog import add_edition, add_work
 
 COVER_ROWS = (
     "SELECT entity_id, provider, provenance, value, locked FROM metadata_field "
@@ -86,6 +89,112 @@ def test_a_cover_the_host_cannot_have_is_no_cover(tmp_path: Path) -> None:
     assert asyncio.run(garbage(_request())) is None
     posted = ImageRequest(url=f"{BASE_URL}/api/v1/manga/1/thumbnail", method="POST")
     assert asyncio.run(cover_from_source(_Guarded(png(1)), data_dir=tmp_path)(posted)) is None
+
+
+@pytest.mark.req("EF-SRC-035")
+def test_a_refused_credential_is_no_cover_and_never_a_failed_cycle(tmp_path: Path) -> None:
+    """La pose de l'identifiant peut refuser (origine, session expirée) : pas de couverture, et la
+    découverte continue."""
+    from shelfhold.infrastructure.fetcher.errors import InvalidFetchUrl
+
+    def authorize(url: str, headers: dict[str, str]) -> tuple[str, dict[str, str]]:
+        raise InvalidFetchUrl("the credential is only sent to the declared service origin")
+
+    guarded = _Guarded(png(4))
+    fetch = cover_from_source(guarded, data_dir=tmp_path, authorize=authorize)
+    assert asyncio.run(fetch(_request())) is None
+    assert guarded.calls == []  # rien n'est parti
+
+
+@pytest.mark.req("EF-BIB-020")
+def test_the_cover_of_a_lost_race_is_erased(tmp_path: Path) -> None:
+    """La création perd la course (un autre cycle a créé la série) : l'image téléchargée pour rien
+    ne reste pas dans `/data`."""
+    fetch = cover_from_source(_Guarded(png(5)), data_dir=tmp_path)
+    request = _request()
+    reference = asyncio.run(fetch(request))
+    assert reference is not None and (tmp_path / reference).is_file()
+    fetch.discard(reference)  # type: ignore[attr-defined]
+    assert not (tmp_path / reference).exists()
+    fetch.discard("covers/../../etc/passwd")  # une référence qui n'est pas de ce magasin
+
+
+def _lost_race(bench: Any, covers: Any, *, cover_in_the_way: str | None = None) -> None:
+    """Run a cycle whose creation always loses the race: another cycle creates the series between
+    the listing of its Units and its creation, with `cover_in_the_way` for the cover it holds."""
+    discovery = bench.new_cycle(covers=covers)._discovery  # the cycle's own wiring, its gates
+    now = datetime(2026, 11, 6, 9, 0, tzinfo=UTC)
+
+    async def list_units(ref: Any) -> list[Any]:
+        with write_transaction(bench.lib.engine) as connection:
+            work_id = add_work(connection)
+            edition_id = add_edition(connection, work_id)
+            if cover_in_the_way is not None:
+                propose_fields(
+                    connection, {"edition": edition_id},
+                    [FieldProposal(
+                        entity_type="edition", field="cover", value=cover_in_the_way,
+                        confidence=0.5,
+                        provenance=Provenance(provider="suwayomi", fetched_at=now),
+                    )],
+                    now=now, origin="source",
+                )  # fmt: skip
+            item_id = new_ulid()
+            connection.execute(
+                sa.insert(acquisition.source_item).values(
+                    id=item_id, plugin_id="suwayomi", source_key=ref.source_key,
+                    remote_id=ref.remote_id,
+                )
+            )  # fmt: skip
+            connection.execute(
+                sa.insert(acquisition.source_binding).values(
+                    id=new_ulid(), work_id=work_id, edition_id=edition_id,
+                    source_item_id=item_id, priority=1, active=True,
+                )
+            )  # fmt: skip
+        return []
+
+    async def sub_sources() -> list[Any]:
+        return []
+
+    library = [
+        SeriesRef(source_key="suwayomi:7001", remote_id="/series-alpha", title="Series Alpha",
+                  cover=ImageRequest(url=f"{BASE_URL}/api/v1/manga/101/thumbnail")),
+    ]  # fmt: skip
+    found = asyncio.run(discovery.run(library, list_units, sub_sources))
+    assert found.created == 0
+
+
+@pytest.mark.req("EF-BIB-020")
+def test_a_discovery_that_loses_the_race_erases_the_cover_it_took() -> None:
+    """Le cycle qui découvre efface la vignette des séries qu'un autre cycle vient de créer."""
+    erased: list[str] = []
+
+    async def covers(_request: ImageRequest) -> str | None:
+        return "covers/" + "e" * 64 + ".webp"
+
+    covers.discard = erased.append  # type: ignore[attr-defined]
+
+    with follow_bench(seeded=False, adult_shelf=True) as bench:
+        _lost_race(bench, covers)
+    assert erased == ["covers/" + "e" * 64 + ".webp"]
+
+
+@pytest.mark.req("EF-BIB-020")
+def test_a_cover_the_winner_also_took_is_not_erased() -> None:
+    """Le magasin est adressé par le contenu : deux séries de la même image partagent le même
+    fichier, donc une couverture qu'une Édition porte déjà n'est jamais effacée."""
+    erased: list[str] = []
+    reference = "covers/" + "f" * 64 + ".webp"
+
+    async def covers(_request: ImageRequest) -> str | None:
+        return reference
+
+    covers.discard = erased.append  # type: ignore[attr-defined]
+
+    with follow_bench(seeded=False, adult_shelf=True) as bench:
+        _lost_race(bench, covers, cover_in_the_way=reference)
+    assert erased == []  # l'autre série la porte : elle reste
 
 
 @pytest.mark.req("EF-SRC-035")

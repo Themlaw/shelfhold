@@ -81,7 +81,6 @@ class SheetAttachOut(BaseModel):
 
 class SheetCanOut(BaseModel):
     check: bool
-    enrich: bool  # « Compléter les infos » : the providers of the genre, in the background (L93)
     reorder: bool
     acknowledge_gap: bool
     set_upstream_status: bool

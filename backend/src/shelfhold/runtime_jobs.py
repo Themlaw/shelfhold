@@ -556,8 +556,9 @@ def follow_handler(comp: Composition, pools: JobPools) -> Callable[[JobContext],
                     report = asyncio.run(once())
                     context.record(**{f"{prefix}{k}": v for k, v in report.counters().items()})
                     arrived.append(report.fetched)
-                    if report.new_editions:  # L93: the enrichment of a new Edition, in the queue
-                        EnrichQueue(pools).queue(report.new_editions)
+                    new_editions = getattr(report, "new_editions", ())  # L93: a report may not
+                    if new_editions:  # say (a service walked by hand): the enrichment waits
+                        EnrichQueue(pools).queue(new_editions)
                     if report.counters().get("created"):  # EF-BIB-004: a title may repeat
                         suggest_on_arrival(comp)
         except (NoLibraryError, KeyringUnavailableError) as error:

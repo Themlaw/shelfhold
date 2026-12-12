@@ -3176,7 +3176,7 @@
   "ui.notice.series_arrived_title": "{count, plural, one {# series arrived} other {# series arrived}}",
   "ui.notice.series_arrived_body": "Open the activity screen to see what arrived.",
   "selections.suggestions_title": "Sibling series",
-  "selections.suggestions_lede": "These titles share a long prefix. Group them in one selection: the series stay distinct.",
+  "selections.suggestions_lede": "These titles begin with the same long prefix. Group them in one selection: the series stay distinct.",
   "selections.suggest": "Group these {count} series",
   "selections.suggested": "Selection created."
 }

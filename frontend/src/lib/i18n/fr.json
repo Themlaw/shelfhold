@@ -3176,7 +3176,7 @@
   "ui.notice.series_arrived_title": "{count, plural, one {# série est arrivée} other {# séries sont arrivées}}",
   "ui.notice.series_arrived_body": "Ouvrez l’écran d’activité pour voir ce qui est arrivé.",
   "selections.suggestions_title": "Séries sœurs",
-  "selections.suggestions_lede": "Ces titres partagent un long préfixe. Regroupez-les en une sélection : les séries restent distinctes.",
+  "selections.suggestions_lede": "Ces titres commencent par le même long préfixe. Regroupez-les en une sélection : les séries restent distinctes.",
   "selections.suggest": "Regrouper ces {count} séries",
   "selections.suggested": "Sélection créée."
 }

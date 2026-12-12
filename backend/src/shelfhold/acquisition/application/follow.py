@@ -342,6 +342,7 @@ class FollowCycle:
             engine, clock, self._plugin_id, tombstones, self._emit,
             translation_nature=getattr(service.manifest, "translation_nature", "unknown"),
             covers=covers,  # EF-BIB-020: the thumbnail of a discovered series becomes its cover
+            discard=getattr(covers, "discard", None),  # a cover a racing cycle made useless
         )  # fmt: skip
         self._receive_files = receive
         self._keep_range = keep_range  # the host store of a ranged file (EF-SRC-032)

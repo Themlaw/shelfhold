@@ -3289,6 +3289,8 @@
   "manga",
   "mangas",
   "mangaupdates",
+  "manhua",
+  "manhwa",
   "manifest",
   "manifest-src",
   "manifest.json",
@@ -4750,7 +4752,9 @@
    "work_busy",
    "writes_paused"
   ],
-  "result": [],
+  "result": [
+   "outcome"
+  ],
   "retention": [],
   "state": [
    "record_state",

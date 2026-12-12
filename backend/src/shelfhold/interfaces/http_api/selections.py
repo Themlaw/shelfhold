@@ -152,9 +152,17 @@ def build_selections_router(
     @router.get("/suggestions", response_model=SuggestionsOut)
     def suggestions(principal: reader) -> SuggestionsOut:
         """The sibling groups of this reader's library (L93): what one selection could gather.
-        Nothing is created, and no Work is merged (EF-BIB-004)."""
+        Nothing is created, and no Work is merged (EF-BIB-004). A group already gathered in one of
+        her selections is not offered again."""
+        gathered = [
+            frozenset(record.query.work)
+            for record in selections().list_for(viewer_of(principal))
+            if record.query is not None and record.query.work
+        ]
         with get_engine().connect() as connection:
-            groups = work_sibling_groups(connection, reader_scope(connection, principal.user_id))
+            groups = work_sibling_groups(
+                connection, reader_scope(connection, principal.user_id), gathered=gathered
+            )
         return SuggestionsOut(
             groups=[
                 SuggestionOut(

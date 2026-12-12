@@ -7,6 +7,7 @@ hundred thousand books is not scanned to propose a selection. The rule itself is
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import sqlalchemy as sa
@@ -34,8 +35,17 @@ class SiblingGroup:
     members: tuple[SiblingMember, ...]
 
 
-def work_sibling_groups(connection: Connection, scope: ReaderScope) -> list[SiblingGroup]:
-    """The groups of Works of this reader's library that share a long prefix."""
+def work_sibling_groups(
+    connection: Connection,
+    scope: ReaderScope,
+    *,
+    gathered: Sequence[frozenset[str]] = (),
+) -> list[SiblingGroup]:
+    """The groups of Works of this reader's library that share a long prefix.
+
+    A group is offered once: `gathered` holds the Works the reader already gathered in one of her
+    selections, and a group none of whose members would be new is not offered again. A group larger
+    than a selection holds is not offered either — it is never truncated into a smaller one."""
     work = catalog.work
     rows = connection.execute(
         sa.select(work.c.id, work.c.title)
@@ -45,10 +55,8 @@ def work_sibling_groups(connection: Connection, scope: ReaderScope) -> list[Sibl
     ).all()
     entries = [(str(row.id), str(row.title)) for row in rows]
     return [
-        SiblingGroup(
-            label,
-            tuple(SiblingMember(work_id, title) for work_id, title in members[:MAX_VALUES]),
-        )
+        SiblingGroup(label, tuple(SiblingMember(work_id, title) for work_id, title in members))
         for label, members in sibling_groups(entries)
-        if len(members) >= MIN_GROUP
+        if MIN_GROUP <= len(members) <= MAX_VALUES
+        and not any({work_id for work_id, _title in members} <= already for already in gathered)
     ]

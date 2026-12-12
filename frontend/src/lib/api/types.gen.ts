@@ -7758,10 +7758,6 @@ export type SheetCanOut = {
      */
     edit_field: boolean;
     /**
-     * Enrich
-     */
-    enrich: boolean;
-    /**
      * Prefer Team
      */
     prefer_team: boolean;

@@ -73,19 +73,19 @@
   let facets = true;
   let themeLayout = $state<Layout>('grid');
   let ticket = 0;
+  let loadedFor = ''; // the list the Works shown belong to (its filters, order and check)
   let shelvesEl = $state<HTMLDivElement | null>(null);
   let columns = $state(DEFAULT_COLUMNS); // the columns the grid really draws, read from it
 
   const layout = $derived<Layout>(view.layout ?? themeLayout);
   const block = $derived(Math.max(1, columns) * ROWS_PER_BLOCK);
-  const limit = $derived(Math.min(block * Math.max(1, view.page), MAX_LIMIT));
   const filtered = $derived(view.q !== '' || view.series !== '' || view.shelf !== '' || view.check);
   const admin = $derived(meRole === 'admin');
   // the titles to check are corrected on the administration sheet (the rename of the title is there)
   const checking = $derived(view.check && admin);
   const from = 1; // the list is shown from its first Work: « Afficher plus » appends
   const to = $derived(works.length);
-  const more = $derived(works.length < total && works.length < MAX_LIMIT);
+  const more = $derived(works.length < total);
   const seriesName = $derived(series.find((s) => s.id === view.series)?.title ?? '');
   const shelfName = $derived(shelfChoices?.find((s) => s.id === view.shelf)?.name ?? '');
   const sortOptions = $derived([
@@ -117,33 +117,50 @@
     return `${page.url.pathname}${query ? `?${query}` : ''}`;
   }
 
+  /** What the list is made of, but its length: the Works already shown stay when a page is added,
+   * and a filter, an order or the titles to check start again from nothing. */
+  const signature = (v: View): string =>
+    [v.q, v.series, v.shelf, v.sort, v.check].join('\u0000');
+
   async function load(): Promise<void> {
     const mine = ++ticket;
-    const { data, error } = await listWorks({
-      query: {
-        limit: limit,
-        offset: 0, // the prefix, not a page: the grid keeps the Works it already shows
-        sort: view.sort,
-        ...(view.q ? { q: view.q } : {}),
-        ...(view.series ? { series_id: view.series } : {}),
-        ...(view.shelf ? { shelf_id: view.shelf } : {}),
-        ...(checking ? { check: 'titles' as const } : {}),
-        ...(facets ? { facets: true } : {})
-      }
-    });
-    if (mine !== ticket) return; // a newer view was asked for meanwhile
+    const target = block * Math.max(1, view.page);
+    const asked = signature(view);
+    // the grid keeps what it shows: only the missing whole rows are asked for
+    let items = loadedFor === asked && works.length > 0 && works.length <= target ? works : [];
+    let wantFacets = facets && items.length === 0;
     loaded = true;
-    if (error !== undefined || !data) {
-      problem = problemView(error);
-      blocked = blockKind(error);
-      return;
+    while (items.length < target) {
+      const want = Math.min(block, target - items.length, MAX_LIMIT);
+      const { data, error } = await listWorks({
+        query: {
+          limit: want,
+          offset: items.length, // the prefix, not a page: the grid appends, it never reorders
+          sort: view.sort,
+          ...(view.q ? { q: view.q } : {}),
+          ...(view.series ? { series_id: view.series } : {}),
+          ...(view.shelf ? { shelf_id: view.shelf } : {}),
+          ...(checking ? { check: 'titles' as const } : {}),
+          ...(wantFacets ? { facets: true } : {})
+        }
+      });
+      if (mine !== ticket) return; // a newer view was asked for meanwhile
+      if (error !== undefined || !data) {
+        problem = problemView(error);
+        blocked = blockKind(error);
+        return;
+      }
+      problem = null;
+      blocked = null;
+      items = [...items, ...data.items];
+      total = data.total;
+      if (data.series) series = data.series;
+      wantFacets = false;
+      facets = false;
+      if (data.items.length < want) break; // the list is shorter than asked for: nothing more
     }
-    problem = null;
-    blocked = null;
-    works = data.items;
-    total = data.total;
-    if (data.series) series = data.series;
-    facets = false;
+    works = items;
+    loadedFor = asked;
   }
 
   /** Change the view: a new filter, order or layout starts again at the first page. */
@@ -211,6 +228,18 @@
       columns = drawn;
       await load();
     }
+  });
+
+  // a window that changed width draws other columns, hence another block: measured again
+  onMount(() => {
+    const onResize = (): void => {
+      const drawn = measure();
+      if (drawn === columns) return;
+      columns = drawn;
+      void load();
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   });
 </script>
 

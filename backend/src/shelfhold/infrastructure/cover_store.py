@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import re
 from pathlib import Path
 
 from shelfhold.infrastructure.secrets.atomic import write_private
 
 __all__ = ["CoverStore"]
+
+# what `put` writes, and nothing else: a reference comes back from the store, never from a service
+_WRITTEN = re.compile(r"^covers/([0-9a-f]{64}\.webp)$")
 
 
 class CoverStore:
@@ -27,3 +31,16 @@ class CoverStore:
         with contextlib.suppress(FileExistsError):
             write_private(self._folder / name, data, overwrite=False)
         return f"covers/{name}"
+
+    def discard(self, reference: str) -> bool:
+        """Erase a cover this store wrote (`False` for a name it never writes, or one already gone).
+
+        The store is content-addressed: two series with the same picture share one file, so the
+        caller only discards a cover it knows nothing else references."""
+        match = _WRITTEN.match(reference)
+        if match is None:
+            return False
+        with contextlib.suppress(FileNotFoundError):
+            (self._folder / match.group(1)).unlink()
+            return True
+        return False

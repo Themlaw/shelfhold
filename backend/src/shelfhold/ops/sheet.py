@@ -110,7 +110,6 @@ class SheetOps:
             "progress": asdict(mine[edition_id]) if edition_id in mine else None,
             "can": {
                 "check": follow is not None and not paused and bool(active),
-                "enrich": True,  # L93: « Compléter les infos », the same as `meta enrich`
                 "reorder": len(active) > 1,
                 "acknowledge_gap": bool(gaps),
                 "set_upstream_status": True,

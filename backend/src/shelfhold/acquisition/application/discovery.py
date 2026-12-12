@@ -68,6 +68,8 @@ TITLE_MAX = 200
 Emit = Callable[[sa.Connection, str, dict[str, object]], None]
 ListUnits = Callable[[SeriesRef], Awaitable[list[UnitInfo]]]
 SubSources = Callable[[], Awaitable[list[SubSource]]]
+# erases a cover the worker wrote for a series that another cycle created instead
+Discard = Callable[[str], None]
 
 
 BOUND_PREFIX = "b:"  # keys of the `tombstoned` notices of series that already have a binding
@@ -186,6 +188,7 @@ class SeriesDiscovery:
         emit: Emit,
         translation_nature: str = "unknown",
         covers: CoverFetch | None = None,
+        discard: Discard | None = None,
     ) -> None:
         self._engine = engine
         self._nature = translation_nature
@@ -194,6 +197,7 @@ class SeriesDiscovery:
         self._tombstones = tombstones
         self._emit = emit
         self._covers = covers  # EF-BIB-020: the thumbnail of a series, kept as its cover
+        self._discard = discard  # the cover of a series another cycle created first
         self._notices = Notices(clock)
 
     async def run(
@@ -291,7 +295,24 @@ class SeriesDiscovery:
                 found.created_unknown_language += int(lang is None)
                 found.editions.append(edition_id)
                 found.units[binding_id] = units
+            elif cover is not None and self._discard is not None:
+                # another cycle created the series: the image fetched for nothing leaves `/data`
+                if not self._cover_held(cover):
+                    self._discard(cover)
         return found
+
+    def _cover_held(self, cover: str) -> bool:
+        """Whether an Edition already carries this cover: the store is content-addressed, so two
+        series with the same picture share one file, and erasing it would blank the other one."""
+        t = catalog.metadata_field.c
+        with self._engine.connect() as connection:
+            return bool(
+                connection.execute(
+                    sa.select(sa.func.count())
+                    .select_from(catalog.metadata_field)
+                    .where(t.field == COVER_FIELD, t.value.contains(f'"{cover}"'))
+                ).scalar_one()
+            )
 
     async def _cover(self, ref: SeriesRef) -> str | None:
         """The reference of the cover the worker made from the service's thumbnail, or None: a
