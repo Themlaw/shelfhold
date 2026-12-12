@@ -108,6 +108,12 @@ CLOSED_SITES: Mapping[str, frozenset[str]] = MappingProxyType(
                 "shelfhold/plugin_host/index/staging.py::discard_staged_wheel",
                 # the probe folder the write check made itself (EF-UX-002)
                 f"{_FSOPS}/probe.py::_remove_probe_dir",
+                # L93 (EF-BIB-020): the cover the store wrote itself under /data/covers, erased
+                # when the series it was fetched for was created by another cycle in between. It
+                # is the file `CoverStore.put` made a moment earlier, at the content-addressed
+                # name of the worker's bytes; no Edition that exists carries it (the caller checks
+                # it first), and no library path is reachable from it.
+                "shelfhold/infrastructure/cover_store.py::CoverStore.discard",
             }
         ),
         # Database rows only, no file: the open tickets of the old installation go back to

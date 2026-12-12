@@ -30,6 +30,7 @@ from shelfhold.catalog.public import (
     SelectionTooSlowError,
     SelectionViewer,
     parse_query,
+    work_sibling_groups,
 )
 from shelfhold.catalog.public import dump_selection_query as dump_query
 from shelfhold.identity.public import Principal, reader_scope
@@ -52,6 +53,7 @@ class QueryIn(BaseModel):
     kind: Values | None = None
     shelf: Values | None = None
     lang: Values | None = None
+    work: Values | None = None  # L93: the Works of a group of sibling series, by identifier
     added_within_days: StrictInt | None = None
 
 
@@ -86,6 +88,20 @@ class SelectionOut(BaseModel):
 
 class SelectionsOut(BaseModel):
     items: list[SelectionOut]
+
+
+class SiblingMemberOut(BaseModel):
+    work_id: str
+    title: str
+
+
+class SiblingGroupOut(BaseModel):
+    label: str  # the prefix the titles share, as the first of them spells it
+    series: list[SiblingMemberOut]
+
+
+class SiblingGroupsOut(BaseModel):
+    groups: list[SiblingGroupOut]  # « Regrouper ces N séries » : a proposal, never applied
 
 
 class SelectionWorkOut(BaseModel):
@@ -132,6 +148,33 @@ def build_selections_router(
     def viewer_of(principal: Principal) -> SelectionViewer:
         with get_engine().connect() as connection:
             return SelectionViewer(principal.user_id, reader_scope(connection, principal.user_id))
+
+    @router.get("/suggestions", response_model=SiblingGroupsOut)
+    def suggestions(principal: reader) -> SiblingGroupsOut:
+        """The sibling groups of this reader's library (L93): what one selection could gather.
+        Nothing is created, and no Work is merged (EF-BIB-004). A group already gathered in one of
+        her selections is not offered again."""
+        gathered = [
+            frozenset(record.query.work)
+            for record in selections().list_for(viewer_of(principal))
+            if record.query is not None and record.query.work
+        ]
+        with get_engine().connect() as connection:
+            groups = work_sibling_groups(
+                connection, reader_scope(connection, principal.user_id), gathered=gathered
+            )
+        return SiblingGroupsOut(
+            groups=[
+                SiblingGroupOut(
+                    label=group.label,
+                    series=[
+                        SiblingMemberOut(work_id=member.work_id, title=member.title)
+                        for member in group.members
+                    ],
+                )
+                for group in groups
+            ]
+        )
 
     @router.get("", response_model=SelectionsOut)
     def list_selections(principal: reader) -> SelectionsOut:

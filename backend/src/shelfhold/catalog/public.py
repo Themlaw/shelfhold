@@ -254,6 +254,11 @@ from shelfhold.catalog.application.separate import (
 )
 from shelfhold.catalog.application.series import SeriesAlreadyAttachedError
 from shelfhold.catalog.application.service import CatalogService
+from shelfhold.catalog.application.siblings import (
+    SiblingGroup,
+    SiblingMember,
+    work_sibling_groups,
+)
 from shelfhold.catalog.application.tombstone_screen import (
     MergedPlace,
     TombstoneScreen,
@@ -649,6 +654,8 @@ __all__ = [
     "Separated",
     "SeparationBlockedError",
     "SeriesAlreadyAttachedError",
+    "SiblingGroup",
+    "SiblingMember",
     "StaleMergePlanError",
     "StoredExternalId",
     "SupportAuthor",
@@ -795,4 +802,5 @@ __all__ = [
     "visible_works_clause",
     "window",
     "work_need",
+    "work_sibling_groups",
 ]

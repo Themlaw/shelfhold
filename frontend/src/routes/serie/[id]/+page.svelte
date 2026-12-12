@@ -167,6 +167,24 @@
     reauthMethods = null;
   }
 
+  /** « Compléter les infos » (L93): the same enrichment as `shelfhold meta enrich`, run in the
+   * background — the providers answer over the network, so the screen only says it was asked. */
+  async function enrich(): Promise<void> {
+    const answer = await fetch(`/api/v1/editions/${editionId}/enrich`, {
+      method: 'POST',
+      headers: headers(),
+      credentials: 'same-origin'
+    });
+    const body: unknown = await answer.json().catch(() => null);
+    if (!answer.ok) {
+      actionProblem = problemView(body);
+      return;
+    }
+    actionProblem = null;
+    const said = body !== null && typeof body === 'object' ? (body as { message?: unknown }).message : null;
+    message = typeof said === 'string' && said.trim() ? said : t('sheet.enrich_queued');
+  }
+
   async function checkNow(): Promise<void> {
     const { data, error } = await followCheck({
       headers: headers(),
@@ -378,6 +396,10 @@
           <ReadButton unitId={sheet.first_unit_id} progress={sheet.progress} bind:scope={readScope} />
           {#if sheet.can.check}
             <Button variant="secondary" size="lg" onclick={checkNow}>{t('sheet.check')}</Button>
+          {/if}
+          {#if canExports}
+            <!-- « Compléter les infos » is the administrator's act, like the exports (L93) -->
+            <Button variant="secondary" size="lg" onclick={enrich}>{t('sheet.enrich')}</Button>
           {/if}
         </div>
         {#if sheet.progress?.percent != null}

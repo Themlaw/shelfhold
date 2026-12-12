@@ -241,27 +241,55 @@ describe('Library screen', () => {
   });
 
   // req: EF-BIB-020
-  it('pages the list: a counter, then the next page asks for the next slice', async () => {
+  it('appends a whole block per "show more", up to the last book of the list', async () => {
     const user = userEvent.setup();
+    const ALL = 450;
     server.use(
       me('member'),
       shelves(null),
-      works((url) => ({
-        items: Array.from({ length: 24 }, (_, i) => work(i + 1 + Number(url.searchParams.get('offset') ?? 0))),
-        total: 60,
-        series: [],
-        since: 's',
-        removed: []
-      }))
+      works((url) => {
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        const limit = Number(url.searchParams.get('limit') ?? 0);
+        return {
+          items: Array.from({ length: Math.max(0, Math.min(limit, ALL - offset)) }, (_, i) =>
+            work(offset + i + 1)
+          ),
+          total: ALL,
+          series: [],
+          since: 's',
+          removed: []
+        };
+      })
     );
     render(Page);
-    expect(await screen.findByText('Livres 1 à 24 sur 60')).toBeInTheDocument();
-    expect(seen[0]?.searchParams.get('limit')).toBe('24');
-    await user.click(screen.getByRole('button', { name: 'Page suivante' }));
-    expect(await screen.findByText('Livres 25 à 48 sur 60')).toBeInTheDocument();
-    expect(seen.at(-1)?.searchParams.get('offset')).toBe('24');
+    expect(await screen.findByText('Livres 1 à 27 sur 450')).toBeInTheDocument();
+    // the first screen is whole rows of the nine columns the grid falls back to, and no more
+    expect(seen[0]?.searchParams.get('limit')).toBe('27');
+    expect(seen[0]?.searchParams.get('offset')).toBe('0');
+
+    await user.click(screen.getByRole('button', { name: 'Afficher plus de livres' }));
+    expect(await screen.findByText('Livres 1 à 54 sur 450')).toBeInTheDocument();
+    // what is shown stays: only the missing block is asked for, from where the grid stops
+    expect(seen.at(-1)?.searchParams.get('offset')).toBe('27');
+    expect(seen.at(-1)?.searchParams.get('limit')).toBe('27');
     expect(goto).toHaveBeenLastCalledWith(expect.stringMatching(/\?page=2$/), expect.anything());
-  });
+
+    for (let click = 2; click < 17; click += 1) {
+      await user.click(screen.getByRole('button', { name: 'Afficher plus de livres' }));
+      await waitFor(() => expect(seen.at(-1)?.searchParams.get('offset')).toBe(String(click * 27)));
+    }
+    // the four hundred and fiftieth book is reached, and the list says there is nothing after it
+    expect((await screen.findAllByText('Titre 450', undefined, { timeout: 20000 })).length).toBeGreaterThan(0);
+    expect(screen.getByText('Livres 1 à 450 sur 450')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Afficher plus de livres' })).toBeNull();
+    // every slice is whole rows and follows the previous one: no cap, no half row, no hole
+    const slices = seen.map((url) => Number(url.searchParams.get('limit')));
+    expect(slices.every((size) => size % 9 === 0)).toBe(true);
+    expect(seen.map((url) => Number(url.searchParams.get('offset')))).toEqual(
+      seen.map((_, i) => i * 27)
+    );
+    // seventeen blocks rendered one after the other: longer than the default five seconds on a CI runner
+  }, 60_000);
 
   // req: EF-SRC-039
   it('searches the list by q after a pause, and says so with the query when nothing matches', async () => {

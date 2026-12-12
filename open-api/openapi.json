@@ -4253,6 +4253,24 @@
         "title": "ElsewhereIn",
         "type": "object"
       },
+      "EnrichOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued",
+          "message"
+        ],
+        "title": "EnrichOut",
+        "type": "object"
+      },
       "EntryOut": {
         "properties": {
           "href": {
@@ -9883,6 +9901,22 @@
               }
             ],
             "title": "Shelf"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work"
           }
         },
         "title": "QueryIn",
@@ -13627,6 +13661,61 @@
           "removed"
         ],
         "title": "ShelvesPageOut",
+        "type": "object"
+      },
+      "SiblingGroupOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SiblingMemberOut"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "series"
+        ],
+        "title": "SiblingGroupOut",
+        "type": "object"
+      },
+      "SiblingGroupsOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SiblingGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "SiblingGroupsOut",
+        "type": "object"
+      },
+      "SiblingMemberOut": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_id": {
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_id",
+          "title"
+        ],
+        "title": "SiblingMemberOut",
         "type": "object"
       },
       "SkipReadUpgradesIn": {
@@ -24385,6 +24474,69 @@
         ]
       }
     },
+    "/api/v1/editions/{edition_id}/enrich": {
+      "post": {
+        "description": "\"Complete the information\" (L93): `shelfhold meta enrich` from the sheet, run in the\nbackground because the providers answer over the network.",
+        "operationId": "enrich_edition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "title": "Edition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrichOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Enrich Edition",
+        "tags": [
+          "series-sheet"
+        ]
+      }
+    },
     "/api/v1/editions/{edition_id}/exports": {
       "get": {
         "operationId": "edition_exports",
@@ -34382,6 +34534,58 @@
         ]
       }
     },
+    "/api/v1/selections/suggestions": {
+      "get": {
+        "description": "The sibling groups of this reader's library (L93): what one selection could gather.\nNothing is created, and no Work is merged (EF-BIB-004). A group already gathered in one of\nher selections is not offered again.",
+        "operationId": "suggestions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiblingGroupsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Suggestions",
+        "tags": [
+          "selections"
+        ]
+      }
+    },
     "/api/v1/selections/{selection_id}": {
       "delete": {
         "operationId": "delete_selection",
@@ -43799,6 +44003,10 @@
     },
     "/api/v1/problems/series.already-attached": {
       "code": "series.already_attached",
+      "status": 409
+    },
+    "/api/v1/problems/series.arrived": {
+      "code": "series.arrived",
       "status": 409
     },
     "/api/v1/problems/series.awaiting-shelf": {

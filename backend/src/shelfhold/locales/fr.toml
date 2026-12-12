@@ -805,6 +805,7 @@ follow_export_unknown_user = "profil inconnu : rien n'est exporté."
 follow_check_recent = "Source interrogée il y a moins d'une heure : demande ignorée, rien n'a été enfilé."
 follow_check_always_on = "Mode « toujours actif » : aucune source n'est interrogée par Shelfhold, le suivi relira seulement ce que le service connaît."
 follow_check_queued = "Vérification demandée : la série sera regardée au prochain passage, au rythme permis par sa source."
+meta_enrich_queued = "Enrichissement demandé : les fournisseurs de métadonnées activés sur cette instance seront interrogés en tâche de fond."
 help_unfollow_confirm = "Confirme le retrait de la bibliothèque du service connecté."
 help_source_search = "Cherche une série ou un livre dans une source (lecture seule)."
 help_source_filters = "Liste les filtres de recherche que la source déclare."
@@ -1691,6 +1692,11 @@ cause = "Le trousseau de clés de cette instance ne contient pas la clé qui a c
 title = "Des séries ne sont plus mises à jour."
 action = "Vérifiez l'état de la source, puis relancez le suivi."
 cause = "La source n'a livré aucun nouveau chapitre ni aucune réponse depuis plus longtemps que la durée prévue."
+
+[errors."series.arrived"]
+title = "Des séries sont arrivées dans la bibliothèque."
+action = "Ouvrez l'écran d'activité pour voir ce qui est arrivé, puis complétez les fiches si besoin."
+cause = "Un cycle de suivi vient de créer une ou plusieurs séries d'un service connecté."
 
 [errors."series.awaiting_shelf"]
 title = "Des séries de la bibliothèque Suwayomi attendent une étagère adulte pour être rangées."

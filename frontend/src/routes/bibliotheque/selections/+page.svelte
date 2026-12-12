@@ -8,7 +8,8 @@
     createSelection,
     deleteSelection,
     listSelections,
-    readSelection
+    readSelection,
+    suggestions as siblingSuggestions
   } from '#lib/api/index.ts';
   import type { SelectionDetailOut, SelectionOut } from '#lib/api/types.gen.ts';
   import CoverGrid, { type CoverItem } from '#lib/components/CoverGrid.svelte';
@@ -129,8 +130,38 @@
     }
   }
 
+  /** A group of sibling series the server proposes (L93): a label and the Works it gathers. */
+  type Sibling = { work_id: string; title: string };
+  type Group = { label: string; series: Sibling[] };
+  let groups = $state<Group[]>([]);
+
+  async function suggest(): Promise<void> {
+    const { data } = await siblingSuggestions();
+    // no proposal is no problem: the screen simply shows none
+    groups = Array.isArray(data?.groups) ? (data.groups as Group[]) : [];
+  }
+
+  /** « Regrouper ces N séries » : one selection on the Works of the group, and no merge of them. */
+  async function group(label: string, series: Sibling[]): Promise<void> {
+    busy = true;
+    actionProblem = null;
+    // the query of a selection is the closed structure of the server: a list of Works, nothing else
+    const query: Record<string, unknown> = { work: series.map((member) => member.work_id) };
+    try {
+      const { error } = await createSelection({ headers: headers(), body: { name: label, query } });
+      if (error !== undefined) actionProblem = problemView(error);
+      else {
+        await load();
+        await suggest(); // the group is a selection now: it is no longer proposed
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
   onMount(() => {
     void load();
+    void suggest();
   });
 </script>
 
@@ -148,6 +179,31 @@
       <Button href="/bibliotheque" variant="ghost" icon="left">{t('selections.back')}</Button>
     </div>
   </div>
+
+  {#if groups.length > 0}
+    <section class="section" aria-labelledby="siblings-title">
+      <div class="section-head">
+        <h2 id="siblings-title">{t('selections.suggestions_title')}</h2>
+      </div>
+      <p class="lede">{t('selections.suggestions_lede')}</p>
+      <ul class="entries" role="list">
+        {#each groups as sibling (sibling.label)}
+          <li class="entry">
+            <div class="entry__name">
+              <span>{sibling.label}</span>
+              <span class="folio">{sibling.series.length}</span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onclick={() => group(sibling.label, sibling.series)}
+            >{t('selections.suggest', { count: sibling.series.length })}</Button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <section class="section" aria-labelledby="mine-title">
     <div class="section-head">

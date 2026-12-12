@@ -547,7 +547,6 @@
   "library.active_filters": "Filtres actifs",
   "library.remove_filter": "Retirer ce filtre",
   "library.range": "Livres {from} à {to} sur {total}",
-  "library.pagination": "Pages de la bibliothèque",
   "library.kind_book": "Livre",
   "library.kind_manga": "Manga",
   "library.kind_webtoon": "Webtoon",
@@ -3170,5 +3169,14 @@
   "readers.test.account": "Compte {account}",
   "readers.test.do": "Tester la connexion",
   "readers.test.ok": "La connexion fonctionne.",
-  "readers.test.version": "Version {version}"
+  "readers.test.version": "Version {version}",
+  "library.show_more": "Afficher plus de livres",
+  "sheet.enrich": "Compléter les infos",
+  "sheet.enrich_queued": "Enrichissement demandé : les fournisseurs activés sur cette instance seront interrogés en tâche de fond.",
+  "ui.notice.series_arrived_title": "{count, plural, one {# série est arrivée} other {# séries sont arrivées}}",
+  "ui.notice.series_arrived_body": "Ouvrez l’écran d’activité pour voir ce qui est arrivé.",
+  "selections.suggestions_title": "Séries sœurs",
+  "selections.suggestions_lede": "Ces titres commencent par le même long préfixe. Regroupez-les en une sélection : les séries restent distinctes.",
+  "selections.suggest": "Regrouper ces {count} séries",
+  "selections.suggested": "Sélection créée."
 }

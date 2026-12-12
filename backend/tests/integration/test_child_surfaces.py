@@ -266,6 +266,7 @@ OPEN = {
     # profile's selection is an absent one (`test_m5_l21_saved_selections.py`)
     "GET /api/v1/selections": "selections",
     "POST /api/v1/selections": "selections",
+    "GET /api/v1/selections/suggestions": "selections",  # L93: the groups of her own library
     "GET /api/v1/selections/{selection_id}": "selections",
     "PUT /api/v1/selections/{selection_id}": "selections",
     "DELETE /api/v1/selections/{selection_id}": "selections",
@@ -341,6 +342,7 @@ CLOSED = (
     "GET /api/v1/editions/{edition_id}/backfill",
     "POST /api/v1/editions/{edition_id}/backfill",
     "POST /api/v1/editions/{edition_id}/check",
+    "POST /api/v1/editions/{edition_id}/enrich",  # L93: « Compléter les infos », the admin's act
     "POST /api/v1/editions/{edition_id}/gaps/ack",  # M3 L43: the sheet's doors, all the admin's
     "GET /api/v1/editions/{edition_id}/sheet",
     "GET /api/v1/editions/{edition_id}/bundle",  # M4 L49b: the slice of a block, the admin's
@@ -1312,10 +1314,19 @@ def _surface_collections(world: World) -> None:
 
 def _surface_selections(world: World) -> None:
     """M5 L21: a selection is evaluated in her scope (the attacks are in
-    `test_m5_l21_saved_selections`)."""
+    `test_m5_l21_saved_selections`); L93: the groups it suggests are made of the Works she may
+    see, and of those alone."""
     from tests.integration.test_m5_l21_saved_selections import child_case
 
     child_case(world)
+    answer = world.kid.get("/api/v1/selections/suggestions")
+    assert answer.status_code == 200, answer.text
+    world.clean(answer.text)
+    with world.seed.engine.connect() as connection:
+        scope = reader_scope(connection, world.kid_id)
+        for group in answer.json()["groups"]:
+            for member in group["series"]:
+                assert work_is_visible(connection, scope, member["work_id"]), member["title"]
 
 
 def _surface_relations(world: World) -> None:

@@ -2462,6 +2462,20 @@ export type ElsewhereIn = {
 };
 
 /**
+ * EnrichOut
+ */
+export type EnrichOut = {
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Queued
+     */
+    queued: boolean;
+};
+
+/**
  * EntryOut
  */
 export type EntryOut = {
@@ -5815,6 +5829,10 @@ export type QueryIn = {
      * Shelf
      */
     shelf?: Array<string> | null;
+    /**
+     * Work
+     */
+    work?: Array<string> | null;
 };
 
 /**
@@ -8104,6 +8122,44 @@ export type ShelvesPageOut = {
      * Since
      */
     since: string;
+};
+
+/**
+ * SiblingGroupOut
+ */
+export type SiblingGroupOut = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Series
+     */
+    series: Array<SiblingMemberOut>;
+};
+
+/**
+ * SiblingGroupsOut
+ */
+export type SiblingGroupsOut = {
+    /**
+     * Groups
+     */
+    groups: Array<SiblingGroupOut>;
+};
+
+/**
+ * SiblingMemberOut
+ */
+export type SiblingMemberOut = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Work Id
+     */
+    work_id: string;
 };
 
 /**
@@ -14607,6 +14663,44 @@ export type FollowCheckResponses = {
 
 export type FollowCheckResponse = FollowCheckResponses[keyof FollowCheckResponses];
 
+export type EnrichEditionData = {
+    body?: never;
+    path: {
+        /**
+         * Edition Id
+         */
+        edition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/editions/{edition_id}/enrich';
+};
+
+export type EnrichEditionErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type EnrichEditionError = EnrichEditionErrors[keyof EnrichEditionErrors];
+
+export type EnrichEditionResponses = {
+    /**
+     * Successful Response
+     */
+    200: EnrichOut;
+};
+
+export type EnrichEditionResponse = EnrichEditionResponses[keyof EnrichEditionResponses];
+
 export type EditionExportsData = {
     body?: never;
     path: {
@@ -20366,6 +20460,39 @@ export type CreateSelectionResponses = {
 };
 
 export type CreateSelectionResponse = CreateSelectionResponses[keyof CreateSelectionResponses];
+
+export type SuggestionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/selections/suggestions';
+};
+
+export type SuggestionsErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SuggestionsError = SuggestionsErrors[keyof SuggestionsErrors];
+
+export type SuggestionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SiblingGroupsOut;
+};
+
+export type SuggestionsResponse = SuggestionsResponses[keyof SuggestionsResponses];
 
 export type DeleteSelectionData = {
     body?: never;

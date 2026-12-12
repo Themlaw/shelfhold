@@ -147,7 +147,7 @@ _PRESENCE = (
 )  # fmt: skip
 _VOLUMES = ("data_dir", "store_dir", "library_dir")
 _COUNTS = ("plugin_repos", "active_sources", "http_trusted_proxies", "wake_suwayomi",
-           "wake_kavita", "fetcher_cache_off_sources")  # fmt: skip
+           "wake_kavita", "fetcher_cache_off_sources", "metadata_providers")  # fmt: skip
 SETTING_CLASSES: Final[Mapping[str, str]] = {
     **dict.fromkeys(_AS_IS, "as_is"),
     **dict.fromkeys(_PRESENCE, "presence"),

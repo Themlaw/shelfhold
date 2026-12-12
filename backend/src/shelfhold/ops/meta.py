@@ -14,24 +14,26 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
+import structlog
 from shelfhold_sdk.metadata import MatchHints, MetadataProvider
 
 from shelfhold.catalog.application.enrich import DAILY_QUOTA
 from shelfhold.catalog.application.release_calendar import ReleaseCalendar
 from shelfhold.catalog.public import EnrichReport, EnrichService, UnknownTargetError
 from shelfhold.export.application.mirror import ProvenanceMirror
+from shelfhold.i18n import t
 from shelfhold.identity.domain.visibility import ALL
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.fetcher.quota_store import SqlBucketStore
 from shelfhold.infrastructure.fetcher.traffic_store import SqlTrafficCounter
 from shelfhold.infrastructure.ids import is_ulid
 from shelfhold.infrastructure.logging import register_secret_value
-from shelfhold.infrastructure.schema import export
+from shelfhold.infrastructure.schema import catalog, export
 from shelfhold.infrastructure.secrets import registry
 from shelfhold.infrastructure.secrets.provider_keys import (
     PROVIDERS as KEYED_PROVIDERS,
@@ -43,6 +45,8 @@ from shelfhold.infrastructure.secrets.provider_keys import (
     provider_key_present,
     store_provider_key,
 )
+from shelfhold.jobs.errors import JobFailedError
+from shelfhold.jobs.public import JobContext, JobPools
 from shelfhold.library.public import MetaProjection
 from shelfhold.ops.errors import ExitUnavailableError, UnknownSubjectError
 from shelfhold.ops.library import refusal_of
@@ -61,6 +65,8 @@ if TYPE_CHECKING:
     from shelfhold.composition import Composition
 
 __all__ = ["MetaOps"]
+
+log = structlog.get_logger(__name__)
 
 
 def _report(report: EnrichReport) -> dict[str, Any]:
@@ -102,6 +108,72 @@ TITLE_OPTIONAL = frozenset({"bnf", "hardcover", "googlebooks"})  # a title when 
 # it said «Queries per day» and is suspended until Pacific midnight): the first of these that
 # enriches the Edition answers instead.
 FALLBACKS: dict[str, tuple[str, ...]] = {"googlebooks": ("openlibrary", "bnf")}
+
+# L93 (EF-BIB-013): the enrichment of a new Edition is a background job, once per Edition. Every
+# new Edition is handed over: the `backfill` class and the budget of each provider bound the rate,
+# not a cap here (a library discovered in one cycle would otherwise be left half enriched).
+ENRICH_JOB_KIND = "metadata.enrich"
+# Providers by genre, by title: a manga is looked up on AniList, then MangaUpdates if AniList has
+# nothing (a provider that cannot answer the rest of its day leaves the next one to answer).
+MANGA_PROVIDERS: tuple[str, ...] = ("anilist", "mangaupdates")
+OTHER_PROVIDERS: tuple[str, ...] = ("openlibrary",)
+# the genres a manga provider answers for: a Work the cycle creates is always `manga`, and a
+# webtoon, a manhwa or a manhua is the same shelf, reached by the same lookup
+MANGA_KINDS = frozenset({"manga", "manhwa", "manhua", "webtoon"})
+
+
+def enrich_providers(kind: str) -> tuple[str, ...]:
+    """The providers that answer for a Work of this genre (EF-BIB-013)."""
+    return MANGA_PROVIDERS if kind in MANGA_KINDS else OTHER_PROVIDERS
+
+
+def activated_providers(kind: str, switched_on: Iterable[str]) -> tuple[str, ...]:
+    """The providers of this genre the administrator switched on, in the order of the genre.
+
+    The enrichment of a new Edition runs by itself, so it may not be what opens the house to the
+    internet (ENF-SEC-003): a provider it asks is one of the genre *and* one the instance named in
+    `SHELFHOLD_METADATA_PROVIDERS`. Empty by default, hence no request at all."""
+    wanted = set(switched_on)
+    return tuple(provider for provider in enrich_providers(kind) if provider in wanted)
+
+
+def _queued(created: Any) -> bool:
+    """Whether the queue added the job: a queue that answers nothing took it all the same."""
+    return bool(getattr(created, "created", True))
+
+
+class EnrichQueue:
+    """The enrichment of the Editions a cycle just made: one background job each. The dedupe key of
+    the job is the Edition, so a second pass over the same Editions finds the same jobs and queues
+    nothing."""
+
+    def __init__(self, pools: JobPools) -> None:
+        self._pools = pools
+
+    def queue(self, editions: Iterable[str]) -> int:
+        """How many jobs this call added to the queue."""
+        queued = 0
+        for edition_id in editions:
+            created = self._pools.submit(
+                ENRICH_JOB_KIND, dedupe_key=f"{ENRICH_JOB_KIND}:{edition_id}",
+                priority_class="backfill",
+            )  # fmt: skip
+            queued += int(_queued(created))
+        return queued
+
+
+def register_enrich_job(pools: JobPools, comp: Composition) -> None:
+    """The job of a new Edition: the providers of its genre, by its title (EF-BIB-013)."""
+
+    def handle(context: JobContext) -> None:
+        edition_id = context.dedupe_key.partition(":")[2]
+        if not edition_id:
+            raise JobFailedError("metadata.enrich") from None
+        report = MetaOps(comp).auto_enrich(edition_id)
+        # `outcome` is the job's own: the counters say what the providers said, under another name
+        context.record(result=report["outcome"], provider=report["provider"], tried=report["tried"])
+
+    pools.register(ENRICH_JOB_KIND, pool="io", handler=handle)
 
 
 class MetaOps:
@@ -193,6 +265,61 @@ class MetaOps:
         if provider == "comicvine":
             done["notice"] = NOTICE  # the terms are said with every answer, not only the first
         return done
+
+    def request_enrich(self, edition_id: str) -> dict[str, Any]:
+        """« Compléter les infos » : the same enrichment as `shelfhold meta enrich`, in the queue.
+        A second click on the sheet finds the job already there and queues nothing."""
+        pools = self._comp.pools()
+        if pools is None:
+            raise ExitUnavailableError("the job queue is not running")
+        with self._comp.engine.connect() as connection:
+            found = connection.execute(
+                sa.select(catalog.edition.c.id).where(catalog.edition.c.id == edition_id)
+            ).scalar()
+        if found is None:
+            raise UnknownSubjectError("no such Edition")
+        created = pools.submit(
+            ENRICH_JOB_KIND, dedupe_key=f"{ENRICH_JOB_KIND}:{edition_id}",
+            priority_class="backfill",
+        )  # fmt: skip
+        return {"queued": _queued(created), "message": t("ops.meta_enrich_queued")}
+
+    def auto_enrich(self, edition_id: str) -> dict[str, Any]:
+        """The enrichment of an Edition nobody asked for: the providers of its genre that the
+        administrator switched on, by its title. The first one that enriches answers; a provider
+        that has nothing to say is passed over, and the next Edition of the cycle is asked next
+        cycle. Nothing switched on: nothing is asked, and nothing leaves the house."""
+        with self._comp.engine.connect() as connection:
+            row = connection.execute(
+                sa.select(catalog.work.c.kind, catalog.work.c.title)
+                .select_from(
+                    catalog.work.join(
+                        catalog.edition, catalog.edition.c.work_id == catalog.work.c.id
+                    )
+                )
+                .where(catalog.edition.c.id == edition_id)
+            ).first()
+        if row is None:
+            raise UnknownSubjectError("no such Edition")
+        title, kind = str(row.title), str(row.kind)
+        service = EnrichService(
+            self._comp.engine, self._comp.clock, self._comp.bus,
+            data_dir=self._comp.settings.data_dir,
+        )  # fmt: skip
+        asked = activated_providers(kind, self._comp.settings.metadata_providers)
+        if not asked:
+            log.info("meta.enrich_none_activated", edition_id=edition_id, kind=kind)
+            return {"outcome": "nothing", "provider": None, "tried": 0}
+        tried: list[str] = []
+        for provider in asked:
+            tried.append(provider)
+            try:
+                report = asyncio.run(self._enrich(service, edition_id, provider, title))
+            except (UnknownTargetError, LookupError):
+                continue  # nothing to ask this one by
+            if report.outcome == "enriched":
+                return {"outcome": "enriched", "provider": provider, "tried": len(tried)}
+        return {"outcome": "nothing", "provider": None, "tried": len(tried)}
 
     def _fallback(
         self,

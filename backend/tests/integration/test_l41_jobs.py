@@ -8,6 +8,7 @@ import sqlalchemy as sa
 
 from shelfhold.config import Settings
 from shelfhold.infrastructure.schema import export, platform
+from shelfhold.ops.meta import ENRICH_JOB_KIND
 from shelfhold.runtime_jobs import (
     access_audit,
     export_handler,
@@ -58,7 +59,9 @@ def test_the_follow_cycle_runs_and_asks_for_an_export_only_when_a_chapter_arrive
         pools = Pools()
         follow_handler(inst.comp, pools)(context("follow.cycle"))  # type: ignore[arg-type]
         assert inst.suwayomi.requests  # the cycle really spoke to the service
-        assert pools.submitted == []  # nothing arrived: the export cron is enough
+        # nothing arrived: the export cron is enough. The two series discovered are new Editions,
+        # and each one asks for its enrichment (L93): no export is queued for either.
+        assert pools.submitted == [ENRICH_JOB_KIND, ENRICH_JOB_KIND]
 
 
 def test_export_and_reconcile_run_over_a_configured_destination(

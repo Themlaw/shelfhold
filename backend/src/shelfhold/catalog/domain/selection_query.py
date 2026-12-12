@@ -4,8 +4,8 @@ A selection is stored as a query and evaluated each time it is read, in the scop
 that reads it (`catalog.application.selections`). What can be stored is decided here, and nowhere
 else, so that the text of a query can never be SQL, an expression or a way round the filter:
 
-- one JSON object, at most `MAX_QUERY_BYTES` long, with at most five keys, each of them known:
-  `reading_state`, `kind`, `shelf`, `lang` (lists) and `added_within_days` (a number);
+- one JSON object, at most `MAX_QUERY_BYTES` long, with at most six keys, each of them known:
+  `reading_state`, `kind`, `shelf`, `lang`, `work` (lists) and `added_within_days` (a number);
 - a list holds at most `MAX_VALUES` plain texts of a fixed shape (a state of a closed list, a
   lowercase word, a ULID, a language tag); nothing is nested, so the depth is fixed at two;
 - the criteria are added up (and); the values of one criterion are alternatives (or);
@@ -40,8 +40,9 @@ READING_STATES: Final = ("unread", "in_progress", "read")
 _MAX_BRACKETS: Final = 8  # one object and four lists are all a query holds
 _KIND = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _SHELF = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
+_ULID = _SHELF  # an Œuvre is named by its identifier, like an étagère (L93)
 _LANG = re.compile(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}")
-_LIST_FIELDS: Final = ("reading_state", "kind", "shelf", "lang")
+_LIST_FIELDS: Final = ("reading_state", "kind", "shelf", "lang", "work")
 _FIELDS: Final = (*_LIST_FIELDS, "added_within_days")
 
 Reason = Literal[
@@ -64,6 +65,7 @@ class SelectionQuery:
     kind: tuple[str, ...] = ()
     shelf: tuple[str, ...] = ()
     lang: tuple[str, ...] = ()
+    work: tuple[str, ...] = ()  # L93: the Works of a group of sibling series, by identifier
     added_within_days: int | None = None
 
 
@@ -121,6 +123,9 @@ def _one(name: str, item: str) -> str:
     elif name == "shelf":
         if _SHELF.fullmatch(item):
             return item
+    elif name == "work":
+        if _ULID.fullmatch(item):
+            return item
     elif _LANG.fullmatch(item):  # lang
         return item.lower()
     raise QueryRefusedError("bad_value")
@@ -146,7 +151,9 @@ def parse_query(raw: str | bytes | Mapping[str, Any]) -> SelectionQuery:
     ):
         raise QueryRefusedError("bad_value")
     query = SelectionQuery(**lists, added_within_days=days)
-    if not (query.reading_state or query.kind or query.shelf or query.lang) and days is None:
+    if not (
+        query.reading_state or query.kind or query.shelf or query.lang or query.work
+    ) and days is None:  # fmt: skip
         raise QueryRefusedError("empty")
     return query
 
