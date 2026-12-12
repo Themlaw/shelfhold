@@ -288,7 +288,8 @@ describe('Library screen', () => {
     expect(seen.map((url) => Number(url.searchParams.get('offset')))).toEqual(
       seen.map((_, i) => i * 27)
     );
-  });
+    // seventeen blocks rendered one after the other: longer than the default five seconds on a CI runner
+  }, 60_000);
 
   // req: EF-SRC-039
   it('searches the list by q after a pause, and says so with the query when nothing matches', async () => {

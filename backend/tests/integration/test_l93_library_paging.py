@@ -1,7 +1,7 @@
 """L93: la grille de la bibliothèque se charge sans rangée tronquée (EF-BIB-020).
 
 La grille a neuf colonnes : la paginer par 24 laissait une demi-rangée puis une page suivante. Ce
-que le serveur doit garantir pour cela est la stabilité des pages : une limite, un décalage, le
+que le serveur doit garantir pour cela est la stabilité des pages : un nombre, un décalage, le
 même ordre et un total constant, si bien qu'un client qui demande des rangées entières (« Afficher
 plus ») n'obtient ni trou ni doublon.
 """
@@ -78,7 +78,7 @@ def test_showing_more_reloads_the_same_prefix_in_the_same_order(
 def test_a_page_is_bounded(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """Une limite hors bornes est refusée : la grille ne peut pas demander la bibliothèque d'un
+    """Un nombre hors bornes est refusé : la grille ne peut pas demander la bibliothèque d'un
     coup."""
     with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
         assert api.client.get("/api/v1/works", params={"limit": 0}).status_code == 422

@@ -152,7 +152,7 @@ def test_a_selection_of_works_is_a_closed_list() -> None:
 def test_the_suggestions_need_a_session(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """Les propositions et la sélection sont celles d'un lecteur : sans session, rien."""
+    """Les propositions et la sélection sont réservées à un lecteur : sans session, rien."""
     with live(monkeypatch, settings, tmp_path, chapters=(), seed=_seed) as api:
         stranger = api.api.other_client("203.0.113.11")
         assert stranger.get("/api/v1/selections/suggestions").status_code in (401, 403)

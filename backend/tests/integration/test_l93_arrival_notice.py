@@ -1,9 +1,9 @@
-"""L93: un cycle qui range des séries l'annonce (EF-INT-006, EF-SRC-009).
+"""L93: un cycle qui range des séries le signale (EF-INT-006, EF-SRC-009).
 
 « 39 séries arrivées sur Manga » : un événement d'exploitation `series.arrived` porteur du seul
 nombre — jamais un titre (ENF-SEC-015) —, écrit par le cycle qui crée les séries, une fois par
-arrivée. Le centre de notifications (l'écran d'activité) le montre à l'administrateur ; la même
-annonce nourrit le toast du navigateur.
+arrivée. Le centre de notifications (l'écran d'activité) le montre à l'administrateur ; le même
+avis nourrit le toast du navigateur.
 """
 
 from datetime import UTC, datetime
@@ -23,7 +23,7 @@ ARRIVED = "series.arrived"
 
 @pytest.mark.req("EF-INT-006", "EF-SRC-009")
 def test_a_cycle_that_creates_series_announces_the_count() -> None:
-    """Le nombre seul : deux séries découvertes, une annonce, et pas une de plus ensuite."""
+    """Le nombre seul : deux séries découvertes, un avis, et pas un de plus ensuite."""
     with follow_bench(seeded=False, adult_shelf=True) as bench:
         report = bench.run()
         assert report.created == 2
@@ -61,7 +61,7 @@ def test_the_arrival_shows_in_the_notification_centre_for_the_admin_only() -> No
 def test_the_activity_route_lists_the_arrival(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, tmp_path: Path
 ) -> None:
-    """La route d'activité rend l'annonce, nombre compris, et ses textes existent dans les deux
+    """La route d'activité rend l'avis, nombre compris, et ses textes existent dans les deux
     langues de l'instance."""
     from shelfhold.i18n import load_catalog
 
@@ -80,13 +80,13 @@ def test_the_activity_route_lists_the_arrival(
         assert len(found) == 1
         assert found[0]["payload"] == {"count": 3}
         assert found[0]["occurred_at"]
-        assert found[0]["title"] is None  # jamais un titre dans l'annonce
+        assert found[0]["title"] is None  # jamais un titre dans l'avis
         assert found[0]["visibility"] == "ops"
 
 
 @pytest.mark.req("EF-INT-006")
 def test_the_announcement_is_never_told_twice_for_the_same_arrival() -> None:
-    """La date de l'annonce vient de l'horloge de l'instance : deux cycles du même jour ne
+    """La date de l'avis vient de l'horloge de l'instance : deux cycles du même jour ne
     disent pas deux fois la même arrivée."""
     with follow_bench(seeded=False, adult_shelf=True) as bench:
         first = bench.run()
