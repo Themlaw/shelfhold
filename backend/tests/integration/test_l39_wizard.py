@@ -44,6 +44,8 @@ LOCAL_SUB, REMOTE_FOLDER = "Kavita", "/manga/Kavita"
 PROBE_NAME = ".shelfhold-probe-0123456789abcdef.epub"
 EXPECTED_HINT = f"services:\n  kavita:\n    volumes:\n      - <host path>:{REMOTE_FOLDER}:ro\n"
 PROBE_FILES = re.compile(r"\.shelfhold-probe-[0-9a-f]{16}(\.epub)?")
+# L91: the name of the key created in Kavita is the day, then a short random tail
+NAME = re.compile(rf"^{KEY_NAME}-\d{{8}}-[0-9a-f]{{4}}$")
 
 WIZARD_ROUTES = (
     ("GET", "/api/v1/setup/state", None),
@@ -445,10 +447,13 @@ def test_kavita_credentials_exchanged_for_dedicated_key_not_stored(connected: An
     assert made.status_code == 201, made.text
     [call] = env.kavita.calls
     assert call["password"] == KAVITA_PASSWORD and call["username"] == "kavita-admin"
-    assert call["key_name"] == KEY_NAME and 0 < call["expires_days"] <= KEY_DAYS <= 365
+    # L91: the name is the day and a short random tail, so that no earlier key of Kavita holds it
+    assert NAME.fullmatch(str(call["key_name"])), call["key_name"]
+    assert 0 < call["expires_days"] <= KEY_DAYS <= 365
     with env.engine.connect() as connection:
         target = connection.execute(sa.select(export.export_target)).mappings().one()
-    assert target["config"]["key_name"] == KEY_NAME and target["config"]["key_expires_at"]
+    assert target["config"]["key_name"] == call["key_name"]
+    assert target["config"]["key_expires_at"]
     assert "password" not in json.dumps(target["config"]).lower()
     dump = db_dump(api.settings)
     assert KAVITA_PASSWORD not in dump  # not in any table, column, or journal

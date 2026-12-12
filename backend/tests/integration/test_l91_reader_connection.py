@@ -13,16 +13,18 @@ The adapter is exercised against a fake Kavita over the guarded fetcher (nothing
 test), the routes through the real application, the facade through the recorders of the
 headless harness.
 """
+# ruff: noqa: S106 (synthetic password)
 
 from __future__ import annotations
 
 import asyncio
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import httpx2
 import pytest
@@ -130,13 +132,14 @@ class _Resolver:
 
 
 def _exchange(taken: set[str]) -> HttpKavitaKeyExchange:
-    """The exchange against a fake Kavita that answers 400 when the name asked is taken."""
+    """The exchange against a fake Kavita that answers 400 when the name asked is taken; `all`
+    in `taken` is every name."""
 
     def handle(request: httpx2.Request) -> httpx2.Response:
         if request.url.path == "/api/Account/login":
             return httpx2.Response(200, json={"token": "jwt-0038"})
         if request.url.path == "/api/Account/create-auth-key":
-            if json.loads(request.content)["name"].lower() in taken:
+            if "all" in taken or json.loads(request.content)["name"].lower() in taken:
                 return httpx2.Response(400, json={"title": "Name is already in use"})
             return httpx2.Response(
                 200, json={"id": 8, "key": KAVITA_KEY, "expiresAtUtc": "2027-02-03T12:00:00Z"}
@@ -144,7 +147,9 @@ def _exchange(taken: set[str]) -> HttpKavitaKeyExchange:
         return httpx2.Response(200, json={"kavitaVersion": "0.9.1.4"})
 
     lan = asyncio.run(LanTargets.declare(["kavita.internal:5000"], _Resolver()))
-    fetcher = IntegrationFetcher(_Resolver(), lan_targets=lan, transport=httpx2.MockTransport(handle))
+    fetcher = IntegrationFetcher(
+        _Resolver(), lan_targets=lan, transport=httpx2.MockTransport(handle)
+    )
     return HttpKavitaKeyExchange(lambda _u: fetcher, clock=lambda: NOW)
 
 
@@ -332,7 +337,8 @@ class ShelfWorld:
 
     def make(self) -> Any:
         return self.api.post(
-            ROUTE, json={"name": "Livres", "target": "kavita", "max_age": "18+", "subpath": "livres"}
+            ROUTE,
+            json={"name": "Livres", "target": "kavita", "max_age": "18+", "subpath": "livres"},
         )
 
     def count(self, table: str) -> int:
@@ -353,16 +359,23 @@ def _shelf_world(
     root = library / "manga"
     engine = create_db_engine(settings.database_path)
     try:
-        with headless(settings, linker=_linker(settings, engine),
-                      roots=RootPolicy(library, settings.data_dir, settings.store_dir)) as env:
+        # the reader is added once the application runs: the keyring of the test is then the one
+        # of the instance, as on a real install (`boot_check` refuses to generate a second one)
+        with (
+            headless(
+                settings,
+                linker=_linker(settings, engine),
+                roots=RootPolicy(library, settings.data_dir, settings.store_dir),
+            ) as env,
+            auth_env(monkeypatch, settings, headless_admin=env.admin) as api,
+        ):
             env.admin.target_add_kavita(
                 name="kavita", url=KAVITA_URL, username="u", password=KAVITA_PASSWORD,
                 accept_admin_risk=True,
                 path_map=[{"local": str(root), "remote": "/manga", "mode": "rw"}],
             )  # fmt: skip
-            with auth_env(monkeypatch, settings, headless_admin=env.admin) as api:
-                assert api.login().status_code == 200
-                yield ShelfWorld(api, env, library, root)
+            assert api.login().status_code == 200
+            yield ShelfWorld(api, env, library, root)
     finally:
         engine.dispose()
 

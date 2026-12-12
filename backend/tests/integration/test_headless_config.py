@@ -2,6 +2,7 @@
 `shelf create` (L38). Network ports are recorders; the database and the vault are real."""
 
 import os
+import re
 import sqlite3
 from pathlib import Path
 
@@ -50,6 +51,10 @@ from tests.headless_env import (
 from tests.integration.test_foreign_writer_reconcile import exported
 
 pytestmark = pytest.mark.req("EF-INT-024")
+
+# L91: the name of a created key is the day, then a short random tail, so that no earlier key of
+# Kavita holds it
+NAME = re.compile(r"^shelfhold-\d{8}-[0-9a-f]{4}$")
 
 FILE = """\
 schema_version = "1.0"
@@ -166,7 +171,10 @@ def test_target_add_kavita_requires_accept_admin_risk(settings: Settings) -> Non
             accept_admin_risk=True,
         )  # fmt: skip
         [call] = env.kavita.calls
-        assert call["key_name"] == "shelfhold" and 0 < int(call["expires_days"]) <= 365  # type: ignore[call-overload]
+        # L91: the name is the day and a short random tail, so that no earlier key of Kavita
+        # holds it; the password is not in it
+        assert NAME.fullmatch(str(call["key_name"])), call["key_name"]
+        assert 0 < int(call["expires_days"]) <= 365  # type: ignore[call-overload]
         with env.engine.connect() as connection:
             assert load_admin_key(env.vault, connection, added.id).reveal() == KAVITA_KEY
         for secret in (KAVITA_KEY, KAVITA_PASSWORD):  # sealed: the password is never stored
