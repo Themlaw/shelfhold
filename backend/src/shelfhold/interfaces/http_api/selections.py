@@ -90,18 +90,18 @@ class SelectionsOut(BaseModel):
     items: list[SelectionOut]
 
 
-class SuggestionMemberOut(BaseModel):
+class SiblingMemberOut(BaseModel):
     work_id: str
     title: str
 
 
-class SuggestionOut(BaseModel):
+class SiblingGroupOut(BaseModel):
     label: str  # the prefix the titles share, as the first of them spells it
-    series: list[SuggestionMemberOut]
+    series: list[SiblingMemberOut]
 
 
-class SuggestionsOut(BaseModel):
-    groups: list[SuggestionOut]  # « Regrouper ces N séries » : a proposal, never applied
+class SiblingGroupsOut(BaseModel):
+    groups: list[SiblingGroupOut]  # « Regrouper ces N séries » : a proposal, never applied
 
 
 class SelectionWorkOut(BaseModel):
@@ -149,8 +149,8 @@ def build_selections_router(
         with get_engine().connect() as connection:
             return SelectionViewer(principal.user_id, reader_scope(connection, principal.user_id))
 
-    @router.get("/suggestions", response_model=SuggestionsOut)
-    def suggestions(principal: reader) -> SuggestionsOut:
+    @router.get("/suggestions", response_model=SiblingGroupsOut)
+    def suggestions(principal: reader) -> SiblingGroupsOut:
         """The sibling groups of this reader's library (L93): what one selection could gather.
         Nothing is created, and no Work is merged (EF-BIB-004). A group already gathered in one of
         her selections is not offered again."""
@@ -163,12 +163,12 @@ def build_selections_router(
             groups = work_sibling_groups(
                 connection, reader_scope(connection, principal.user_id), gathered=gathered
             )
-        return SuggestionsOut(
+        return SiblingGroupsOut(
             groups=[
-                SuggestionOut(
+                SiblingGroupOut(
                     label=group.label,
                     series=[
-                        SuggestionMemberOut(work_id=member.work_id, title=member.title)
+                        SiblingMemberOut(work_id=member.work_id, title=member.title)
                         for member in group.members
                     ],
                 )

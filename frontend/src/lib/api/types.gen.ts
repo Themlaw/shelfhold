@@ -8125,6 +8125,44 @@ export type ShelvesPageOut = {
 };
 
 /**
+ * SiblingGroupOut
+ */
+export type SiblingGroupOut = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Series
+     */
+    series: Array<SiblingMemberOut>;
+};
+
+/**
+ * SiblingGroupsOut
+ */
+export type SiblingGroupsOut = {
+    /**
+     * Groups
+     */
+    groups: Array<SiblingGroupOut>;
+};
+
+/**
+ * SiblingMemberOut
+ */
+export type SiblingMemberOut = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Work Id
+     */
+    work_id: string;
+};
+
+/**
  * SkipReadUpgradesIn
  */
 export type SkipReadUpgradesIn = {
@@ -8537,17 +8575,39 @@ export type StorageOut = {
 };
 
 /**
- * SuggestionMemberOut
+ * SuggestionOut
  */
-export type SuggestionMemberOut = {
+export type SuggestionOut = {
     /**
-     * Title
+     * A
      */
-    title: string;
+    a: string;
     /**
-     * Work Id
+     * B
      */
-    work_id: string;
+    b: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * State
+     */
+    state: string;
+};
+
+/**
+ * SuggestionsOut
+ */
+export type SuggestionsOut = {
+    /**
+     * Items
+     */
+    items: Array<SuggestionOut>;
 };
 
 /**
@@ -10279,42 +10339,6 @@ export type WorksPageOut = {
 };
 
 /**
- * SuggestionOut
- */
-export type ShelfholdInterfacesHttpApiCatalogAdminSuggestionOut = {
-    /**
-     * A
-     */
-    a: string;
-    /**
-     * B
-     */
-    b: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Reason
-     */
-    reason: string;
-    /**
-     * State
-     */
-    state: string;
-};
-
-/**
- * SuggestionsOut
- */
-export type ShelfholdInterfacesHttpApiCatalogAdminSuggestionsOut = {
-    /**
-     * Items
-     */
-    items: Array<ShelfholdInterfacesHttpApiCatalogAdminSuggestionOut>;
-};
-
-/**
  * ImportOut
  */
 export type ShelfholdInterfacesHttpApiCollectionsImportOut = {
@@ -10683,30 +10707,6 @@ export type ShelfholdInterfacesHttpApiSearchSearchOut = {
      * Total
      */
     total: number;
-};
-
-/**
- * SuggestionOut
- */
-export type ShelfholdInterfacesHttpApiSelectionsSuggestionOut = {
-    /**
-     * Label
-     */
-    label: string;
-    /**
-     * Series
-     */
-    series: Array<SuggestionMemberOut>;
-};
-
-/**
- * SuggestionsOut
- */
-export type ShelfholdInterfacesHttpApiSelectionsSuggestionsOut = {
-    /**
-     * Groups
-     */
-    groups: Array<ShelfholdInterfacesHttpApiSelectionsSuggestionOut>;
 };
 
 /**
@@ -17126,7 +17126,7 @@ export type WorkSuggestionsResponses = {
     /**
      * Successful Response
      */
-    200: ShelfholdInterfacesHttpApiCatalogAdminSuggestionsOut;
+    200: SuggestionsOut;
 };
 
 export type WorkSuggestionsResponse = WorkSuggestionsResponses[keyof WorkSuggestionsResponses];
@@ -20489,7 +20489,7 @@ export type SuggestionsResponses = {
     /**
      * Successful Response
      */
-    200: ShelfholdInterfacesHttpApiSelectionsSuggestionsOut;
+    200: SiblingGroupsOut;
 };
 
 export type SuggestionsResponse = SuggestionsResponses[keyof SuggestionsResponses];

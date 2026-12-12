@@ -13663,6 +13663,61 @@
         "title": "ShelvesPageOut",
         "type": "object"
       },
+      "SiblingGroupOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SiblingMemberOut"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "series"
+        ],
+        "title": "SiblingGroupOut",
+        "type": "object"
+      },
+      "SiblingGroupsOut": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/SiblingGroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "SiblingGroupsOut",
+        "type": "object"
+      },
+      "SiblingMemberOut": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_id": {
+            "title": "Work Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_id",
+          "title"
+        ],
+        "title": "SiblingMemberOut",
+        "type": "object"
+      },
       "SkipReadUpgradesIn": {
         "properties": {
           "skip_read_upgrades": {
@@ -14390,22 +14445,53 @@
         "title": "StorageOut",
         "type": "object"
       },
-      "SuggestionMemberOut": {
+      "SuggestionOut": {
         "properties": {
-          "title": {
-            "title": "Title",
+          "a": {
+            "title": "A",
             "type": "string"
           },
-          "work_id": {
-            "title": "Work Id",
+          "b": {
+            "title": "B",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
             "type": "string"
           }
         },
         "required": [
-          "work_id",
-          "title"
+          "id",
+          "a",
+          "b",
+          "reason",
+          "state"
         ],
-        "title": "SuggestionMemberOut",
+        "title": "SuggestionOut",
+        "type": "object"
+      },
+      "SuggestionsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SuggestionsOut",
         "type": "object"
       },
       "SupportAuthorOut": {
@@ -17258,55 +17344,6 @@
         "title": "WorksPageOut",
         "type": "object"
       },
-      "shelfhold__interfaces__http_api__catalog_admin__SuggestionOut": {
-        "properties": {
-          "a": {
-            "title": "A",
-            "type": "string"
-          },
-          "b": {
-            "title": "B",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "state": {
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "a",
-          "b",
-          "reason",
-          "state"
-        ],
-        "title": "SuggestionOut",
-        "type": "object"
-      },
-      "shelfhold__interfaces__http_api__catalog_admin__SuggestionsOut": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/shelfhold__interfaces__http_api__catalog_admin__SuggestionOut"
-            },
-            "title": "Items",
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "SuggestionsOut",
-        "type": "object"
-      },
       "shelfhold__interfaces__http_api__collections__ImportOut": {
         "properties": {
           "collection": {
@@ -17899,43 +17936,6 @@
           "total"
         ],
         "title": "SearchOut",
-        "type": "object"
-      },
-      "shelfhold__interfaces__http_api__selections__SuggestionOut": {
-        "properties": {
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "series": {
-            "items": {
-              "$ref": "#/components/schemas/SuggestionMemberOut"
-            },
-            "title": "Series",
-            "type": "array"
-          }
-        },
-        "required": [
-          "label",
-          "series"
-        ],
-        "title": "SuggestionOut",
-        "type": "object"
-      },
-      "shelfhold__interfaces__http_api__selections__SuggestionsOut": {
-        "properties": {
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/shelfhold__interfaces__http_api__selections__SuggestionOut"
-            },
-            "title": "Groups",
-            "type": "array"
-          }
-        },
-        "required": [
-          "groups"
-        ],
-        "title": "SuggestionsOut",
         "type": "object"
       },
       "shelfhold__interfaces__http_api__shelves__ShelfOut": {
@@ -28683,7 +28683,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/shelfhold__interfaces__http_api__catalog_admin__SuggestionsOut"
+                  "$ref": "#/components/schemas/SuggestionsOut"
                 }
               }
             },
@@ -34543,7 +34543,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/shelfhold__interfaces__http_api__selections__SuggestionsOut"
+                  "$ref": "#/components/schemas/SiblingGroupsOut"
                 }
               }
             },
