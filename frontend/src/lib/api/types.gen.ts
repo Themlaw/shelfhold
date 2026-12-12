@@ -3819,6 +3819,20 @@ export type KomgaIn = {
 };
 
 /**
+ * KomgaTestIn
+ */
+export type KomgaTestIn = {
+    /**
+     * Api Key
+     */
+    api_key: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * LanguagesIn
  */
 export type LanguagesIn = {
@@ -8771,6 +8785,47 @@ export type TargetRootOut = {
      * Remote
      */
     remote: string;
+};
+
+/**
+ * TargetTestIn
+ *
+ * « Tester la connexion »: one way in, as the reader forms take it — a key the admin pasted,
+ * or an account and its password — and the address they typed (L91).
+ */
+export type TargetTestIn = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Password
+     */
+    password?: string | null;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Username
+     */
+    username?: string | null;
+};
+
+/**
+ * TargetTestedOut
+ *
+ * What a look at a reader found; nothing was created and nothing stored.
+ */
+export type TargetTestedOut = {
+    /**
+     * Account
+     */
+    account: string | null;
+    /**
+     * Version
+     */
+    version: string | null;
 };
 
 /**
@@ -22465,6 +22520,39 @@ export type AddCwaResponses = {
 
 export type AddCwaResponse = AddCwaResponses[keyof AddCwaResponses];
 
+export type TestKavitaData = {
+    body: TargetTestIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/targets/kavita/test';
+};
+
+export type TestKavitaErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type TestKavitaError = TestKavitaErrors[keyof TestKavitaErrors];
+
+export type TestKavitaResponses = {
+    /**
+     * Successful Response
+     */
+    200: TargetTestedOut;
+};
+
+export type TestKavitaResponse = TestKavitaResponses[keyof TestKavitaResponses];
+
 export type AddKoboData = {
     body: NativeFolderIn;
     path?: never;
@@ -22530,6 +22618,39 @@ export type AddKomgaResponses = {
 };
 
 export type AddKomgaResponse = AddKomgaResponses[keyof AddKomgaResponses];
+
+export type TestKomgaData = {
+    body: KomgaTestIn;
+    path?: never;
+    query?: never;
+    url: '/api/v1/targets/komga/test';
+};
+
+export type TestKomgaErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type TestKomgaError = TestKomgaErrors[keyof TestKomgaErrors];
+
+export type TestKomgaResponses = {
+    /**
+     * Successful Response
+     */
+    200: TargetTestedOut;
+};
+
+export type TestKomgaResponse = TestKomgaResponses[keyof TestKomgaResponses];
 
 export type AddNativeFolderData = {
     body: NativeFolderIn;

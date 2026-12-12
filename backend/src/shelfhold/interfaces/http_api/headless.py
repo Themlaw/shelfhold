@@ -1,5 +1,9 @@
 """`GET|PATCH /api/v1/config`, `POST /api/v1/targets`, `POST /api/v1/sources` (EF-INT-024).
 
+Two looks go with the readers (L91): `POST /targets/kavita/test` and `POST /targets/komga/test`
+answer what the credential opens — the address, the key, the version — without creating a key and
+without storing anything.
+
 The same facade as the CLI. Creating a Kavita target is the reserved action `admin_risk.accept`
 (a session of an admin, fresh; never an API key); setting a source secret is `source.set_secret`.
 Every `Location` is built from the configured public URL (ENF-SEC-016), never from the request;
@@ -38,6 +42,8 @@ _PATH_MAP = reserved_action(RESERVED_ACTIONS["config.path_map"])
 # the service writes its own audit line, with its target, in the transaction that does the thing
 _ADD_KOMGA = reserved_action(RESERVED_ACTIONS["target.add_komga"], audit=False)
 _SYNC_PROGRESS = reserved_action(RESERVED_ACTIONS["destination.sync_progress"], audit=False)
+# the look of « Tester la connexion » stores nothing, not even a line: it writes no audit (L91)
+_TEST_KAVITA = reserved_action(_RISK, audit=False)
 
 
 class ConfigRow(BaseModel):
@@ -79,6 +85,35 @@ class TargetIn(BaseModel):
         if by_password == (self.api_key is not None):  # neither, or both
             raise ValueError("account_or_key_required")
         return self
+
+
+class TargetTestIn(BaseModel):
+    """« Tester la connexion »: one way in, as the reader forms take it — a key the admin pasted,
+    or an account and its password — and the address they typed (L91)."""
+
+    url: str = Field(min_length=1)
+    username: str | None = Field(default=None, min_length=1)
+    password: str | None = Field(default=None, min_length=1, repr=False)
+    api_key: str | None = Field(default=None, min_length=1, repr=False)
+
+    @model_validator(mode="after")
+    def _one_way_in(self) -> "TargetTestIn":
+        by_password = self.username is not None and self.password is not None
+        if by_password == (self.api_key is not None):  # neither, or both
+            raise ValueError("account_or_key_required")
+        return self
+
+
+class KomgaTestIn(BaseModel):
+    url: str = Field(min_length=1)
+    api_key: str = Field(min_length=1, repr=False)
+
+
+class TargetTestedOut(BaseModel):
+    """What a look at a reader found; nothing was created and nothing stored."""
+
+    version: str | None
+    account: str | None  # the account the credential opens; None when the server does not say
 
 
 class NativeFolderIn(BaseModel):
@@ -203,6 +238,24 @@ def build_headless_router(
         located(response, f"/api/v1/targets/{added.id}")
         return Created(id=added.id)
 
+    @router.post("/targets/kavita/test")
+    def test_kavita(
+        body: TargetTestIn,
+        _principal: Principal = Depends(_TEST_KAVITA),  # noqa: B008
+    ) -> TargetTestedOut:
+        """« Tester la connexion » with the key (or the account) the admin is about to give: the
+        address answers, the key is accepted, the account is an administrator, and the version
+        comes with it. Nothing is created in Kavita, nothing is stored, and the key never comes
+        back (L91). Guarded like the connection itself (an admin, a fresh session, never a key)."""
+        try:
+            seen = get_admin().target_test_kavita(
+                url=body.url, username=body.username or "", password=body.password or "",
+                api_key=body.api_key,
+            )  # fmt: skip
+        except HeadlessError as error:
+            raise _problem(error) from None
+        return TargetTestedOut(version=seen.version, account=seen.account)
+
     @router.post("/targets/native-folder", status_code=201)
     def add_native_folder(
         body: NativeFolderIn,
@@ -242,6 +295,20 @@ def build_headless_router(
             raise _problem(error) from None
         located(response, f"/api/v1/targets/{added.id}")
         return Created(id=added.id)
+
+    @router.post("/targets/komga/test")
+    def test_komga(
+        body: KomgaTestIn,
+        _principal: Principal = Depends(_ADD_KOMGA),  # noqa: B008
+    ) -> TargetTestedOut:
+        """The same look at a Komga: the key is shown once to `/actuator/info`, the version is
+        told, and nothing is stored (L91). Guarded like the key it is (`target.add_komga`: a fresh
+        admin session or the host CLI, never a key of the instance)."""
+        try:
+            seen = get_admin().target_test_komga(url=body.url, api_key=body.api_key)
+        except HeadlessError as error:
+            raise _problem(error) from None
+        return TargetTestedOut(version=seen.version, account=seen.account)
 
     @router.post("/targets/cwa", status_code=201)
     def add_cwa(

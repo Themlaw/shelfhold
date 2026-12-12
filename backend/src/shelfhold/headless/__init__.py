@@ -14,6 +14,7 @@ from shelfhold.headless.admin import (
     SourceTested,
     SyncProgressSet,
     TargetAdded,
+    TargetTested,
 )
 from shelfhold.headless.desired import DesiredConfig, parse_desired
 from shelfhold.headless.errors import (
@@ -30,6 +31,7 @@ from shelfhold.headless.errors import (
     TargetConflict,
     TargetExchangeFailed,
     TargetLocalSourceUnknown,
+    TargetRootMissing,
     TargetRootOverlapsLocalSource,
     UnknownConfigKey,
     UnknownTarget,
@@ -37,6 +39,7 @@ from shelfhold.headless.errors import (
 from shelfhold.headless.ports import (
     ExchangedKey,
     KavitaKeyExchange,
+    KeyChecked,
     KomgaProbe,
     KomgaProbed,
     SuwayomiProbe,
@@ -55,6 +58,7 @@ __all__ = [
     "HeadlessError",
     "InvalidConfigValue",
     "KavitaKeyExchange",
+    "KeyChecked",
     "KomgaProbe",
     "KomgaProbed",
     "Plan",
@@ -73,7 +77,9 @@ __all__ = [
     "TargetConflict",
     "TargetExchangeFailed",
     "TargetLocalSourceUnknown",
+    "TargetRootMissing",
     "TargetRootOverlapsLocalSource",
+    "TargetTested",
     "UnknownConfigKey",
     "UnknownTarget",
     "absolute_url",

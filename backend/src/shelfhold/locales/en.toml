@@ -2634,6 +2634,15 @@
     action = "Check that the account is an administrator and that Kavita allows creating keys (version 0.9.1 or later), then try again. The key you pasted was not kept."
     cause = "Kavita refused to create the key of Shelfhold's own: Shelfhold never keeps the key you pasted in its place."
 
+  [errors."target.exchange_failed".reasons.key_name_taken]
+    action = "Open Kavita (Settings, “Clients”, auth keys), delete the key that holds that name, then connect again: Shelfhold takes a free name on each attempt."
+    cause = "A key of that name already exists in Kavita, which refuses two keys with the same name. The account and its password are not the cause."
+
+  [errors."target.root_missing"]
+    title = "The folder of the library is not on this machine yet."
+    action = "Mount the library volume on that folder, then make the shelf again. When the volume is already mounted, create the folder by hand: Shelfhold only makes it when the folder above it is there."
+    cause = "Shelfhold writes the shelf under the folder its reader declares, and that folder does not exist: nothing was written, so that no file is filed on the container's own disk instead of the volume."
+
   [errors."target.conflict"]
     title = "A destination with this name exists with another address."
     action = "Choose another name or correct the address in the file."

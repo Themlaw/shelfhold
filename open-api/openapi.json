@@ -6566,6 +6566,26 @@
         "title": "KomgaIn",
         "type": "object"
       },
+      "KomgaTestIn": {
+        "properties": {
+          "api_key": {
+            "minLength": 1,
+            "title": "Api Key",
+            "type": "string"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "api_key"
+        ],
+        "title": "KomgaTestIn",
+        "type": "object"
+      },
       "LanguagesIn": {
         "additionalProperties": false,
         "properties": {
@@ -14788,6 +14808,90 @@
           "remote"
         ],
         "title": "TargetRootOut",
+        "type": "object"
+      },
+      "TargetTestIn": {
+        "description": "« Tester la connexion »: one way in, as the reader forms take it — a key the admin pasted,\nor an account and its password — and the address they typed (L91).",
+        "properties": {
+          "api_key": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "TargetTestIn",
+        "type": "object"
+      },
+      "TargetTestedOut": {
+        "description": "What a look at a reader found; nothing was created and nothing stored.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version",
+          "account"
+        ],
+        "title": "TargetTestedOut",
         "type": "object"
       },
       "TargetsOut": {
@@ -38051,6 +38155,68 @@
         ]
       }
     },
+    "/api/v1/targets/kavita/test": {
+      "post": {
+        "description": "« Tester la connexion » with the key (or the account) the admin is about to give: the\naddress answers, the key is accepted, the account is an administrator, and the version\ncomes with it. Nothing is created in Kavita, nothing is stored, and the key never comes\nback (L91). Guarded like the connection itself (an admin, a fresh session, never a key).",
+        "operationId": "test_kavita",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetTestedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Test Kavita",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
     "/api/v1/targets/kobo": {
       "post": {
         "description": "EF-EXP-021: the folder a Kobo reads, filled with one `.kepub.epub` per book. Which\nfolders are written is a reserved action, like a native folder.",
@@ -38170,6 +38336,68 @@
           }
         },
         "summary": "Add Komga",
+        "tags": [
+          "configuration"
+        ]
+      }
+    },
+    "/api/v1/targets/komga/test": {
+      "post": {
+        "description": "The same look at a Komga: the key is shown once to `/actuator/info`, the version is\ntold, and nothing is stored (L91). Guarded like the key it is (`target.add_komga`: a fresh\nadmin session or the host CLI, never a key of the instance).",
+        "operationId": "test_komga",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KomgaTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetTestedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Connexion requise, ou mot de passe à confirmer (reauth-required)."
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Détail du problème (RFC 9457)."
+          }
+        },
+        "summary": "Test Komga",
         "tags": [
           "configuration"
         ]
@@ -43811,6 +44039,10 @@
     "/api/v1/problems/target.remote-folder-shared": {
       "code": "target.remote_folder_shared",
       "status": 409
+    },
+    "/api/v1/problems/target.root-missing": {
+      "code": "target.root_missing",
+      "status": 422
     },
     "/api/v1/problems/target.root-overlaps-local-source": {
       "code": "target.root_overlaps_local_source",

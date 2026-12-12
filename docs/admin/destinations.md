@@ -48,13 +48,23 @@ shelfhold target add kavita --url https://kavita.example.lan --api-key-file kavi
     --accept-admin-risk
 ```
 
-Shelfhold se connecte une fois avec cette clé (`POST /api/Account/login` avec `apiKey`), vérifie que
-le compte est administrateur, crée sa propre clé nommée qui expire, par le même chemin que l'échange
-par mot de passe, puis oublie la vôtre : elle n'est jamais enregistrée. Si la clé dédiée ne peut pas
-être créée, l'ajout est refusé (la vôtre n'est jamais gardée à sa place). `--user` n'est pas
-nécessaire (le compte est celui de la clé). `target rotate-key` accepte aussi `--api-key-file`. Avec
-un compte et un mot de passe sur un Kavita qui refuse les mots de passe, le refus est dit :
+Shelfhold se connecte une fois avec cette clé (`POST /api/Account/login` avec `apiKey`), vérifie
+qu'elle ouvre un compte administrateur et lit la version de Kavita. **Cette clé est celle du
+lecteur** : elle est scellée telle quelle, aucune clé n'est créée à sa place. `--user` n'est pas
+nécessaire (le compte est celui de la clé). Avec un compte et un mot de passe, Shelfhold échange
+les identifiants contre une clé à lui, qui expire, sous un nom que Kavita tient libre — le jour et
+une courte suite aléatoire (`shelfhold-20261105-b26e`) : Kavita refuse un nom déjà pris, et le
+refus le dit (supprimez la clé de ce nom dans Kavita, puis recommencez), sans mettre en cause le
+compte. Sur un Kavita qui refuse les mots de passe, le refus le dit aussi :
 « Votre Kavita n'accepte pas les mots de passe (connexion par OIDC) : utilisez une clé ».
+`target rotate-key` accepte aussi `--api-key-file`.
+
+**Tester la connexion.** `POST /api/v1/targets/kavita/test` (adresse, et `api_key` ou
+`username`/`password`) et `POST /api/v1/targets/komga/test` (adresse, `api_key`) répondent ce que
+l'identifiant ouvre — la version du serveur et le compte — sans rien créer et sans rien
+enregistrer : c'est le bouton « Tester la connexion » des formulaires de lecteur. Un refus est un
+`target.exchange_failed` qui dit pourquoi (adresse injoignable, clé refusée, compte qui n'est pas
+administrateur), jamais la clé.
 
 L'écran **Réglages, Destinations, Ajouter un lecteur** fait la même chose (Kavita, Komga,
 Calibre-Web Automated, Kobo, simple dossier, ou « aucun : je lis dans Shelfhold ») ; la fiche d'un

@@ -279,7 +279,11 @@ def build_setup_router(
                 name=body.name, max_age=body.max_age, target=body.target, subpath=body.subpath,
                 actor=Actor(audit_actor(principal), principal.session_id, principal.auth_time),
             )  # fmt: skip
-        except (HeadlessError, BindingError) as error:
+        except HeadlessError as error:
+            # the folder of a shelf may be missing on a fresh install: the refusal names the one
+            # the machine waits for (L91), and it is a sentence of ours, never the client's
+            raise ProblemError(error.code, detail=str(error)) from None
+        except BindingError as error:
             raise ProblemError(getattr(error, "code", "config.invalid_value")) from None
         return WizardShelfMadeOut(
             shelf_id=made.shelf_id, destination_id=made.destination_id, created=made.created
