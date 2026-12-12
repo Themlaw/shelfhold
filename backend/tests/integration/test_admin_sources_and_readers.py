@@ -3,6 +3,7 @@ by the admin), the reasons of a refused exchange, the confirmation of the rights
 account, and the list of the sources of the instance. Same facade as the CLI, same reserved
 actions, nothing secret read back."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -126,23 +127,28 @@ def test_a_member_and_a_session_that_is_not_fresh_cannot_add_a_reader(
         assert env.kavita.calls == []
 
 
-def test_the_key_of_shelfhold_is_renewed_with_a_pasted_key_too(
+def test_a_rotation_renews_a_key_of_shelfhold_and_never_deletes_the_pasted_one(
     monkeypatch: pytest.MonkeyPatch, settings: Settings
 ) -> None:
+    """A pasted key opens the door of a rotation (a Kavita that takes no password has no other
+    way to renew its key) and stays where the admin put it: it is not Shelfhold's to delete. The
+    key of Shelfhold's own that the rotation creates is renewed, and the old one is revoked."""
     with (
         headless(settings) as env,
         auth_env(monkeypatch, settings, headless_admin=env.admin) as api,
     ):
         assert api.login().status_code == 200
         target = api.post("/api/v1/targets", json=_by_key()).json()["id"]
+        [stored] = db_rows(settings, "SELECT config FROM export_target")
+        assert json.loads(stored[0])["key_source"] == "pasted"  # the row says where it comes from
         env.kavita.calls.clear()
         done = api.post(f"/api/v1/targets/{target}/rotate-key", json={"api_key": PASTED})
         assert done.status_code == 200, done.text
         assert env.kavita.calls[0]["api_key"] == PASTED
-        assert (
-            env.kavita.revoked[0]["api_key"] == PASTED
-            and env.kavita.revoked[0]["key"] == KAVITA_KEY
-        )
+        assert env.kavita.revoked == []  # the admin's own key: no DELETE was sent for it
+        [stored] = db_rows(settings, "SELECT config FROM export_target")
+        row = json.loads(stored[0])
+        assert row["key_source"] == "exchanged" and str(row["key_name"]).startswith("shelfhold-")
         assert PASTED not in db_dump(settings)
         both = api.post(f"/api/v1/targets/{target}/rotate-key",
                         json={"api_key": PASTED, "password": "p" * 12})  # fmt: skip
@@ -151,6 +157,7 @@ def test_the_key_of_shelfhold_is_renewed_with_a_pasted_key_too(
         # the account's password still does it where Kavita takes one
         api.post(f"/api/v1/targets/{target}/rotate-key", json={"password": "p" * 12})
         assert env.kavita.calls[-1]["password"] == "p" * 12
+        assert [entry["key"] for entry in env.kavita.revoked] == [KAVITA_KEY]  # ours, not theirs
 
 
 def test_rotating_by_password_needs_the_recorded_account(settings: Settings) -> None:
@@ -275,7 +282,10 @@ def test_the_servers_of_the_readers_screen_say_where_they_are_and_when_the_key_e
         items = {i["name"]: i for i in api.client.get("/api/v1/targets").json()["items"]}
         kavita = items["kavita"]
         assert kavita["url"] == KAVITA_URL and kavita["account"] == "reader-admin"
-        assert kavita["key_expires_at"] and kavita["shelves"] == [] and PASTED not in str(kavita)
+        # a pasted key has no expiry of Shelfhold's: Kavita's own `authkey-expires` fills it at
+        # the next call, and the screen says nothing rather than a date it invented (L91)
+        assert kavita["key_expires_at"] is None
+        assert kavita["shelves"] == [] and PASTED not in str(kavita)
         # what the screen says when nothing leaves: how many books wait on the linked shelves
         assert kavita["shelf_books"] == {} and kavita["unshelved_books"] == 0
         add_profile(api, "alice", "member")

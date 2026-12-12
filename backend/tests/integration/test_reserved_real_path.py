@@ -186,6 +186,10 @@ AUDITED_BY_OPS = {
     ("PATCH", "/api/v1/sources/opds/catalogues/x"),
     ("DELETE", "/api/v1/sources/opds/catalogues/x"),
 }
+# A door that writes no line at all (`audit=False`), and nothing else either: the look of
+# « Tester la connexion » creates nothing, stores nothing and journals nothing — a look must not
+# leave an `admin_risk.accept` line, which would say a reader was accepted (L91)
+NO_AUDIT_ROUTES = {("POST", "/api/v1/targets/kavita/test")}
 # any role may do it on its own account (the guard names KNOWN_ROLES): the role loop skips it
 # M4 L12: an adult handles their own Kavita key (a member's session is not refused by role: the
 # profile of another answers 404, tested in test_destination_accounts.py); a child is refused there
@@ -230,8 +234,9 @@ def test_real_reserved_routes_follow_the_table_for_a_fresh_then_a_stale_admin(
                 )  # answers before auth
                 db.commit()
         by_ops = (method, path) in AUDITED_BY_OPS
+        silent = by_ops or (method, path) in NO_AUDIT_ROUTES  # the line is written elsewhere, or
         own = 1 if action in SELF_AUDITED else 0  # the route writes its own line, on a disclosure
-        if action in WHEN_CLOSED_AUDITED or by_ops:
+        if action in WHEN_CLOSED_AUDITED or silent:
             assert written == [], (path, written)
             own = len(written)  # the stale call below is checked against the same count
         elif action in SERVICE_AUDITED:
@@ -262,7 +267,7 @@ def test_real_reserved_routes_follow_the_table_for_a_fresh_then_a_stale_admin(
             assert stale.json()["type"] == "/api/v1/problems/reauth-required"
             lines = len(audit_rows(api, action))
             assert lines == before + (
-                0 if action in WHEN_CLOSED_AUDITED or by_ops else 1 - own
+                0 if action in WHEN_CLOSED_AUDITED or silent else 1 - own
             )  # none for a refusal
         else:
             assert stale.status_code not in (401, 403), (path, action)

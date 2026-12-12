@@ -84,4 +84,6 @@ SHARDS: dict[str, tuple[str, ...]] = {
     "m6-sdk-wheel": ("test_m6_journey_sdk_wheel_alone",),
     "m6-tracker-child": ("test_m6_journey_tracker_refused_to_child",),
     "m6-kobo-sync": ("test_m6_journey_kobo_sync",),
+    # R6 (L91): the assistant, the readers it connects and their shelf, on the bench's Kavita
+    "r6-assistant": ("test_r6_journey_the_assistant_connects_a_reader_and_its_shelf",),
 }

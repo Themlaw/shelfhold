@@ -7,6 +7,7 @@ CODES: tuple[ErrorCode, ...] = (
     ErrorCode("target.exchange_failed", 502, "admin"),
     ErrorCode("target.conflict", 409, "admin"),
     ErrorCode("target.unknown", 404, "admin"),
+    ErrorCode("target.root_missing", 422, "admin"),
     ErrorCode("destination.sync_unsupported", 409, "admin"),
     ErrorCode("config.unknown_key", 404, "admin"),
     ErrorCode("config.invalid_value", 422, "admin"),
@@ -45,7 +46,7 @@ class AdminRiskNotAccepted(HeadlessError):
 class TargetExchangeFailed(HeadlessError):
     """`reason`: a closed word the problem carries (`unreachable`, `password_refused`,
     `password_disabled`, `key_refused`, `key_login_unavailable`, `not_admin`,
-    `key_not_created`), never free text."""
+    `key_not_created`, `key_name_taken`), never free text."""
 
     code = "target.exchange_failed"
 
@@ -68,6 +69,13 @@ class TargetLocalSourceUnknown(HeadlessError):
 
 class TargetConflict(HeadlessError):
     code = "target.conflict"
+
+
+class TargetRootMissing(HeadlessError):
+    """The folder a shelf needs, and the root above it, are not on the disk: nothing was made,
+    and the message names the folder the machine waits for (EF-UX-001, L91)."""
+
+    code = "target.root_missing"
 
 
 class UnknownTarget(HeadlessError):

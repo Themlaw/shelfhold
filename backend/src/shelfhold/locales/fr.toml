@@ -2753,6 +2753,15 @@ cause = "Cette clé ouvre un compte qui n'est pas administrateur : Shelfhold ne 
 action = "Vérifiez que le compte est administrateur et que Kavita accepte la création de clés (version 0.9.1 ou plus récente), puis recommencez. La clé que vous avez collée n'a pas été gardée."
 cause = "Kavita a refusé de créer la clé propre à Shelfhold : Shelfhold ne garde jamais la clé que vous avez collée à sa place."
 
+[errors."target.exchange_failed".reasons.key_name_taken]
+action = "Ouvrez Kavita (Réglages, rubrique « Clients », clés d'accès), supprimez la clé portant ce nom, puis recommencez : Shelfhold reprend un nom libre à chaque tentative."
+cause = "Une clé de ce nom existe déjà dans Kavita, qui refuse deux clés du même nom. Le compte et le mot de passe ne sont pas en cause."
+
+[errors."target.root_missing"]
+title = "Le dossier de la bibliothèque n'existe pas encore sur cette machine."
+action = "Montez le volume de la bibliothèque sur ce dossier, puis refaites l'étagère. Si le volume est déjà monté, créez le dossier à la main : Shelfhold ne le fait que lorsque le dossier au-dessus est présent."
+cause = "Shelfhold écrit l'étagère sous le dossier que le lecteur déclare, et ce dossier n'existe pas : rien n'a été écrit, pour ne pas ranger les fichiers sur le disque du conteneur au lieu du volume."
+
 [errors."target.conflict"]
 title = "Une destination de ce nom existe avec une autre adresse."
 action = "Choisissez un autre nom ou corrigez l'adresse dans le fichier."

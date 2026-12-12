@@ -12,6 +12,7 @@ import copy
 import hmac
 import json
 import os
+import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -44,7 +45,14 @@ from shelfhold.export.domain.bindings import (
     check_ceiling,
 )
 from shelfhold.export.domain.kavita_key_expiry import KeyNoticeState
-from shelfhold.export.domain.path_map import PathEntry, PathMap, PathMapError, PathMode, within
+from shelfhold.export.domain.path_map import (
+    PathEntry,
+    PathMap,
+    PathMapError,
+    PathMode,
+    clean_absolute,
+    within,
+)
 from shelfhold.export.domain.progress_sync import can_sync_progress
 from shelfhold.export.domain.reconcile import (
     CEILING_MISSING,
@@ -80,6 +88,7 @@ from shelfhold.headless.errors import (
     TargetConflict,
     TargetExchangeFailed,
     TargetLocalSourceUnknown,
+    TargetRootMissing,
     TargetRootOverlapsLocalSource,
     UnknownConfigKey,
     UnknownTarget,
@@ -103,6 +112,7 @@ from shelfhold.i18n import t
 from shelfhold.infrastructure.clock import Clock
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.fetcher import DnsResolutionError
+from shelfhold.infrastructure.fsops import make_root_folder
 from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.logging import register_secret_value
 from shelfhold.infrastructure.secrets import registry
@@ -110,10 +120,27 @@ from shelfhold.infrastructure.secrets.vault import SecretVault
 from shelfhold.integrations.apprise.channels import ChannelStore
 from shelfhold.integrations.apprise.destination import ValidatedChannel
 
-__all__ = ["ConfigValue", "HeadlessAdmin", "Plan", "PlanChange", "SyncProgressSet"]
+__all__ = [
+    "ConfigValue",
+    "HeadlessAdmin",
+    "Plan",
+    "PlanChange",
+    "SyncProgressSet",
+    "TargetTested",
+]
 
 KEY_NAME = "shelfhold"
 KEY_DAYS = 90  # the Kavita key expires; `target.key_expiring` warns at 14 and 1 days
+KEY_PASTED = "pasted"  # the key the admin made in Kavita: theirs, so a rotation never deletes it
+KEY_EXCHANGED = "exchanged"  # a key of Shelfhold's own, created by an exchange and named here
+
+
+def key_name_at(now: datetime) -> str:
+    """The name of a key created in Kavita: the day, then a short random tail. Kavita refuses a
+    name another key already holds (400), so no two runs of a day ever share one (L91)."""
+    return f"{KEY_NAME}-{now:%Y%m%d}-{secrets.token_hex(2)}"
+
+
 ADMIN_RISK_ACTION = "target.admin_risk_accepted"  # ENF-SEC-013
 MIN_PASSWORD_LENGTH = 8  # the log scrubber ignores shorter secrets (`MIN_KNOWN_SECRET`)
 ROLES_UNVERIFIED_ACTION = "source.roles_unverified"  # EF-SRC-031, D1: the roles cannot be read
@@ -161,6 +188,15 @@ class SourceAdded:
     plugin_id: str
     auth_mode: str
     created: bool
+
+
+@dataclass(frozen=True)
+class TargetTested:
+    """What a look at a reader found, with nothing stored (L91): its version and the account the
+    credential opens (None for a Komga, whose key does not say who it is)."""
+
+    version: str | None
+    account: str | None
 
 
 @dataclass(frozen=True)
@@ -581,7 +617,10 @@ class HeadlessAdmin:
         the target of the audit row (ENF-SEC-013: the accepted risk is journaled).
 
         `api_key`: an Auth Key the admin created in Kavita, for a Kavita that takes no password
-        (OIDC only). It signs in once to create the key of Shelfhold's own and is never kept."""
+        (OIDC only). A key of an administrator account is a valid way in by itself: it is looked
+        at once (the account, the version) and sealed as the key of that reader, no key of
+        Shelfhold's own being created (L91). Only the account and its password make an exchange,
+        under a name no earlier key of Kavita holds."""
         if api_key is None and not (username and password):
             raise InvalidConfigValue("a Kavita target needs an account and its password, or a key")
         clean_url = _target_url(url)
@@ -601,26 +640,47 @@ class HeadlessAdmin:
         if not accept_admin_risk:  # before anything leaves: the warning is the whole answer
             raise AdminRiskNotAccepted
         if api_key is not None:
+            # the pasted key is the key of the reader: it signs in once, the account and the
+            # version are read, and the same key is sealed. Nothing is created in Kavita (L91).
             register_secret_value(api_key)  # scrubbed by value from every later log line
-            exchanged = self._kavita.exchange_with_key(
-                url=clean_url, api_key=api_key, key_name=KEY_NAME, expires_days=KEY_DAYS
+            checked = self._kavita.check_key(url=clean_url, api_key=api_key)
+            key, version, key_id, expires = api_key, checked.version, None, None
+            config: dict[str, Any] = {
+                "url": clean_url,
+                "username": checked.username or "",
+                "key_source": KEY_PASTED,
+            }
+            orphan = (
+                "the key of this reader was checked in Kavita but could not be sealed: run the"
+                " command again (nothing was created there)"
             )
-            username = exchanged.username or ""
         else:
+            key_name = key_name_at(self._clock.now())
             exchanged = self._kavita.exchange(
-                url=clean_url, username=username, password=password, key_name=KEY_NAME,
+                url=clean_url, username=username, password=password, key_name=key_name,
                 expires_days=KEY_DAYS,
             )  # fmt: skip
+            key, version, key_id, expires = (
+                exchanged.value,
+                exchanged.version,
+                exchanged.key_id,
+                exchanged.expires_at,
+            )
+            config = {
+                "url": clean_url,
+                "username": username,
+                "key_name": key_name,
+                "key_expires_at": expires.isoformat() if expires else None,
+                "key_source": KEY_EXCHANGED,
+            }
+            ident = f" (id {key_id})" if key_id is not None else ""
+            orphan = (
+                f"the key {key_name!r}{ident} was created in Kavita but could not be saved:"
+                " revoke it in Kavita, then run the command again"
+            )
         # From here the key exists in Kavita. If it cannot be kept, it is orphaned there: the
         # error names it so that the admin can revoke it (Kavita, user settings, auth keys).
         target_id = new_ulid()
-        expires_at = exchanged.expires_at.isoformat() if exchanged.expires_at else None
-        config = {
-            "url": clean_url,
-            "username": username,
-            "key_name": KEY_NAME,
-            "key_expires_at": expires_at,
-        }
         try:
             with write_transaction(self._engine) as connection:
                 records.insert_kavita_target(
@@ -629,20 +689,16 @@ class HeadlessAdmin:
                     name=name,
                     config=config,
                     path_map=entries,
-                    version_seen=exchanged.version,
+                    version_seen=version,
                 )
                 registry.register_active_key(connection, self._vault.keyring)
-                store_admin_key(self._vault, connection, target_id, AdminKey(exchanged.value))
+                store_admin_key(self._vault, connection, target_id, AdminKey(key))
                 self._audit_admin_risk(connection, name, actor)
         except SQLAlchemyError:
-            ident = f" (id {exchanged.key_id})" if exchanged.key_id is not None else ""
-            raise TargetExchangeFailed(
-                f"the key {KEY_NAME!r}{ident} was created in Kavita but could not be saved:"
-                " revoke it in Kavita, then run the command again"
-            ) from None
+            raise TargetExchangeFailed(orphan) from None
         _log.info("headless.target_added", kind="kavita", name=name, url=clean_url)
         self._bootstrap()
-        return TargetAdded(target_id, name, True, exchanged.expires_at)
+        return TargetAdded(target_id, name, True, expires)
 
     # -- target add native-folder (EF-EXP-010), target add cwa (EF-EXP-022) --------------------
 
@@ -780,6 +836,42 @@ class HeadlessAdmin:
         self._bootstrap()
         return TargetAdded(target_id, name, True)
 
+    # -- the connection of a reader, tested before it is added (L91) ---------------------------
+
+    def target_test_kavita(
+        self,
+        *,
+        url: str,
+        username: str = "",
+        password: str = "",
+        api_key: str | None = None,
+    ) -> TargetTested:
+        """« Tester la connexion »: the address, the key (or the account and its password) and the
+        version of the server, the account it opens — and nothing stored, nothing created in
+        Kavita (L91). `TargetExchangeFailed` with a closed `reason` when it is refused."""
+        if api_key is None and not (username and password):
+            raise InvalidConfigValue("a Kavita test needs an account and its password, or a key")
+        clean_url = _target_url(url)
+        if api_key is not None:
+            register_secret_value(api_key)  # scrubbed by value from every later log line
+            checked = self._kavita.check_key(url=clean_url, api_key=api_key)
+        else:
+            checked = self._kavita.check_password(
+                url=clean_url, username=username, password=password
+            )
+        return TargetTested(checked.version, checked.username)
+
+    def target_test_komga(self, *, url: str, api_key: str) -> TargetTested:
+        """The same look at a Komga: the key is shown once to `/actuator/info` (an
+        administrator's route), the version is told, and nothing is stored (L91)."""
+        if not api_key or not api_key.strip():
+            raise InvalidConfigValue("the Komga key is empty")
+        clean_url = _service_url(url, "the Komga address")
+        if self._komga is None:
+            raise TargetExchangeFailed("this instance cannot reach a Komga")
+        register_secret_value(api_key)
+        return TargetTested(self._komga.probe(url=clean_url, api_key=api_key).version, None)
+
     # -- the progress switch of a binding (EF-LEC-014) ------------------------------------------
 
     def destination_sync_progress(
@@ -846,7 +938,10 @@ class HeadlessAdmin:
         """`target rotate-key`: a new named key from the dedicated admin account, sealed in place
         of the old one, which Kavita lets expire; the J-14 / J-1 notices start over. With an
         `api_key` (an Auth Key the admin created in Kavita) instead of the password, for a Kavita
-        that takes no password: it signs in for this call only and is never kept."""
+        that takes no password: it opens the door of this call and is never kept.
+
+        A key the admin made in Kavita (`key_source: "pasted"`) is deleted by no rotation: it is
+        not Shelfhold's. The new key is then one of Shelfhold's own, under its own name (L91)."""
         with self._engine.connect() as connection:
             row = records.kavita_target(connection, target)
         if row is None:
@@ -858,9 +953,12 @@ class HeadlessAdmin:
             raise InvalidConfigValue("a password or a key is needed")
         with self._engine.connect() as connection:
             old_key = load_admin_key(self._vault, connection, row.id).reveal()
-        old_name = str(row.config.get("key_name", KEY_NAME))
-        stamp = self._clock.now().strftime("%Y%m%d")
-        new_name = f"{KEY_NAME}-{stamp}"
+        # the name of the key on record, and only that one: a pasted key has none, and a name
+        # deduced here would find the key of another installation (`_revoke` looks by value, then
+        # by name) — an empty name never looks by name at all (L91)
+        old_name = str(row.config.get("key_name", ""))
+        pasted = row.config.get("key_source") == KEY_PASTED  # the admin's own key, not ours
+        new_name = key_name_at(self._clock.now())  # never a name an earlier key holds (L91)
         if api_key is not None:
             register_secret_value(api_key)
             exchanged = self._kavita.exchange_with_key(
@@ -879,7 +977,12 @@ class HeadlessAdmin:
             records.set_target_config(
                 connection,
                 row.id,
-                {**row.config, "key_expires_at": expires_at, "key_name": new_name},
+                {
+                    **row.config,
+                    "key_expires_at": expires_at,
+                    "key_name": new_name,
+                    "key_source": KEY_EXCHANGED,
+                },
             )
             health = load_health(connection, row.id)
             health.key_notices = KeyNoticeState(exchanged.expires_at, frozenset())
@@ -887,7 +990,9 @@ class HeadlessAdmin:
             health.refresh_waiting()
             save_health(connection, row.id, health)
         try:  # the new key is sealed: a failed revocation leaves the old one to expire
-            if api_key is not None:
+            if pasted:  # the admin's own key is theirs: a rotation never deletes it (L91)
+                revoked = False
+            elif api_key is not None:
                 revoked = self._kavita.revoke_with_key(
                     url=str(row.config["url"]), api_key=api_key, key=old_key,
                     key_name="" if old_name == new_name else old_name,
@@ -1159,6 +1264,7 @@ class HeadlessAdmin:
             if destination.root_subpath != subpath:
                 raise ShelfConflict(f"the shelf {name!r} is bound to another folder")
             return ShelfCreated(shelf.id, destination.id, False)
+        self._prepare_root(target_row, subpath)  # before a shelf is made on a folder to come
         shelf_id = (
             shelf.id
             if shelf is not None
@@ -1182,6 +1288,51 @@ class HeadlessAdmin:
             raise  # the empty folder `_make_folder` made stays: deleting is fsops' alone
         _log.info("headless.shelf_created", name=name, target=target)
         return ShelfCreated(shelf_id, destination_id, True)
+
+    def _prepare_root(self, target_row: Any, subpath: str) -> None:
+        """EF-UX-001, L91: the folder a shelf will be written into may not be on the disk yet (a
+        fresh install, a volume mounted empty). The declared root above it is made when the mount
+        is there, then stamped and registered like any other root; when nothing is mounted above,
+        nothing is made and the refusal names the folder the machine waits for
+        (`target.root_missing`, never a 500). The library folder itself is never made: a
+        container that runs without its volume would create it on its own disk, and the admin
+        would never learn the volume is missing."""
+        if self._roots is None or self._linker is None:
+            return
+        writable = PathMap(  # the same reading of the map as `load_context`, never a filter here
+            tuple(
+                PathEntry(e["local"], e["remote"], PathMode(e.get("mode", "rw")))
+                for e in target_row.path_map or []
+            )
+        ).writable()
+        if not writable:
+            return
+        base = writable[0].local
+        folder = clean_absolute(f"{base}/{subpath}") if subpath else base
+        if Path(base).is_dir():
+            return  # the root is there: the folder of the shelf is made under it
+        if base == clean_absolute(os.path.abspath(self._roots.library_dir)):
+            raise TargetRootMissing(
+                f"the library folder {base} does not exist and no volume is mounted on it:"
+                f" the shelf needs {folder}. Mount the library volume, then make the shelf again"
+            )
+        if not Path(base).parent.is_dir():
+            raise TargetRootMissing(
+                f"the library folder {base} does not exist and nothing is mounted above it:"
+                f" the shelf needs {folder}. Mount the library volume, then make the shelf again"
+            )
+        try:
+            self._roots.check(base, PathMode.RW)  # under the library, away from /data and /store
+            make_root_folder(Path(base))  # the sole writer, never a parent of it
+        except RootRefusedError as refusal:
+            raise InvalidConfigValue(str(refusal)) from None
+        except OSError as error:
+            raise TargetRootMissing(
+                f"the library folder {base} could not be made ({error.strerror}): the shelf"
+                f" needs {folder}"
+            ) from None
+        _log.info("headless.root_made", path=base)
+        self._bootstrap()  # stamped and registered before the folder of the shelf is made
 
     def _make_folder(self, destination_id: str) -> None:
         """The folder of the destination exists before the first export and the library link: the

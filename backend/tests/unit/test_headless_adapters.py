@@ -307,6 +307,137 @@ def test_kavita_password_refused_by_oidc_is_told_apart_from_a_wrong_password(
     assert failed.value.reason == reason
 
 
+# -- « Tester la connexion » : the look at Kavita without the add (L91) ---------------------------
+
+
+def _look(
+    *, login: int = 200, admin: bool = True, named: bool = True, info: int = 200
+) -> tuple[object, list[httpx2.Request]]:
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if request.url.path == "/api/Account/login":
+            if login != 200:
+                return httpx2.Response(login, json={"title": "Unauthorized"})
+            who = {"username": "reader-admin"} if named else {}
+            return httpx2.Response(200, json={"token": "jwt-0038", **who})
+        if request.url.path == "/api/Users":
+            return httpx2.Response(200 if admin else 403, json=[])
+        if request.url.path == "/api/Server/server-info-slim":
+            return httpx2.Response(info, json={"kavitaVersion": "0.9.1.4"})
+        return httpx2.Response(404)
+
+    return handler, seen
+
+
+def test_the_look_at_kavita_with_a_pasted_key_reads_the_account_and_creates_nothing() -> None:
+    """L91: the key signs in, the account is an administrator, the version comes back — and
+    Kavita is asked for nothing else: no key is created, and the key travels in no URL."""
+    handler, seen = _look()
+    got = _by_key(handler).check_key(url=BASE, api_key=PASTED)
+    assert (got.username, got.version) == ("reader-admin", "0.9.1.4")
+    paths = [request.url.path for request in seen]
+    assert paths == ["/api/Account/login", "/api/Users", "/api/Server/server-info-slim"]
+    assert PASTED not in " ".join(str(request.url) for request in seen)
+
+
+def test_the_look_at_kavita_asks_the_administrator_route_with_the_session_of_the_key() -> None:
+    """`/api/Users` is the administrator's route and takes the session an Auth Key sign-in opened
+    (`Authorization: Bearer`), as the exchange of the account does; read with `x-api-key` a Kavita
+    answers 401 and every key would be called a member's. The version is read with the key
+    itself, as the exchange reads the key it created (L91)."""
+    handler, seen = _look()
+    _by_key(handler).check_key(url=BASE, api_key=PASTED)
+    users = next(request for request in seen if request.url.path == "/api/Users")
+    assert users.headers["authorization"] == "Bearer jwt-0038"
+    info = next(r for r in seen if r.url.path == "/api/Server/server-info-slim")
+    assert info.headers["x-api-key"] == PASTED
+
+
+def test_a_revoke_given_no_name_never_deletes_the_key_of_another_installation() -> None:
+    """Kavita may hold a key named « shelfhold » from another installation. A revocation that
+    knows no name of its own finds the old key by value only, and leaves that one alone (L91)."""
+    seen: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if request.url.path == "/api/Account/login":
+            return httpx2.Response(200, json={"token": "jwt-0038"})
+        if request.url.path == "/api/Account/auth-keys":
+            return httpx2.Response(
+                200, json=[{"id": 1, "key": "another-installation-key", "name": "shelfhold"}]
+            )
+        return httpx2.Response(200)
+
+    assert not _by_key(handler).revoke(
+        url=BASE, username="u", password="pw-0038", key="gone", key_name=""
+    )
+    assert not [request for request in seen if request.method == "DELETE"]
+
+
+def test_the_look_at_kavita_with_the_account_and_its_password_names_the_account() -> None:
+    """L91: the other way of the reader forms: the account signs in once and is named back."""
+    handler, seen = _look(named=False)
+    got = _by_key(handler).check_password(url=BASE, username="u", password="pw-0038")
+    assert (got.username, got.version) == ("u", "0.9.1.4")
+    assert json.loads(seen[0].content) == {"username": "u", "password": "pw-0038"}
+
+
+@pytest.mark.parametrize(
+    ("handler", "reason"),
+    [
+        (_look(login=401)[0], "key_refused"),
+        (_look(login=500)[0], "key_login_unavailable"),
+        (_look(admin=False)[0], "not_admin"),
+    ],
+)
+def test_the_look_at_kavita_is_refused_with_a_closed_reason(handler: object, reason: str) -> None:
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(handler).check_key(url=BASE, api_key=PASTED)
+    assert failed.value.reason == reason and PASTED not in str(failed.value)
+
+
+def test_the_look_at_kavita_tells_a_refused_password_from_an_unavailable_sign_in() -> None:
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(_look(login=401)[0]).check_password(url=BASE, username="u", password="pw-0038")
+    assert failed.value.reason == "password_refused" and "pw-0038" not in str(failed.value)
+
+
+def test_the_look_at_kavita_on_an_unreachable_address_is_told_so() -> None:
+    def make(_url: str) -> IntegrationFetcher:
+        raise FetchError("blocked")
+
+    exchange = HttpKavitaKeyExchange(make)
+    with pytest.raises(TargetExchangeFailed) as failed:
+        exchange.check_key(url=BASE, api_key=PASTED)
+    assert failed.value.reason == "unreachable"
+    with pytest.raises(TargetExchangeFailed) as other:
+        exchange.check_password(url=BASE, username="u", password="pw-0038")
+    assert other.value.reason == "unreachable"
+
+
+def test_the_name_of_the_key_taken_is_told_for_what_it_is_and_never_blames_the_account() -> None:
+    """L91: Kavita answers 400 when a key of that name already exists. The refusal says so (the
+    way out is to revoke it), not « is the account an admin? », and never the password."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/Account/login":
+            return httpx2.Response(200, json={"token": "jwt-0038"})
+        if request.url.path == "/api/Account/create-auth-key":
+            return httpx2.Response(400, json={"title": "Name is already in use"})
+        return httpx2.Response(200, json={"kavitaVersion": "0.9.1.4"})
+
+    with pytest.raises(TargetExchangeFailed) as failed:
+        _by_key(handler).exchange(
+            url=BASE, username="u", password="pw-0038",
+            key_name="shelfhold-20261105-b26e", expires_days=90,
+        )  # fmt: skip
+    assert failed.value.reason == "key_name_taken"
+    assert "shelfhold-20261105-b26e" in str(failed.value)
+    assert "pw-0038" not in str(failed.value)
+
+
 def test_kavita_revoke_with_key_signs_in_with_the_key_and_deletes_the_old_one() -> None:
     seen: list[httpx2.Request] = []
 

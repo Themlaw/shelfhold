@@ -8,6 +8,7 @@ __all__ = [
     "ChannelValidator",
     "ExchangedKey",
     "KavitaKeyExchange",
+    "KeyChecked",
     "KomgaProbe",
     "KomgaProbed",
     "ShelfLinkPort",
@@ -29,7 +30,27 @@ class ExchangedKey:
         return f"ExchangedKey(<redacted>, expires_at={self.expires_at!r})"
 
 
+@dataclass(frozen=True)
+class KeyChecked:
+    """What a look at Kavita with a credential found: the account it opens, its version (L91)."""
+
+    username: str | None
+    version: str | None
+
+
 class KavitaKeyExchange(Protocol):
+    def check_key(self, *, url: str, api_key: str) -> KeyChecked:
+        """« Tester la connexion » with an Auth Key the admin pasted: the address answers, the key
+        is accepted, the account is an administrator, and the version comes with it. Nothing is
+        created and nothing is kept (L91). `TargetExchangeFailed`, with a closed `reason`, when
+        any of it is refused: never the key in the message."""
+        ...
+
+    def check_password(self, *, url: str, username: str, password: str) -> KeyChecked:
+        """The same look with an account and its password: the account Kavita names and the
+        version it says it is; nothing is created, nothing is kept (L91)."""
+        ...
+
     def exchange(
         self, *, url: str, username: str, password: str, key_name: str, expires_days: int
     ) -> ExchangedKey: ...

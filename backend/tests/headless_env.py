@@ -30,13 +30,35 @@ KAVITA_URL = "http://kavita.internal:5000"
 SUWAYOMI_URL = "http://suwayomi.internal:4567"
 
 
+@dataclass(frozen=True)
+class KeyChecked:
+    """What a look at Kavita with a credential found; the shape the port will return (L91)."""
+
+    username: str | None
+    version: str | None
+
+
 @dataclass
 class FakeKavitaExchange:
     """The `KavitaKeyExchange` port: records what it was asked, hands out one synthetic key."""
 
     calls: list[dict[str, object]] = field(default_factory=list)
     revoked: list[dict[str, object]] = field(default_factory=list)
-    refuse_with: str | None = None  # a `reason` of `TargetExchangeFailed`: the next exchange fails
+    refuse_with: str | None = None  # a `reason` of `TargetExchangeFailed`: the next call fails
+
+    def check_key(self, *, url: str, api_key: str) -> KeyChecked:
+        """The look of « Tester la connexion » with a pasted key (L91): nothing is created."""
+        self.calls.append({"url": url, "api_key": api_key, "check": True})
+        if self.refuse_with is not None:
+            raise TargetExchangeFailed("refused", reason=self.refuse_with)
+        return KeyChecked("reader-admin", "0.9.1.4")
+
+    def check_password(self, *, url: str, username: str, password: str) -> KeyChecked:
+        """The same look with an account and its password: the account Kavita names."""
+        self.calls.append({"url": url, "username": username, "password": password, "check": True})
+        if self.refuse_with is not None:
+            raise TargetExchangeFailed("refused", reason=self.refuse_with)
+        return KeyChecked(username, "0.9.1.4")
 
     def exchange_with_key(
         self, *, url: str, api_key: str, key_name: str, expires_days: int

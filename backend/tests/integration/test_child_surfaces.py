@@ -530,6 +530,10 @@ CLOSED = (
     "POST /api/v1/targets/komga",  # M4 L46: a reserved action (target.add_komga)
     "POST /api/v1/targets/cwa",  # M4 L46: a reserved action (config.path_map)
     "POST /api/v1/targets/kobo",  # M6 L16: a reserved action (config.path_map)
+    # L91: « Tester la connexion » before a reader is added — the same guard as the add, and a
+    # child gets nothing back of what the server says (403 by session, 403 by key)
+    "POST /api/v1/targets/kavita/test",
+    "POST /api/v1/targets/komga/test",
     "POST /api/v1/destinations/{destination_id}/sync-progress",  # M4 L46: reserved
     "POST /api/v1/targets/{target_id}/recheck",
     "POST /api/v1/targets/{target_id}/reconnect",

@@ -17,7 +17,7 @@
   // and without the admin-rights question (it was answered when the reader was connected).
   import { onDestroy } from 'svelte';
   import { addTarget } from '#lib/api/index.ts';
-  import { listTargets, rotateKey } from '#lib/admin/api.ts';
+  import { listTargets, rotateKey, testKavita } from '#lib/admin/api.ts';
   import { openLink, type TargetRow } from '#lib/admin/readers.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { formatDate, t, type MessageKey } from '#lib/i18n/index.ts';
@@ -102,6 +102,11 @@
   let addressInvalid = $state(false);
   let mapInvalid = $state(false);
   let reauthMethods = $state<string[] | null>(null);
+  /** what to run once the password is typed again: the connection, or the look (L91) */
+  let replay = $state<(() => Promise<void>) | null>(null);
+  /** « Tester la connexion »: what the look found, or the refusal, before anything is created */
+  let testing = $state(false);
+  let looked = $state<{ ok: boolean; what: string; how: string | null } | null>(null);
   /** the question in hand: the last one the person moved to, which the others fold away from */
   // the mode is that of the screen the component stands on: it never changes while it is drawn
   // svelte-ignore state_referenced_locally
@@ -415,9 +420,8 @@
         wipe();
         onrotated?.();
       } catch (error) {
-        if (needsReauth(error)) {
-          reauthMethods = problemOf(error).reauth_methods ?? ['password'];
-        } else if (needsSession(error)) {
+        if (askAgain(error, connect)) return; // the password is asked in place, then it runs again
+        if (needsSession(error)) {
           wipe();
           onsignedout?.();
         } else {
@@ -464,9 +468,8 @@
       connected = { id: data.id, row };
       if (!embedded) cancelAdvance = advanceTo(`/reglages/destinations/${encodeURIComponent(data.id)}`, 3000);
     } catch (error) {
-      if (needsReauth(error)) {
-        reauthMethods = problemOf(error).reauth_methods ?? ['password'];
-      } else if (needsSession(error)) {
+      if (askAgain(error, connect)) return; // the password is asked in place, then it runs again
+      if (needsSession(error)) {
         wipe();
         onsignedout?.();
       } else {
@@ -485,17 +488,62 @@
     }
   }
 
+  /** The address the look is about: the one typed, or the one a renewal already knows. */
+  const lookedUp = $derived(mode === 'rotate' ? (knownUrl ?? '') : url.trim());
+
+  /** « Tester la connexion »: the address, the key (or the account) and the version, without
+   * creating a key and without storing anything (L91). The refusal is told where a refusal of the
+   * connection would be, and never blocks the connection itself. */
+  async function testConnection(): Promise<void> {
+    if (way === null || lookedUp === '') return;
+    testing = true;
+    looked = null;
+    try {
+      const seen = await testKavita(
+        way === 'key'
+          ? { url: lookedUp, api_key: apiKey.trim() }
+          : { url: lookedUp, username: username.trim(), password }
+      );
+      const facts = [
+        seen.version === null ? null : t('readers.test.version', { version: seen.version }),
+        seen.account === null ? null : t('readers.test.account', { account: seen.account })
+      ].filter((fact): fact is string => fact !== null);
+      looked = { ok: true, what: t('readers.test.ok'), how: facts.join(' · ') || null };
+    } catch (error) {
+      if (askAgain(error, testConnection)) return; // the password is asked in place
+      const view = problemView(error);
+      looked = {
+        ok: false,
+        what: view.title,
+        how: [view.cause, view.action].filter(Boolean).join(' ') || null
+      };
+    } finally {
+      testing = false;
+    }
+  }
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     return connect();
   };
 
+  /** A stale password is asked in place, and the gesture that needed it runs once more. */
+  function askAgain(error: unknown, again: () => Promise<void>): boolean {
+    if (!needsReauth(error)) return false;
+    replay = again;
+    reauthMethods = problemOf(error).reauth_methods ?? ['password'];
+    return true;
+  }
+
   async function afterReauth(): Promise<void> {
+    const again = replay;
+    replay = null;
     reauthMethods = null;
-    await connect();
+    if (again) await again();
   }
 
   function cancelReauth(): void {
+    replay = null;
     reauthMethods = null;
     wipe();
   }
@@ -889,8 +937,19 @@
       {/if}
 
       {#if ready}
+        {#if looked}
+          <Say
+            tone={looked.ok ? 'success' : 'danger'}
+            what={looked.what}
+            how={looked.how}
+            live={looked.ok ? 'polite' : 'assertive'}
+          />
+        {/if}
         <div class="go">
           <div class="go__main">
+            <Button type="button" variant="ghost" loading={testing} onclick={testConnection}>
+              {t('readers.test.do')}
+            </Button>
             <Button type="submit" variant="primary" size="lg" icon="plug" loading={busy}>
               {mode === 'rotate' ? t('readers.sheet.rotate_do') : t('admin.wizard.kavita.connect')}
             </Button>

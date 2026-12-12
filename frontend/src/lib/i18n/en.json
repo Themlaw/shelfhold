@@ -1980,6 +1980,12 @@
   "readers.kavita.key_step_paste": "Paste it here.",
   "readers.kavita.key": "Kavita key",
   "readers.kavita.key_hint": "It is never kept: Shelfhold creates another one, its own, that expires.",
+  "readers.komga.err.key_refused.how": "Copy it again from Komga's « API keys », or make a new one: it may have been deleted.",
+  "readers.komga.err.key_refused.what": "Komga did not recognise this key.",
+  "readers.komga.err.not_admin.how": "Shelfhold needs an administrator's rights on Komga: take the key of an account that has them.",
+  "readers.komga.err.not_admin.what": "This key does not open an administrator account of Komga.",
+  "readers.komga.err.unreachable.how": "Check the address as Shelfhold sees it from its own network, and that Komga is running.",
+  "readers.komga.err.unreachable.what": "Shelfhold could not reach Komga at this address.",
   "readers.komga.help": "Komga connects with an API key you create in its account.",
   "readers.komga.url": "Komga address",
   "readers.komga.open": "Open Komga",
@@ -3036,7 +3042,7 @@
   "onb.reader.kavita_shelves": "“Continue” links the “Livres” shelf to Kavita, in a folder of the same name. The other shelves are linked later, from the reader's sheet.",
   "onb.reader.kavita_help": "Shelfhold connects to it once, with a key or an account, then forgets what you typed.",
   "onb.reader.shelfhold_help": "No reader is connected: you read directly in Shelfhold.",
-  "onb.reader.other": "Another reader? « Skip » leaves it for later, in the settings.",
+  "onb.reader.other": "Another reader? Choose it here: the same form as in the settings. “Skip” leaves this step for later.",
   "onb.reader.missing": "Choose a reader, or skip this step.",
   "onb.reader.summary_shelfhold": "I read in Shelfhold",
   "onb.reader.summary_kavita": "Kavita, {address}",
@@ -3142,5 +3148,10 @@
   "onb.sources.mirror_aleph": "aleph.gutenberg.org, public domain in the United States (HTTP)",
   "onb.sources.mirror_pglaf": "gutenberg.pglaf.org, public domain in the United States (HTTPS)",
   "onb.sources.mirror_save": "Save and switch on",
-  "opds.form.address_path_needs": "With the key in the path, the address holds '{apiKey}' in place of the key."
+  "opds.form.address_path_needs": "With the key in the path, the address holds '{apiKey}' in place of the key.",
+  "onb.reader.summary_added": "{name} is added.",
+  "readers.test.account": "Account {account}",
+  "readers.test.do": "Test the connection",
+  "readers.test.ok": "The connection works.",
+  "readers.test.version": "Version {version}"
 }

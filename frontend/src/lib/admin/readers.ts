@@ -3,6 +3,10 @@ import { hasMessage, t, type MessageKey } from '#lib/i18n/index.ts';
 
 export type ReaderKind = 'kavita' | 'komga' | 'cwa' | 'kobo' | 'native-folder' | 'none';
 
+/** The kinds one form draws (`ReaderForm`): a folder, or a Komga. A Kavita has its own
+ * conversation (`KavitaConnect`), and « none » adds nothing. */
+export type FormKind = Exclude<ReaderKind, 'kavita' | 'none'>;
+
 /** In the order they are offered: the ones that need a server first, then the folders, then "none". */
 export const READER_KINDS: readonly ReaderKind[] = ['kavita', 'komga', 'cwa', 'kobo', 'native-folder', 'none'];
 

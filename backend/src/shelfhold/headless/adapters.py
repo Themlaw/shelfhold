@@ -16,7 +16,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from shelfhold.export.targets.kavita.errors import TargetError
+from shelfhold.export.targets.kavita.errors import (
+    TargetError,
+    TargetForbidden,
+    TargetKeyRevoked,
+    TargetUnreachable,
+)
 from shelfhold.export.targets.kavita.routes import (
     CREATE_AUTH_KEY,
     DELETE_AUTH_KEY,
@@ -27,7 +32,7 @@ from shelfhold.export.targets.kavita.routes import (
 from shelfhold.export.targets.komga.client import KomgaClient
 from shelfhold.export.targets.komga.credentials import KomgaKey
 from shelfhold.headless.errors import TargetExchangeFailed
-from shelfhold.headless.ports import ExchangedKey, KomgaProbed
+from shelfhold.headless.ports import ExchangedKey, KeyChecked, KomgaProbed
 from shelfhold.infrastructure.clock import SystemClock
 from shelfhold.infrastructure.fetcher import FetchError, GuardedFetcher
 
@@ -82,6 +87,37 @@ class HttpKavitaKeyExchange:
     ) -> None:
         self._fetchers = fetchers
         self._now = clock or (lambda: datetime.now(UTC))
+
+    def check_key(self, *, url: str, api_key: str) -> KeyChecked:
+        """« Tester la connexion » with a pasted Auth Key: signed in once, for this call only, and
+        never kept nor logged (L91)."""
+        try:
+            fetcher = self._fetchers(url)
+            return asyncio.run(
+                self._check(fetcher, url.rstrip("/"), _key_login(api_key), api_key=api_key)
+            )
+        except FetchError:  # unreachable, refused by the SSRF guard or by the DNS blocklist
+            raise TargetExchangeFailed(
+                "Kavita cannot be reached at this address", reason="unreachable"
+            ) from None
+
+    def check_password(self, *, url: str, username: str, password: str) -> KeyChecked:
+        """The same look with the administrator's account: the account Kavita names and the
+        version it says it is (L91)."""
+        try:
+            fetcher = self._fetchers(url)
+            return asyncio.run(
+                self._check(
+                    fetcher,
+                    url.rstrip("/"),
+                    {"username": username, "password": password},
+                    account=username,
+                )
+            )
+        except FetchError:
+            raise TargetExchangeFailed(
+                "Kavita cannot be reached at this address", reason="unreachable"
+            ) from None
 
     def exchange(
         self, *, url: str, username: str, password: str, key_name: str, expires_days: int
@@ -233,6 +269,54 @@ class HttpKavitaKeyExchange:
         finally:
             await fetcher.aclose()
 
+    async def _check(
+        self,
+        fetcher: GuardedFetcher,
+        base: str,
+        body: dict[str, str],
+        *,
+        api_key: str | None = None,
+        account: str | None = None,
+    ) -> KeyChecked:
+        """Sign in once, prove the account is an administrator (`/api/Users`) and read the version
+        of the server: the look of « Tester la connexion », with nothing created (L91)."""
+        try:
+            login = await fetcher.post(base + LOGIN.path, json=body)
+            document = _json(login.body)
+            token = document.get("token") if login.status == 200 else None
+            if not isinstance(token, str) or not token:
+                if api_key is not None:
+                    if login.status in (401, 403):
+                        raise TargetExchangeFailed("Kavita refused this key", reason="key_refused")
+                    # a Kavita that cannot sign in with a key did not judge the key: not its fault
+                    raise TargetExchangeFailed(
+                        "Kavita did not take the key sign-in", reason="key_login_unavailable"
+                    )
+                raise _login_refusal(login)
+            signed = {"Authorization": f"Bearer {token}"}
+            probe = await fetcher.get(base + USERS.path, headers=signed)  # an administrator's route
+            if probe.status in (401, 403):
+                raise TargetExchangeFailed(
+                    "this account is not an administrator of Kavita", reason="not_admin"
+                )
+            if probe.status != 200:
+                raise TargetExchangeFailed(
+                    "Kavita did not answer the check", reason="key_login_unavailable"
+                )
+            # the version, read with the key the admin pasted (as the exchange reads it with the
+            # key it created): the same route, the same header
+            shown = {"x-api-key": api_key} if api_key is not None else signed
+            info = await fetcher.get(base + SERVER_INFO, headers=shown)
+
+            version = _json(info.body).get("kavitaVersion") if info.status == 200 else None
+            named = document.get("username") or account
+            return KeyChecked(
+                named if isinstance(named, str) and named else None,
+                version if isinstance(version, str) else None,
+            )
+        finally:
+            await fetcher.aclose()
+
     async def _exchange(
         self,
         fetcher: GuardedFetcher,
@@ -317,6 +401,15 @@ class HttpKavitaKeyExchange:
         document = _json(created.body)
         key = document.get("key") if created.status == 200 else None
         if not isinstance(key, str) or not key:
+            if created.status in (400, 409):
+                # Kavita refuses a name another key already holds with a 400: the account did
+                # nothing wrong, and the way out is to revoke the key of that name (L91)
+                raise TargetExchangeFailed(
+                    f"Kavita refused the name {key_name!r} of the key: an auth key of that name"
+                    " already exists. Revoke it in Kavita (user settings, auth keys), then"
+                    " connect again",
+                    reason="key_name_taken",
+                )
             raise TargetExchangeFailed(
                 "Kavita did not create the key (is the account an admin?)", reason="key_not_created"
             )
@@ -349,13 +442,24 @@ class HttpKomgaProbe:
         try:
             fetcher = self._fetchers(url)
         except FetchError:  # refused by the SSRF guard before any request
-            raise TargetExchangeFailed("Komga cannot be reached at this address") from None
+            raise TargetExchangeFailed(
+                "Komga cannot be reached at this address", reason="unreachable"
+            ) from None
         try:
             return KomgaProbed(asyncio.run(self._probe(fetcher, url, api_key)))
-        except (TargetError, FetchError):
+        except TargetKeyRevoked:  # 401: a key this Komga does not know
+            raise TargetExchangeFailed("Komga refused this key", reason="key_refused") from None
+        except TargetForbidden:  # 403: a key, but not an administrator's
             raise TargetExchangeFailed(
-                "Komga refused this key or cannot be reached: the key of an administrator"
-                " account is needed"
+                "this account is not an administrator of Komga", reason="not_admin"
+            ) from None
+        except TargetUnreachable:  # asleep, refused, timed out: no judgement on the key
+            raise TargetExchangeFailed(
+                "Komga cannot be reached at this address", reason="unreachable"
+            ) from None
+        except (TargetError, FetchError):  # a 404, a 5xx, an unreadable answer
+            raise TargetExchangeFailed(
+                "Komga did not answer the check", reason="key_login_unavailable"
             ) from None
 
     @staticmethod
