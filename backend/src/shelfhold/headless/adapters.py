@@ -16,7 +16,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from shelfhold.export.targets.kavita.errors import TargetError
+from shelfhold.export.targets.kavita.errors import (
+    TargetError,
+    TargetForbidden,
+    TargetKeyRevoked,
+    TargetUnreachable,
+)
 from shelfhold.export.targets.kavita.routes import (
     CREATE_AUTH_KEY,
     DELETE_AUTH_KEY,
@@ -437,13 +442,24 @@ class HttpKomgaProbe:
         try:
             fetcher = self._fetchers(url)
         except FetchError:  # refused by the SSRF guard before any request
-            raise TargetExchangeFailed("Komga cannot be reached at this address") from None
+            raise TargetExchangeFailed(
+                "Komga cannot be reached at this address", reason="unreachable"
+            ) from None
         try:
             return KomgaProbed(asyncio.run(self._probe(fetcher, url, api_key)))
-        except (TargetError, FetchError):
+        except TargetKeyRevoked:  # 401: a key this Komga does not know
+            raise TargetExchangeFailed("Komga refused this key", reason="key_refused") from None
+        except TargetForbidden:  # 403: a key, but not an administrator's
             raise TargetExchangeFailed(
-                "Komga refused this key or cannot be reached: the key of an administrator"
-                " account is needed"
+                "this account is not an administrator of Komga", reason="not_admin"
+            ) from None
+        except TargetUnreachable:  # asleep, refused, timed out: no judgement on the key
+            raise TargetExchangeFailed(
+                "Komga cannot be reached at this address", reason="unreachable"
+            ) from None
+        except (TargetError, FetchError):  # a 404, a 5xx, an unreadable answer
+            raise TargetExchangeFailed(
+                "Komga did not answer the check", reason="key_login_unavailable"
             ) from None
 
     @staticmethod

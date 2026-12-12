@@ -57,7 +57,20 @@ une courte suite aléatoire (`shelfhold-20261105-b26e`) : Kavita refuse un nom d
 refus le dit (supprimez la clé de ce nom dans Kavita, puis recommencez), sans mettre en cause le
 compte. Sur un Kavita qui refuse les mots de passe, le refus le dit aussi :
 « Votre Kavita n'accepte pas les mots de passe (connexion par OIDC) : utilisez une clé ».
-`target rotate-key` accepte aussi `--api-key-file`.
+
+Une clé collée n'a pas d'échéance à nous : c'est Kavita qui la donne, dans l'en-tête
+`authkey-expires` de ses réponses, et Shelfhold la lit au premier appel qui passe (une
+synchronisation, une vérification de la fiche du lecteur). Tant qu'aucun appel n'a eu lieu,
+`GET /api/v1/targets` ne dit donc aucune date pour ce lecteur, et les rappels `target.key_expiring`
+(14 et 1 jours) ne peuvent partir qu'une fois cette date connue. Une clé échangée, elle, porte son
+échéance dès l'ajout : c'est Shelfhold qui l'a créée, il sait quand elle meurt.
+
+`target rotate-key` accepte aussi `--api-key-file`, pour un Kavita qui ne prend pas de mot de
+passe. La différence avec l'ajout est voulue : à l'ajout, la clé collée **est** la clé du lecteur ;
+à la rotation, elle ouvre la porte le temps de l'appel et Shelfhold crée une clé de lui, sous son
+propre nom. La clé collée n'est jamais supprimée : elle appartient à l'administrateur, pas à
+Shelfhold, et aucune rotation ne la révoque, ni par sa valeur ni par un nom déduit (le nom d'une
+clé de Shelfhold ne s'invente pas : deux installations peuvent en avoir une du même nom).
 
 **Tester la connexion.** `POST /api/v1/targets/kavita/test` (adresse, et `api_key` ou
 `username`/`password`) et `POST /api/v1/targets/komga/test` (adresse, `api_key`) répondent ce que

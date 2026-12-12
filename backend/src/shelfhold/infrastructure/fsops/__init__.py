@@ -39,6 +39,7 @@ from shelfhold.infrastructure.fsops.identity import FileIdentity, identity_of
 from shelfhold.infrastructure.fsops.openat2 import openat2_supported
 from shelfhold.infrastructure.fsops.plain import open_regular
 from shelfhold.infrastructure.fsops.reading import GenerationSource, RootReading
+from shelfhold.infrastructure.fsops.root_folder import make_root_folder
 from shelfhold.infrastructure.fsops.sentinel import create_sentinel, read_sentinel
 
 __all__ = [
@@ -76,6 +77,7 @@ __all__ = [
     "TombstonePendingError",
     "create_sentinel",
     "identity_of",
+    "make_root_folder",
     "new_probe_name",
     "open_regular",
     "openat2_supported",

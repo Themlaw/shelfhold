@@ -112,6 +112,7 @@ from shelfhold.i18n import t
 from shelfhold.infrastructure.clock import Clock
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.fetcher import DnsResolutionError
+from shelfhold.infrastructure.fsops import make_root_folder
 from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.logging import register_secret_value
 from shelfhold.infrastructure.secrets import registry
@@ -130,6 +131,8 @@ __all__ = [
 
 KEY_NAME = "shelfhold"
 KEY_DAYS = 90  # the Kavita key expires; `target.key_expiring` warns at 14 and 1 days
+KEY_PASTED = "pasted"  # the key the admin made in Kavita: theirs, so a rotation never deletes it
+KEY_EXCHANGED = "exchanged"  # a key of Shelfhold's own, created by an exchange and named here
 
 
 def key_name_at(now: datetime) -> str:
@@ -642,7 +645,11 @@ class HeadlessAdmin:
             register_secret_value(api_key)  # scrubbed by value from every later log line
             checked = self._kavita.check_key(url=clean_url, api_key=api_key)
             key, version, key_id, expires = api_key, checked.version, None, None
-            config: dict[str, Any] = {"url": clean_url, "username": checked.username or ""}
+            config: dict[str, Any] = {
+                "url": clean_url,
+                "username": checked.username or "",
+                "key_source": KEY_PASTED,
+            }
             orphan = (
                 "the key of this reader was checked in Kavita but could not be sealed: run the"
                 " command again (nothing was created there)"
@@ -664,6 +671,7 @@ class HeadlessAdmin:
                 "username": username,
                 "key_name": key_name,
                 "key_expires_at": expires.isoformat() if expires else None,
+                "key_source": KEY_EXCHANGED,
             }
             ident = f" (id {key_id})" if key_id is not None else ""
             orphan = (
@@ -930,7 +938,10 @@ class HeadlessAdmin:
         """`target rotate-key`: a new named key from the dedicated admin account, sealed in place
         of the old one, which Kavita lets expire; the J-14 / J-1 notices start over. With an
         `api_key` (an Auth Key the admin created in Kavita) instead of the password, for a Kavita
-        that takes no password: it signs in for this call only and is never kept."""
+        that takes no password: it opens the door of this call and is never kept.
+
+        A key the admin made in Kavita (`key_source: "pasted"`) is deleted by no rotation: it is
+        not Shelfhold's. The new key is then one of Shelfhold's own, under its own name (L91)."""
         with self._engine.connect() as connection:
             row = records.kavita_target(connection, target)
         if row is None:
@@ -942,7 +953,11 @@ class HeadlessAdmin:
             raise InvalidConfigValue("a password or a key is needed")
         with self._engine.connect() as connection:
             old_key = load_admin_key(self._vault, connection, row.id).reveal()
-        old_name = str(row.config.get("key_name", KEY_NAME))
+        # the name of the key on record, and only that one: a pasted key has none, and a name
+        # deduced here would find the key of another installation (`_revoke` looks by value, then
+        # by name) — an empty name never looks by name at all (L91)
+        old_name = str(row.config.get("key_name", ""))
+        pasted = row.config.get("key_source") == KEY_PASTED  # the admin's own key, not ours
         new_name = key_name_at(self._clock.now())  # never a name an earlier key holds (L91)
         if api_key is not None:
             register_secret_value(api_key)
@@ -962,7 +977,12 @@ class HeadlessAdmin:
             records.set_target_config(
                 connection,
                 row.id,
-                {**row.config, "key_expires_at": expires_at, "key_name": new_name},
+                {
+                    **row.config,
+                    "key_expires_at": expires_at,
+                    "key_name": new_name,
+                    "key_source": KEY_EXCHANGED,
+                },
             )
             health = load_health(connection, row.id)
             health.key_notices = KeyNoticeState(exchanged.expires_at, frozenset())
@@ -970,7 +990,9 @@ class HeadlessAdmin:
             health.refresh_waiting()
             save_health(connection, row.id, health)
         try:  # the new key is sealed: a failed revocation leaves the old one to expire
-            if api_key is not None:
+            if pasted:  # the admin's own key is theirs: a rotation never deletes it (L91)
+                revoked = False
+            elif api_key is not None:
                 revoked = self._kavita.revoke_with_key(
                     url=str(row.config["url"]), api_key=api_key, key=old_key,
                     key_name="" if old_name == new_name else old_name,
@@ -1272,20 +1294,28 @@ class HeadlessAdmin:
         fresh install, a volume mounted empty). The declared root above it is made when the mount
         is there, then stamped and registered like any other root; when nothing is mounted above,
         nothing is made and the refusal names the folder the machine waits for
-        (`target.root_missing`, never a 500)."""
+        (`target.root_missing`, never a 500). The library folder itself is never made: a
+        container that runs without its volume would create it on its own disk, and the admin
+        would never learn the volume is missing."""
         if self._roots is None or self._linker is None:
             return
-        writable = [
-            str(entry["local"])
-            for entry in target_row.path_map or []
-            if entry.get("mode", PathMode.RW.value) == PathMode.RW.value
-        ]
+        writable = PathMap(  # the same reading of the map as `load_context`, never a filter here
+            tuple(
+                PathEntry(e["local"], e["remote"], PathMode(e.get("mode", "rw")))
+                for e in target_row.path_map or []
+            )
+        ).writable()
         if not writable:
             return
-        base = clean_absolute(writable[0])
+        base = writable[0].local
         folder = clean_absolute(f"{base}/{subpath}") if subpath else base
         if Path(base).is_dir():
             return  # the root is there: the folder of the shelf is made under it
+        if base == clean_absolute(os.path.abspath(self._roots.library_dir)):
+            raise TargetRootMissing(
+                f"the library folder {base} does not exist and no volume is mounted on it:"
+                f" the shelf needs {folder}. Mount the library volume, then make the shelf again"
+            )
         if not Path(base).parent.is_dir():
             raise TargetRootMissing(
                 f"the library folder {base} does not exist and nothing is mounted above it:"
@@ -1293,7 +1323,7 @@ class HeadlessAdmin:
             )
         try:
             self._roots.check(base, PathMode.RW)  # under the library, away from /data and /store
-            Path(base).mkdir(exist_ok=True)
+            make_root_folder(Path(base))  # the sole writer, never a parent of it
         except RootRefusedError as refusal:
             raise InvalidConfigValue(str(refusal)) from None
         except OSError as error:
