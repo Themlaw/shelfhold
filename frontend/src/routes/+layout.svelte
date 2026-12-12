@@ -30,6 +30,7 @@
   import MobileTabBar from '#lib/ui/organisms/MobileTabBar.svelte';
   import TableOfContents, { type TocGroup } from '#lib/ui/organisms/TableOfContents.svelte';
   import { notify } from '#lib/ui/toast.svelte.ts';
+  import { openEventStream } from '#lib/stream.ts';
   import '#lib/themes/base.css';
   import '#lib/themes/themes.css';
   import '#lib/themes/eink.css';
@@ -121,6 +122,27 @@
     tabBarPlaces(data.nav ?? [], role).map((place) => ({ href: place.href, label: t(place.labelKey), icon: place.icon }))
   );
   const more = $derived(role !== 'child' && tabs.length > 0);
+
+  // « N séries sont arrivées » (L93): the administration is told while it is in front of the screen,
+  // and the centre of notifications (the activity screen) keeps the rest. The stream is the
+  // server's: what it carries is already filtered for the reader, and the payload is a count.
+  $effect(() => {
+    if (role !== 'admin' || typeof EventSource === 'undefined') return;
+    const handle = openEventStream({
+      types: ['series.arrived'],
+      onEvent: (event) => {
+        const count = typeof event.payload.count === 'number' ? event.payload.count : 0;
+        if (count < 1) return;
+        notify({
+          tone: 'info',
+          title: t('ui.notice.series_arrived_title', { count }),
+          body: t('ui.notice.series_arrived_body')
+        });
+      },
+      onResync: () => undefined
+    });
+    return () => handle.close();
+  });
 
   // The address shown, for the entry marked as current (the router does not reload the layout).
   let pathname = $state(typeof location === 'undefined' ? '/' : location.pathname);

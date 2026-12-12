@@ -79,6 +79,8 @@
   const editionId = $derived(page.params.id ?? '');
   // the exports are the admin's: the other roles do not see the tab, and the route is not asked
   const canExports = $derived(roleOf((page.data as { user?: { role?: unknown } } | undefined)?.user?.role) === 'admin');
+  // the sheet is the administrator's: « Compléter les infos » is offered to them alone (L93)
+  const isAdmin = canExports;
   let sheet = $state<SheetOut | null>(null);
   let readScope = $state<'full' | 'excerpt' | null>(null); // what the read button found: a copy is kept only for a full read
   let problem = $state<ProblemView | null>(null);
@@ -165,6 +167,24 @@
   function cancelReauth(): void {
     retry = null;
     reauthMethods = null;
+  }
+
+  /** « Compléter les infos » (L93): the same enrichment as `shelfhold meta enrich`, run in the
+   * background — the providers answer over the network, so the screen only says it was asked. */
+  async function enrich(): Promise<void> {
+    const answer = await fetch(`/api/v1/editions/${editionId}/enrich`, {
+      method: 'POST',
+      headers: headers(),
+      credentials: 'same-origin'
+    });
+    const body: unknown = await answer.json().catch(() => null);
+    if (!answer.ok) {
+      actionProblem = problemView(body);
+      return;
+    }
+    actionProblem = null;
+    const said = body !== null && typeof body === 'object' ? (body as { message?: unknown }).message : null;
+    message = typeof said === 'string' && said.trim() ? said : t('sheet.enrich_queued');
   }
 
   async function checkNow(): Promise<void> {
@@ -378,6 +398,9 @@
           <ReadButton unitId={sheet.first_unit_id} progress={sheet.progress} bind:scope={readScope} />
           {#if sheet.can.check}
             <Button variant="secondary" size="lg" onclick={checkNow}>{t('sheet.check')}</Button>
+          {/if}
+          {#if isAdmin}
+            <Button variant="secondary" size="lg" onclick={enrich}>{t('sheet.enrich')}</Button>
           {/if}
         </div>
         {#if sheet.progress?.percent != null}

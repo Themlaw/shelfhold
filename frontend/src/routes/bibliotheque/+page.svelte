@@ -24,7 +24,6 @@
   import Skeleton from '#lib/ui/atoms/Skeleton.svelte';
   import EmptyState from '#lib/ui/molecules/EmptyState.svelte';
   import Field from '#lib/ui/molecules/Field.svelte';
-  import Pagination from '#lib/ui/molecules/Pagination.svelte';
   import ProblemAlert, { blockKind, type BlockKind } from '#lib/ui/molecules/ProblemAlert.svelte';
   import SearchBar from '#lib/ui/molecules/SearchBar.svelte';
   import SeriesCard from '#lib/ui/molecules/SeriesCard.svelte';
@@ -32,7 +31,12 @@
   import PageHead from '#lib/ui/organisms/PageHead.svelte';
   import Shelf from '#lib/ui/organisms/Shelf.svelte';
 
-  const PAGE = 24;
+  // The grid is paginated by whole rows: a block is a few rows of the columns the theme draws, so
+  // that a page boundary never leaves a half row and the next screen empty (L93). « Afficher
+  // plus » appends: what is shown is always one prefix of the list, in the same order.
+  const ROWS_PER_BLOCK = 3;
+  const DEFAULT_COLUMNS = 9; // the desktop grid (`--cover-min`, `--content-max`), measured below
+  const MAX_LIMIT = 200; // the bound of `GET /works`
   type Sort = 'title' | 'recent';
   type Layout = 'grid' | 'list';
   type View = { q: string; series: string; shelf: string; sort: Sort; layout: Layout | null; page: number; check: boolean };
@@ -69,15 +73,19 @@
   let facets = true;
   let themeLayout = $state<Layout>('grid');
   let ticket = 0;
+  let shelvesEl = $state<HTMLDivElement | null>(null);
+  let columns = $state(DEFAULT_COLUMNS); // the columns the grid really draws, read from it
 
   const layout = $derived<Layout>(view.layout ?? themeLayout);
-  const pages = $derived(Math.max(1, Math.ceil(total / PAGE)));
+  const block = $derived(Math.max(1, columns) * ROWS_PER_BLOCK);
+  const limit = $derived(Math.min(block * Math.max(1, view.page), MAX_LIMIT));
   const filtered = $derived(view.q !== '' || view.series !== '' || view.shelf !== '' || view.check);
   const admin = $derived(meRole === 'admin');
   // the titles to check are corrected on the administration sheet (the rename of the title is there)
   const checking = $derived(view.check && admin);
-  const from = $derived((view.page - 1) * PAGE + 1);
-  const to = $derived((view.page - 1) * PAGE + works.length);
+  const from = 1; // the list is shown from its first Work: « Afficher plus » appends
+  const to = $derived(works.length);
+  const more = $derived(works.length < total && works.length < MAX_LIMIT);
   const seriesName = $derived(series.find((s) => s.id === view.series)?.title ?? '');
   const shelfName = $derived(shelfChoices?.find((s) => s.id === view.shelf)?.name ?? '');
   const sortOptions = $derived([
@@ -113,8 +121,8 @@
     const mine = ++ticket;
     const { data, error } = await listWorks({
       query: {
-        limit: PAGE,
-        offset: (view.page - 1) * PAGE,
+        limit: limit,
+        offset: 0, // the prefix, not a page: the grid keeps the Works it already shows
         sort: view.sort,
         ...(view.q ? { q: view.q } : {}),
         ...(view.series ? { series_id: view.series } : {}),
@@ -174,6 +182,16 @@
     });
   });
 
+  /** The columns the grid draws now: read from the grid itself, so that a block is whole rows
+   * whatever the theme, the width or the layout. A layout that is not a grid keeps the count. */
+  function measure(): number {
+    const grid = shelvesEl?.querySelector('[role="list"]');
+    if (!grid) return columns;
+    const tracks = getComputedStyle(grid).gridTemplateColumns.trim();
+    const count = tracks ? tracks.split(/\s+/).filter((track) => track && track !== 'none').length : 0;
+    return count > 0 ? count : columns;
+  }
+
   onMount(async () => {
     const value = getComputedStyle(document.documentElement).getPropertyValue(variantProperty('cover_layout')).trim();
     themeLayout = value === 'list' ? 'list' : 'grid';
@@ -187,6 +205,12 @@
       shelfChoices = shelves.error === undefined && shelves.data ? shelves.data.items : null;
     }
     await load();
+    // the width the theme gives the grid decides the block: a measured count reloads once
+    const drawn = measure();
+    if (drawn !== columns) {
+      columns = drawn;
+      await load();
+    }
   });
 </script>
 
@@ -324,14 +348,14 @@
     </EmptyState>
   {:else}
     <p class="folio total" role="status">
-      {#if pages > 1}
+      {#if more || view.page > 1}
         {t('library.range', { from: formatNumber(from), to: formatNumber(to), total: formatNumber(total) })}
       {:else}
         {t('library.total', { count: total })}
       {/if}
     </p>
     {#if layout === 'grid'}
-      <div class="library-shelf">
+      <div class="library-shelf" bind:this={shelvesEl}>
         <Shelf label={t('library.covers')}>
           {#each works as work (work.work_id)}
             <div role="listitem">
@@ -379,7 +403,11 @@
         {/each}
       </ul>
     {/if}
-    <Pagination page={view.page} {pages} label={t('library.pagination')} onpage={(target) => change({ page: target })} />
+    {#if more}
+      <div class="more">
+        <Button variant="secondary" onclick={() => change({ page: view.page + 1 })}>{t('library.show_more')}</Button>
+      </div>
+    {/if}
   {/if}
 </main>
 
@@ -387,6 +415,11 @@
   .check-hint {
     margin: 0 0 var(--space-4);
     max-width: var(--measure);
+  }
+  .more {
+    display: flex;
+    justify-content: center;
+    margin: var(--space-4) 0 var(--space-6);
   }
   .loading {
     margin: 0 0 var(--space-4);
