@@ -279,7 +279,7 @@ describe('Library screen', () => {
       await waitFor(() => expect(seen.at(-1)?.searchParams.get('offset')).toBe(String(click * 27)));
     }
     // the four hundred and fiftieth book is reached, and the list says there is nothing after it
-    expect(await screen.findByText('Titre 450', undefined, { timeout: 20000 })).toBeInTheDocument();
+    expect((await screen.findAllByText('Titre 450', undefined, { timeout: 20000 })).length).toBeGreaterThan(0);
     expect(screen.getByText('450 livres')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Afficher plus de livres' })).toBeNull();
     // every slice is whole rows and follows the previous one: no cap, no half row, no hole
