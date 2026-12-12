@@ -14,18 +14,27 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 
+from shelfhold.config import Settings
 from shelfhold.export.application.precreate import precreate_shelves
 from shelfhold.export.application.shelves import ShelfService
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.ids import new_ulid
-from shelfhold.infrastructure.schema import acquisition, export
+from shelfhold.infrastructure.schema import acquisition, export, platform
 from shelfhold.ops.getting_started import getting_started
+from shelfhold.ops.wiring import open_ops
+from shelfhold.runtime_jobs import follow_handler
+from tests.fakes.suwayomi.server import BASE_URL as SUWAYOMI_URL
+from tests.fakes.suwayomi.server import PASSWORD as SUWAYOMI_PASSWORD
+from tests.fakes.suwayomi.server import USER as SUWAYOMI_USER
 from tests.follow_env import Bench, follow_bench
+from tests.headless_env import KAVITA_PASSWORD, KAVITA_URL
+from tests.l41_env import context, instance
 
 
 def _steps(answer: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -231,3 +240,72 @@ def test_the_row_of_the_shape_before_this_lot_is_not_counted_and_leaves() -> Non
         ]
         assert digest("shelf") not in keys
         assert len(keys) == 2  # the two series of the library, one row each
+
+
+# -- the e2e's own path: the ask, the server's tick, and what the step reads afterwards -----------
+
+
+class _Pools:
+    """The job pools of the server, as the handler of a periodic job sees them."""
+
+    slots = None
+
+    def submit(self, kind: str, **_: object) -> None:
+        return None
+
+
+def waiting_rows(engine: Any) -> int:
+    """How many series wait for a shelf, read from the database as the screens' step does."""
+    with engine.connect() as connection:
+        return int(
+            connection.execute(
+                sa.select(sa.func.count())
+                .select_from(acquisition.follow_notice)
+                .where(acquisition.follow_notice.c.kind == "awaiting_shelf")
+            ).scalar_one()
+        )
+
+
+def schedule_follow_cycle(engine: Any) -> None:
+    """The row the server's scheduler keeps for the cycle: `jobs run` only makes it due."""
+    with engine.begin() as connection:
+        connection.execute(
+            sa.insert(platform.schedule).values(
+                id=new_ulid(),
+                job_kind="follow.cycle",
+                scope_key="",
+                cron="*/15 * * * *",
+                jitter_s=0,
+                enabled=True,
+            )
+        )
+
+
+@pytest.mark.req("EF-SRC-009", "ENF-UX-001")
+def test_the_wait_comes_from_the_cycle_the_scheduler_runs_not_from_the_ask(
+    settings: Settings, tmp_path: Path
+) -> None:
+    """The e2e's path, step for step: a reader, a source, no shelf at all.
+
+    `shelfhold jobs run follow.cycle` (what the journey types) only makes the periodic job due: the
+    server's next tick runs it, a minute at most. Read at once the wait is empty; the cycle the
+    tick runs writes one row per series of the library, and the step then says how many wait — the
+    screens' route reads exactly this."""
+    with instance(settings, tmp_path) as inst:
+        inst.admin.target_add_kavita(
+            name="kavita", url=KAVITA_URL, username="u", password=KAVITA_PASSWORD,
+            accept_admin_risk=True,
+            path_map=[{"local": str(inst.library), "remote": "/manga", "mode": "rw"}],
+        )  # fmt: skip
+        inst.admin.source_add_suwayomi(
+            url=SUWAYOMI_URL, secret=f"{SUWAYOMI_USER}:{SUWAYOMI_PASSWORD}"
+        )
+        ops = open_ops(settings, engine=inst.engine, composition=inst.comp)
+        schedule_follow_cycle(inst.engine)
+        ops.jobs_run_now("follow.cycle")  # the ask, and nothing more
+        assert waiting_rows(inst.engine) == 0  # the tick has not run: the ask writes no row
+        follow_handler(inst.comp, _Pools())(context("follow.cycle"))  # type: ignore[arg-type]
+        assert waiting_rows(inst.engine) == 2  # the two series of the library, held back
+        answer = getting_started(inst.engine, keyring_exported=True, active_sources={"suwayomi"})
+        assert answer["awaiting_shelf"] == 2  # what `/api/v1/setup/steps` answers
+        assert _steps(answer)["shelves"]["state"] == "todo"  # no shelf exists, so no « Fait »
