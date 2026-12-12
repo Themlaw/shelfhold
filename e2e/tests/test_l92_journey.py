@@ -123,7 +123,7 @@ def test_l92_the_shelves_step_files_the_series_on_the_shelf_it_links(
     again = j.shelfhold("jobs", "run", "follow.cycle")
     assert again.code == 0, (again.out, again.err)
     assert wait_for(lambda: awaiting_of(j) == 0, TICK_S), (
-        "les séries attendent une étagère"
+        "des séries restent en attente d'une étagère"
     )
     settled = steps_of(j)
     assert int(str(settled["awaiting_shelf"])) == 0, settled
