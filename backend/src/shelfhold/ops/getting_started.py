@@ -6,6 +6,10 @@ aside ("later") or, for the reader step alone, say that they read in Shelfhold. 
 are the only thing this module writes, in one `app_setting` row: they decide how a step is
 shown, never what the instance does. Only the account is required.
 
+The shelves are the one step that asks two facts: a shelf exists **and** no series of a source
+waits for one (`follow_notice`, one row per series, L92). A shelf that exists is not enough: a
+library of series nobody can file is not a library.
+
 Nothing in the answer is a secret, a path or an address.
 """
 
@@ -25,6 +29,7 @@ from shelfhold.ops.status import jurisdiction_report
 __all__ = [
     "STEP_IDS",
     "Choice",
+    "awaiting_shelf_count",
     "clear_choice",
     "getting_started",
     "remaining_count",
@@ -102,14 +107,30 @@ def _count(connection: Connection, query: sa.Select[Any]) -> int:
     return int(connection.execute(query).scalar_one())
 
 
+def awaiting_shelf_count(connection: Connection) -> int:
+    """The series the sources hold that no shelf can take yet: one row per series in
+    `follow_notice`, written by the follow cycle (EF-SRC-009). Read here, and by the home band,
+    without asking the service anything."""
+    notice = acquisition.follow_notice
+    return _count(
+        connection,
+        sa.select(sa.func.count()).select_from(notice).where(notice.c.kind == "awaiting_shelf"),
+    )
+
+
 def _facts(
-    connection: Connection, *, keyring_exported: bool, active_sources: Collection[str] | None
+    connection: Connection,
+    *,
+    keyring_exported: bool,
+    active_sources: Collection[str] | None,
+    awaiting_shelf: int,
 ) -> dict[str, dict[str, int | bool]]:
     """What the instance holds for each step: a count, or whether it is done. `active_sources` is
     the keys of the sources that are switched on: a row left by marking a library "family" while
     the library is off is no source at work. None counts every row."""
     role = identity.user.c.role
     jurisdiction = jurisdiction_report(connection)
+    shelves = _count(connection, sa.select(sa.func.count()).select_from(export.shelf))
     return {
         "account": {
             "count": _count(
@@ -133,7 +154,9 @@ def _facts(
             )
         },
         "shelves": {
-            "count": _count(connection, sa.select(sa.func.count()).select_from(export.shelf))
+            # a shelf that exists and no series waiting for one: the step is done on both
+            "count": shelves,
+            "done": bool(shelves) and awaiting_shelf == 0,
         },
         "devices": {
             "count": _count(
@@ -170,9 +193,17 @@ def getting_started(
     """`{"steps": [{"id", "state", "count"}...], "remaining": n}`.
 
     `state` is `done` (the instance holds it), `chosen` (the administrator said so), `later` (set
-    aside) or `todo`. `remaining` counts the steps still `todo`: the number the menu shows."""
+    aside) or `todo`. `remaining` counts the steps still `todo`: the number the menu shows.
+    `awaiting_shelf` is the number of series a source holds that no shelf can take yet: the home
+    band says « N séries attendent une étagère » from it."""
     with engine.connect() as connection:
-        facts = _facts(connection, keyring_exported=keyring_exported, active_sources=active_sources)
+        awaiting_shelf = awaiting_shelf_count(connection)
+        facts = _facts(
+            connection,
+            keyring_exported=keyring_exported,
+            active_sources=active_sources,
+            awaiting_shelf=awaiting_shelf,
+        )
         choices = _read_choices(connection)
     steps: list[dict[str, object]] = []
     remaining = 0
@@ -193,7 +224,7 @@ def getting_started(
         if isinstance(count, int):
             entry["count"] = count
         steps.append(entry)
-    return {"steps": steps, "remaining": remaining}
+    return {"steps": steps, "remaining": remaining, "awaiting_shelf": awaiting_shelf}
 
 
 def remaining_count(engine: Engine, *, keyring_exported: bool) -> int:

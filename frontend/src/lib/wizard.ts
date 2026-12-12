@@ -12,6 +12,12 @@ export const SOURCE_NAMES: Readonly<Record<string, MessageKey>> = {
   wikisource: 'admin.wizard.sources.name.wikisource',
   standardebooks: 'admin.wizard.sources.name.standardebooks'
 };
+/** The sources that follow series, by the server's key: what the shelves step says they bring
+ * (« Suwayomi suit 39 séries », L92). */
+export const FOLLOWING_NAMES: Readonly<Record<string, MessageKey>> = {
+  suwayomi: 'sources.name.suwayomi',
+  lncrawl: 'sources.name.lncrawl'
+};
 /** Marked "family" until the admin says otherwise on a fresh instance (D13). */
 export const FAMILY_BY_DEFAULT: readonly string[] = ['gutenberg', 'wikisource'];
 

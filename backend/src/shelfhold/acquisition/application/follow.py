@@ -680,6 +680,8 @@ class FollowCycle:
             return units
 
         found = await self._discovery.run(library, list_units, self._sub_sources)
+        with write_transaction(self._engine) as connection:  # what the source brings (L92)
+            self._ledger.set_library(connection, len(library))
         self._listed = found.units
         report.created += found.created
         report.tombstoned += found.tombstoned

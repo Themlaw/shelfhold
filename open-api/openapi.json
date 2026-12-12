@@ -5122,6 +5122,11 @@
       },
       "GettingStartedOut": {
         "properties": {
+          "awaiting_shelf": {
+            "default": 0,
+            "title": "Awaiting Shelf",
+            "type": "integer"
+          },
           "remaining": {
             "title": "Remaining",
             "type": "integer"
@@ -16285,6 +16290,25 @@
         "title": "WizardDestinationOut",
         "type": "object"
       },
+      "WizardFollowingOut": {
+        "description": "What a source brings: the size of the library its last cycle listed (L92).",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "series"
+        ],
+        "title": "WizardFollowingOut",
+        "type": "object"
+      },
       "WizardJurisdictionOut": {
         "properties": {
           "confirmed": {
@@ -16625,8 +16649,16 @@
       },
       "WizardShelfOut": {
         "properties": {
+          "adult": {
+            "title": "Adult",
+            "type": "boolean"
+          },
           "created": {
             "title": "Created",
+            "type": "boolean"
+          },
+          "linked": {
+            "title": "Linked",
             "type": "boolean"
           },
           "name": {
@@ -16641,7 +16673,9 @@
         "required": [
           "name",
           "phrase",
-          "created"
+          "created",
+          "linked",
+          "adult"
         ],
         "title": "WizardShelfOut",
         "type": "object"
@@ -16666,6 +16700,10 @@
       },
       "WizardStateOut": {
         "properties": {
+          "awaiting_shelf": {
+            "title": "Awaiting Shelf",
+            "type": "integer"
+          },
           "destinations": {
             "items": {
               "$ref": "#/components/schemas/WizardDestinationOut"
@@ -16676,6 +16714,13 @@
           "first_run": {
             "title": "First Run",
             "type": "boolean"
+          },
+          "following": {
+            "items": {
+              "$ref": "#/components/schemas/WizardFollowingOut"
+            },
+            "title": "Following",
+            "type": "array"
           },
           "jurisdiction": {
             "$ref": "#/components/schemas/WizardJurisdictionOut"
@@ -16712,6 +16757,8 @@
           "first_run",
           "shelves",
           "sources",
+          "following",
+          "awaiting_shelf",
           "keyring_exported",
           "jurisdiction"
         ],
@@ -16735,6 +16782,10 @@
             ],
             "title": "Key Expires At"
           },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16743,6 +16794,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "key_expires_at"
         ],
         "title": "WizardTargetOut",

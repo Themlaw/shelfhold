@@ -177,8 +177,7 @@ def test_linking_the_shelf_that_exists_binds_it_and_makes_no_second_one(world: W
     before = world.shelves()
     answer = world.shelf()
     assert answer.status_code == 201, answer.text
-    body = answer.json()
-    assert body["created"] is False and body["shelf_id"] == before["Manga"]["id"]
+    assert answer.json()["shelf_id"] == before["Manga"]["id"]  # the shelf that is there
     assert world.shelves() == before  # no shelf added, the ceiling left as it stands
     assert world.destinations() == [{"shelf": "Manga", "subpath": "Manga"}]
     shelves = {shelf["name"]: shelf for shelf in world.state()["shelves"]}

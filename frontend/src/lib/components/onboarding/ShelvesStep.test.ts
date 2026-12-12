@@ -24,6 +24,7 @@ const shelf = (name: string, over: Record<string, unknown> = {}) => ({
 const target = (over: Record<string, unknown> = {}) => ({
   id: '01JTARG000000000000000000A',
   name: 'kavita',
+  kind: 'kavita',
   key_expires_at: null,
   ...over
 });
@@ -63,8 +64,8 @@ describe('Étagères : l’étape du parcours', () => {
   // req: EF-UX-001
   it('starts from the shelves that exist instead of proposing to make new ones', async () => {
     render(ShelvesStep, { onnext: vi.fn(), onskip: vi.fn() });
-    expect(await screen.findByText(/« Manga »/)).toBeInTheDocument();
-    expect(screen.getByText(/« Famille »/)).toBeInTheDocument();
+    expect(await screen.findByText(/Les livres sont rangés dans l’étagère « Manga »/)).toBeInTheDocument();
+    expect(screen.getByText(/Les livres sont rangés dans l’étagère « Famille »/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Créer les étagères' })).toBeNull();
   });
 
@@ -78,7 +79,12 @@ describe('Étagères : l’étape du parcours', () => {
   // req: EF-UX-001, EF-SRC-009
   it('links the shelf that exists to the reader in one click, and hands the step on', async () => {
     let sent: unknown = null;
+    let family: unknown = null;
     server.use(
+      http.put(`${BASE}/api/v1/setup/sources/family`, async ({ request }) => {
+        family = await request.json();
+        return HttpResponse.json({ family: ['gutenberg'] });
+      }),
       http.post(`${BASE}/api/v1/setup/shelf`, async ({ request }) => {
         sent = await request.json();
         return HttpResponse.json(
@@ -94,6 +100,8 @@ describe('Étagères : l’étape du parcours', () => {
     await vi.waitFor(() => expect(onnext).toHaveBeenCalled());
     // the shelf that is there, as it stands: no ceiling is asked, the folder carries its name
     expect(sent).toEqual({ name: 'Manga', max_age: 'keep', target: 'kavita', subpath: 'Manga' });
+    // the family choice of the step is kept with the same gesture (D13)
+    expect(family).toEqual({ source_keys: ['gutenberg', 'wikisource'] });
     expect(onnext.mock.calls[0]![0]).toMatch(/« Manga »/);
   });
 

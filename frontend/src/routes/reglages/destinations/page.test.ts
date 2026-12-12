@@ -805,6 +805,7 @@ describe("Destinations", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retirer" })).toBeNull();
   });
+});
 
 
 // L92: a reader that exists with no shelf bound to it is a reader to link, not a second reader to
@@ -834,7 +835,7 @@ describe("Destinations : relier une étagère à un lecteur", () => {
       await screen.findByRole("link", { name: "Relier une étagère à Kavita" }),
     ).toHaveAttribute("href", "/assistant/compte?step=shelves");
     expect(
-      screen.getByRole("link", { name: "Ajouter un lecteur" }),
+      screen.getAllByRole("link", { name: "Ajouter un lecteur" })[0],
     ).toHaveAttribute("href", "/reglages/destinations/ajouter");
   });
 

@@ -65,6 +65,7 @@ export type PlaceId =
   | 'offline'
   | 'marks'
   | 'profiles'
+  | 'shelves'
   | 'setup'
   | 'health'
   | 'security'
@@ -103,6 +104,7 @@ const PLACES: Record<PlaceId, Place> = {
   activity: { id: 'activity', href: '/activite', labelKey: 'nav.activity', icon: 'tasks' },
   setup: { id: 'setup', href: '/mise-en-route', labelKey: 'nav.setup', icon: 'toc' },
   health: { id: 'health', href: '/sante', labelKey: 'nav.health', icon: 'pulse' },
+  shelves: { id: 'shelves', href: '/reglages/etageres', labelKey: 'nav.shelves', icon: 'books' },
   settings: { id: 'settings', href: '/reglages', labelKey: 'nav.settings', icon: 'gear' },
   security: { id: 'security', href: '/reglages/securite', labelKey: 'nav.security', icon: 'shield' },
   advanced: { id: 'advanced', href: '/reglages/avance', labelKey: 'nav.advanced', icon: 'gear' },
@@ -210,6 +212,9 @@ export function tableOfContents(
         // the places an administrator comes back to first: on a short screen the list scrolls, and
         // what sits at its end is never seen (Santé, Réglages and Import were under the fold)
         admin && 'health',
+        // the shelves are what a source's series land on: a place of their own, not a sub-page
+        // of the settings alone (L92)
+        admin && 'shelves',
         admin && 'settings',
         admin && 'import',
         tabs.has('activity') && 'activity',

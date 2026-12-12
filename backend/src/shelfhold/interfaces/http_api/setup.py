@@ -51,6 +51,7 @@ FamilyAdmin = Annotated[Principal, Depends(reserved_action(RESERVED_ACTIONS["sou
 class WizardTargetOut(BaseModel):
     id: str
     name: str
+    kind: str  # the server's kind, for the words of the screen (« Kavita »), never an address
     key_expires_at: str | None  # when the dedicated key lapses; the key itself is never shown
 
 
@@ -64,7 +65,16 @@ class WizardDestinationOut(BaseModel):
 class WizardShelfOut(BaseModel):
     name: str
     phrase: str  # the sentence the admin reads: where the files of this shelf go
-    created: bool
+    created: bool  # the instance holds it (else it is one the wizard proposes to make)
+    linked: bool  # a reader reads it: a destination of this shelf exists
+    adult: bool  # no ceiling, or 18+: a series of a source may be filed on it (EF-EXP-050)
+
+
+class WizardFollowingOut(BaseModel):
+    """What a source brings: the size of the library its last cycle listed (L92)."""
+
+    key: str
+    series: int
 
 
 class WizardSourceOut(BaseModel):
@@ -83,6 +93,8 @@ class WizardStateOut(BaseModel):
     first_run: bool
     shelves: list[WizardShelfOut]
     sources: list[WizardSourceOut]
+    following: list[WizardFollowingOut]  # the sources that follow series, with how many
+    awaiting_shelf: int  # the series a source holds that no shelf can take yet (EF-SRC-009)
     keyring_exported: bool  # the server's word: the screen never decides it
     jurisdiction: WizardJurisdictionOut
 
@@ -219,6 +231,7 @@ class StepOut(BaseModel):
 class GettingStartedOut(BaseModel):
     steps: list[StepOut]
     remaining: int  # the steps still to do: what the menu shows
+    awaiting_shelf: int = 0  # the series waiting for a shelf: the home band reads it (L92)
 
 
 class StepChoiceIn(BaseModel):

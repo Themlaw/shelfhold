@@ -226,7 +226,9 @@ class SeriesDiscovery:
             and not (intents.get(self._key(r)) and intents[self._key(r)].shelf_id)
         ]
         todo = [r for r in todo if r not in unplaced]
-        self._sync(buried, waiting, awaiting=bool(unplaced))
+        # one row per series held back: the screens say how many wait, and the row leaves with the
+        # series as soon as a shelf can take it
+        self._sync(buried, waiting, awaiting={self._digest(ref): "" for ref in unplaced})
         log.debug(
             "discovery.listed",
             library=len(library),
@@ -275,17 +277,19 @@ class SeriesDiscovery:
         return found
 
     # -- what is told, what waits -------------------------------------------------------------
-    def _sync(self, buried: dict[str, str], waiting: dict[str, str], *, awaiting: bool) -> None:
-        """Persist the conditions (so no process tells them twice) and announce the new ones."""
+    def _sync(
+        self, buried: dict[str, str], waiting: dict[str, str], *, awaiting: Mapping[str, str]
+    ) -> None:
+        """Persist the conditions (so no process tells them twice) and announce the new ones.
+        `awaiting`: one entry per series the library holds that has no shelf to be filed on."""
         with write_transaction(self._engine) as connection:
             for _ in self._notices.sync(
                 connection, "tombstoned", buried, own=lambda key: not key.startswith(BOUND_PREFIX)
             ):
                 self._emit(connection, "series.tombstoned_upstream", {"count": 1})
-            for _ in self._notices.sync(
-                connection, "awaiting_shelf", {digest("shelf"): ""} if awaiting else {}
-            ):
-                self._emit(connection, "series.awaiting_shelf", {"count": 1})
+            fresh = self._notices.sync(connection, "awaiting_shelf", awaiting)
+            if fresh:  # one row per series, one notice: the count says how many wait (L92)
+                self._emit(connection, "series.awaiting_shelf", {"count": len(fresh)})
             self._notices.sync(connection, "pending_pairing", waiting)
 
     # -- what exists ------------------------------------------------------------------------

@@ -533,5 +533,7 @@ def test_kavita_credentials_are_not_in_the_diagnostic_bundle(
 def test_the_key_expiry_is_what_the_screen_may_show_never_the_key(connected: Any) -> None:
     _env, api, _made = connected
     [target] = api.client.get("/api/v1/setup/state").json()["targets"]
-    assert set(target) == {"id", "name", "key_expires_at"}
+    # the closed list of what the screen may read of a server: its name, its kind (the word the
+    # screen says it with, L92) and when the key lapses; the key itself is never part of it
+    assert set(target) == {"id", "name", "kind", "key_expires_at"}
     assert target["key_expires_at"]

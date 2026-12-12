@@ -26,6 +26,7 @@ from shelfhold.export.application.migration_detect import SwitchoverDetector
 from shelfhold.export.application.pending_scans import remember_scans
 from shelfhold.export.application.precreate import PRECREATED
 from shelfhold.export.application.snapshot import DestinationContext, load_context
+from shelfhold.export.domain.bindings import is_family
 from shelfhold.export.domain.kavita_instance import covering_libraries
 from shelfhold.export.domain.physical_roots import discover_physical_roots
 from shelfhold.export.targets.kavita.adopt import (
@@ -54,7 +55,12 @@ from shelfhold.ops.errors import (
     UnknownSubjectError,
 )
 from shelfhold.ops.events import BusTargetEvents
-from shelfhold.ops.getting_started import clear_choice, getting_started, set_choice
+from shelfhold.ops.getting_started import (
+    awaiting_shelf_count,
+    clear_choice,
+    getting_started,
+    set_choice,
+)
 from shelfhold.ops.status import jurisdiction_report
 
 if TYPE_CHECKING:
@@ -135,19 +141,26 @@ class WizardOps:
 
     def state(self) -> dict[str, Any]:
         """The Kavita targets (name, address, expiry of the key: nothing secret) and the
-        destinations with whether each is linked to a library and adopted."""
+        destinations with whether each is linked to a library and adopted. The shelves step reads
+        the shelves the instance **holds** (their ceiling, whether a reader reads them), what each
+        source brings (`following`: the size of the library its last cycle listed) and how many
+        series wait for a shelf (L92)."""
         target_table, d = export.export_target, export.shelf_destination
         with self._comp.engine.connect() as connection:
             targets = [
                 {
                     "id": r.id,
                     "name": r.name,
+                    "kind": r.kind,
                     "key_expires_at": (r.config or {}).get("key_expires_at"),
                 }
                 for r in connection.execute(
-                    sa.select(target_table.c.id, target_table.c.name, target_table.c.config).where(
-                        target_table.c.kind == "kavita"
-                    )
+                    sa.select(
+                        target_table.c.id,
+                        target_table.c.name,
+                        target_table.c.kind,
+                        target_table.c.config,
+                    ).where(target_table.c.kind == "kavita")
                 ).all()
             ]
             linked = {
@@ -165,7 +178,29 @@ class WizardOps:
                 }
                 for r in connection.execute(sa.select(d.c.id, d.c.target_id, d.c.adopted))
             ]
-            made = set(connection.execute(sa.select(export.shelf.c.name)).scalars())
+            held = connection.execute(
+                sa.select(
+                    export.shelf.c.id,
+                    export.shelf.c.name,
+                    export.shelf.c.phrase,
+                    export.shelf.c.max_age_rating,
+                ).order_by(export.shelf.c.name)
+            ).all()
+            bound = {  # a shelf a reader reads: a destination of it is on
+                str(r.shelf_id)
+                for r in connection.execute(sa.select(d.c.shelf_id).where(d.c.enabled.is_(True)))
+            }
+            library = {
+                str(r.plugin_id): int(r.health["library"])
+                for r in connection.execute(
+                    sa.select(
+                        acquisition.source_config.c.plugin_id,
+                        acquisition.source_config.c.health,
+                    ).where(acquisition.source_config.c.health.is_not(None))
+                )
+                if isinstance(r.health, dict) and isinstance(r.health.get("library"), int)
+            }
+            awaiting_shelf = awaiting_shelf_count(connection)
             family = set(
                 connection.execute(
                     sa.select(acquisition.source_config.c.plugin_id).where(
@@ -178,13 +213,33 @@ class WizardOps:
             "targets": targets,
             "destinations": destinations,
             "first_run": not targets,
-            # screens 4 and 5 read the server's own words and facts: the sentence of each shelf
-            # it will make, the countries it guessed, whether the keyring was exported
+            # screens 4 and 5 read the server's own words and facts: the sentence of each shelf,
+            # the countries it guessed, whether the keyring was exported
             "shelves": [
-                {"name": spec.name, "phrase": spec.phrase, "created": spec.name in made}
+                {
+                    "name": r.name,
+                    "phrase": r.phrase,
+                    "created": True,
+                    "linked": str(r.id) in bound,  # a reader reads it: no waiting series
+                    "adult": not is_family(r.max_age_rating),
+                }
+                for r in held
+            ]
+            # the ones the wizard proposes and the instance does not hold yet
+            + [
+                {
+                    "name": spec.name,
+                    "phrase": spec.phrase,
+                    "created": False,
+                    "linked": False,
+                    "adult": not is_family(spec.max_age_rating),
+                }
                 for spec in PRECREATED
+                if spec.name not in {str(r.name) for r in held}
             ],
             "sources": [{"key": key, "family": key in family} for key in FAMILY_PROPOSED],
+            "following": [{"key": key, "series": library[key]} for key in sorted(library)],
+            "awaiting_shelf": awaiting_shelf,
             "keyring_exported": self._keyring_exported(),
             "jurisdiction": {
                 "country": str((jurisdiction or {}).get("jurisdiction") or ""),

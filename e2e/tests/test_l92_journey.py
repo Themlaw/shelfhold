@@ -82,8 +82,10 @@ def test_l92_the_shelves_step_files_the_series_on_the_shelf_it_links(journey: Jo
         )
     )
     assert code == 201, made
-    assert made["created"] is False, made  # no shelf was made a second time
-    assert shelves_of(state_of(j))["Manga"]["linked"] is True
+    after = shelves_of(state_of(j))
+    names = [str(shelf["name"]) for shelf in state_of(j)["shelves"]]  # type: ignore[union-attr]
+    assert names.count("Manga") == 1, names  # no second « Manga » was made
+    assert after["Manga"]["linked"] is True, after["Manga"]
 
     # the next cycle files the waiting series on it, and the step is settled
     again = j.shelfhold("jobs", "run", "follow.cycle")

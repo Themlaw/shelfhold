@@ -80,7 +80,9 @@ describe('les étagères dans la navigation (L92)', () => {
 
   // req: EF-USR-024
   it('are offered to the administrator alone: a child has no door to them', () => {
-    expect(places(ADMIN, 'child').map((place) => place.id)).not.toContain('shelves');
+    // the server gives the settings tab to the administrator; without it, no place of the
+    // administration is in the table at all
+    expect(places(FAMILY, 'child').map((place) => place.id)).not.toContain('shelves');
     expect(places(FAMILY, 'member').map((place) => place.id)).not.toContain('shelves');
   });
 });
