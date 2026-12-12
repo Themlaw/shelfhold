@@ -2462,6 +2462,20 @@ export type ElsewhereIn = {
 };
 
 /**
+ * EnrichOut
+ */
+export type EnrichOut = {
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Queued
+     */
+    queued: boolean;
+};
+
+/**
  * EntryOut
  */
 export type EntryOut = {
@@ -5815,6 +5829,10 @@ export type QueryIn = {
      * Shelf
      */
     shelf?: Array<string> | null;
+    /**
+     * Work
+     */
+    work?: Array<string> | null;
 };
 
 /**
@@ -7740,6 +7758,10 @@ export type SheetCanOut = {
      */
     edit_field: boolean;
     /**
+     * Enrich
+     */
+    enrich: boolean;
+    /**
      * Prefer Team
      */
     prefer_team: boolean;
@@ -8519,39 +8541,17 @@ export type StorageOut = {
 };
 
 /**
- * SuggestionOut
+ * SuggestionMemberOut
  */
-export type SuggestionOut = {
+export type SuggestionMemberOut = {
     /**
-     * A
+     * Title
      */
-    a: string;
+    title: string;
     /**
-     * B
+     * Work Id
      */
-    b: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Reason
-     */
-    reason: string;
-    /**
-     * State
-     */
-    state: string;
-};
-
-/**
- * SuggestionsOut
- */
-export type SuggestionsOut = {
-    /**
-     * Items
-     */
-    items: Array<SuggestionOut>;
+    work_id: string;
 };
 
 /**
@@ -10283,6 +10283,42 @@ export type WorksPageOut = {
 };
 
 /**
+ * SuggestionOut
+ */
+export type ShelfholdInterfacesHttpApiCatalogAdminSuggestionOut = {
+    /**
+     * A
+     */
+    a: string;
+    /**
+     * B
+     */
+    b: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * State
+     */
+    state: string;
+};
+
+/**
+ * SuggestionsOut
+ */
+export type ShelfholdInterfacesHttpApiCatalogAdminSuggestionsOut = {
+    /**
+     * Items
+     */
+    items: Array<ShelfholdInterfacesHttpApiCatalogAdminSuggestionOut>;
+};
+
+/**
  * ImportOut
  */
 export type ShelfholdInterfacesHttpApiCollectionsImportOut = {
@@ -10651,6 +10687,30 @@ export type ShelfholdInterfacesHttpApiSearchSearchOut = {
      * Total
      */
     total: number;
+};
+
+/**
+ * SuggestionOut
+ */
+export type ShelfholdInterfacesHttpApiSelectionsSuggestionOut = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Series
+     */
+    series: Array<SuggestionMemberOut>;
+};
+
+/**
+ * SuggestionsOut
+ */
+export type ShelfholdInterfacesHttpApiSelectionsSuggestionsOut = {
+    /**
+     * Groups
+     */
+    groups: Array<ShelfholdInterfacesHttpApiSelectionsSuggestionOut>;
 };
 
 /**
@@ -14607,6 +14667,44 @@ export type FollowCheckResponses = {
 
 export type FollowCheckResponse = FollowCheckResponses[keyof FollowCheckResponses];
 
+export type EnrichEditionData = {
+    body?: never;
+    path: {
+        /**
+         * Edition Id
+         */
+        edition_id: string;
+    };
+    query?: never;
+    url: '/api/v1/editions/{edition_id}/enrich';
+};
+
+export type EnrichEditionErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type EnrichEditionError = EnrichEditionErrors[keyof EnrichEditionErrors];
+
+export type EnrichEditionResponses = {
+    /**
+     * Successful Response
+     */
+    200: EnrichOut;
+};
+
+export type EnrichEditionResponse = EnrichEditionResponses[keyof EnrichEditionResponses];
+
 export type EditionExportsData = {
     body?: never;
     path: {
@@ -17032,7 +17130,7 @@ export type WorkSuggestionsResponses = {
     /**
      * Successful Response
      */
-    200: SuggestionsOut;
+    200: ShelfholdInterfacesHttpApiCatalogAdminSuggestionsOut;
 };
 
 export type WorkSuggestionsResponse = WorkSuggestionsResponses[keyof WorkSuggestionsResponses];
@@ -20366,6 +20464,39 @@ export type CreateSelectionResponses = {
 };
 
 export type CreateSelectionResponse = CreateSelectionResponses[keyof CreateSelectionResponses];
+
+export type SuggestionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/selections/suggestions';
+};
+
+export type SuggestionsErrors = {
+    /**
+     * Connexion requise, ou mot de passe à confirmer (reauth-required).
+     */
+    401: Problem;
+    /**
+     * Action refusée à cette session ou à cette clé (CSRF, clé en lecture seule, action réservée).
+     */
+    403: Problem;
+    /**
+     * Détail du problème (RFC 9457).
+     */
+    default: Problem;
+};
+
+export type SuggestionsError = SuggestionsErrors[keyof SuggestionsErrors];
+
+export type SuggestionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShelfholdInterfacesHttpApiSelectionsSuggestionsOut;
+};
+
+export type SuggestionsResponse = SuggestionsResponses[keyof SuggestionsResponses];
 
 export type DeleteSelectionData = {
     body?: never;
