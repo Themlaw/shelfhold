@@ -63,4 +63,29 @@ describe('Reader step: Kavita connected in the onboarding', () => {
     expect(linked).toEqual([{ name: 'Livres', target: 'kavita', max_age: 'keep', subpath: 'Livres' }]);
     expect(onnext.mock.calls[0]![0]).toMatch(/kavita:5000/);
   });
+
+  // req: EF-UX-001, EF-INT-024
+  it('offers Komga, a Kobo and a simple folder, and adds the one it is given', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${BASE}/api/v1/targets/native-folder`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ id: 'T5' }, { status: 201 });
+      })
+    );
+    const onnext = vi.fn();
+    render(ReaderStep, { onnext, onskip: vi.fn(), onconnected: vi.fn() });
+    const user = userEvent.setup();
+    for (const name of [/^Komga/, /^Liseuse Kobo/, /^Un simple dossier/]) {
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
+    }
+    // the same form as in the settings, not a later step of the journey
+    await user.click(screen.getByRole('radio', { name: /^Un simple dossier/ }));
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    await user.type(await screen.findByLabelText(/Dossier vu par Shelfhold/), '/library/depot');
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await vi.waitFor(() => expect(onnext).toHaveBeenCalled());
+    expect(sent).toEqual([{ name: 'native-folder', path_map: [{ local: '/library/depot', remote: '/library/depot', mode: 'rw' }] }]);
+    expect(onnext.mock.calls[0]![0]).toBe('Un simple dossier est ajouté.');
+  });
 });

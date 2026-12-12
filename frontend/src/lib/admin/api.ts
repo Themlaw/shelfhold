@@ -59,6 +59,19 @@ export const addFolderTarget = (kind: 'cwa' | 'kobo' | 'native-folder', name: st
   send<{ id: string }>('post', `/api/v1/targets/${kind}`, { name, path_map: pathMap });
 export const addKomga = (name: string, url: string, apiKey: string) =>
   send<{ id: string }>('post', '/api/v1/targets/komga', { name, url, api_key: apiKey });
+/** What a look at a reader found, with nothing stored (L91): its version, and the account the
+ * credential opens (null when the server does not say). */
+export interface ConnectionSeen {
+  version: string | null;
+  account: string | null;
+}
+/** « Tester la connexion » with a pasted key, or with an account and its password. */
+export const testKavita = (body: { url: string; api_key: string } | { url: string; username: string; password: string }) =>
+  send<ConnectionSeen>('post', '/api/v1/targets/kavita/test', body);
+/** The same look at a Komga: the key is shown once, nothing is stored. */
+export const testKomga = (url: string, apiKey: string) =>
+  send<ConnectionSeen>('post', '/api/v1/targets/komga/test', { url, api_key: apiKey });
+
 export const recheckTarget = (id: string) =>
   send<{ cleared: string[]; denied: string[] }>('post', `/api/v1/targets/${enc(id)}/recheck`);
 export const reconnectTarget = (id: string) => send<unknown>('post', `/api/v1/targets/${enc(id)}/reconnect`);

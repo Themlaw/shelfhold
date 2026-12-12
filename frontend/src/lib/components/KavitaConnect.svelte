@@ -17,7 +17,7 @@
   // and without the admin-rights question (it was answered when the reader was connected).
   import { onDestroy } from 'svelte';
   import { addTarget } from '#lib/api/index.ts';
-  import { listTargets, rotateKey } from '#lib/admin/api.ts';
+  import { listTargets, rotateKey, testKavita } from '#lib/admin/api.ts';
   import { openLink, type TargetRow } from '#lib/admin/readers.ts';
   import ReauthPrompt from '#lib/components/ReauthPrompt.svelte';
   import { formatDate, t, type MessageKey } from '#lib/i18n/index.ts';
@@ -102,6 +102,9 @@
   let addressInvalid = $state(false);
   let mapInvalid = $state(false);
   let reauthMethods = $state<string[] | null>(null);
+  /** « Tester la connexion »: what the look found, or the refusal, before anything is created */
+  let testing = $state(false);
+  let looked = $state<{ ok: boolean; what: string; how: string | null } | null>(null);
   /** the question in hand: the last one the person moved to, which the others fold away from */
   // the mode is that of the screen the component stands on: it never changes while it is drawn
   // svelte-ignore state_referenced_locally
@@ -485,6 +488,39 @@
     }
   }
 
+  /** The address the look is about: the one typed, or the one a renewal already knows. */
+  const lookedUp = $derived(mode === 'rotate' ? (knownUrl ?? '') : url.trim());
+
+  /** « Tester la connexion »: the address, the key (or the account) and the version, without
+   * creating a key and without storing anything (L91). The refusal is told where a refusal of the
+   * connection would be, and never blocks the connection itself. */
+  async function testConnection(): Promise<void> {
+    if (way === null || lookedUp === '') return;
+    testing = true;
+    looked = null;
+    try {
+      const seen = await testKavita(
+        way === 'key'
+          ? { url: lookedUp, api_key: apiKey.trim() }
+          : { url: lookedUp, username: username.trim(), password }
+      );
+      const facts = [
+        seen.version === null ? null : t('readers.test.version', { version: seen.version }),
+        seen.account === null ? null : t('readers.test.account', { account: seen.account })
+      ].filter((fact): fact is string => fact !== null);
+      looked = { ok: true, what: t('readers.test.ok'), how: facts.join(' · ') || null };
+    } catch (error) {
+      const view = problemView(error);
+      looked = {
+        ok: false,
+        what: view.title,
+        how: [view.cause, view.action].filter(Boolean).join(' ') || null
+      };
+    } finally {
+      testing = false;
+    }
+  }
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     return connect();
@@ -818,6 +854,21 @@
               </div>
             {/snippet}
           </Field>
+        {/if}
+        {#if secretHolds}
+          <div class="next">
+            <Button type="button" variant="ghost" loading={testing} onclick={testConnection}>
+              {t('readers.test.do')}
+            </Button>
+          </div>
+          {#if looked}
+            <Say
+              tone={looked.ok ? 'success' : 'danger'}
+              what={looked.what}
+              how={looked.how}
+              live={looked.ok ? 'polite' : 'assertive'}
+            />
+          {/if}
         {/if}
         {#if mode === 'connect'}
           <div class="next">

@@ -3036,7 +3036,7 @@
   "onb.reader.kavita_shelves": "« Continuer » lie l'étagère « Livres » à Kavita, dans un dossier du même nom. Les autres étagères se lient plus tard, depuis la fiche du lecteur.",
   "onb.reader.kavita_help": "Shelfhold s’y connecte une fois, avec une clé ou un compte, puis oublie ce que vous avez saisi.",
   "onb.reader.shelfhold_help": "Aucun lecteur n’est branché : vous lisez directement dans Shelfhold.",
-  "onb.reader.other": "Un autre lecteur ? « Passer » le laisse pour plus tard, dans les réglages.",
+  "onb.reader.other": "Un autre lecteur ? Choisissez-le ici : la même fiche que dans les réglages. « Passer » laisse cette étape pour plus tard.",
   "onb.reader.missing": "Choisissez un lecteur, ou passez cette étape.",
   "onb.reader.summary_shelfhold": "Je lis dans Shelfhold",
   "onb.reader.summary_kavita": "Kavita, {address}",
@@ -3142,5 +3142,10 @@
   "onb.sources.mirror_aleph": "aleph.gutenberg.org, libre de droits aux États-Unis (HTTP)",
   "onb.sources.mirror_pglaf": "gutenberg.pglaf.org, libre de droits aux États-Unis (HTTPS)",
   "onb.sources.mirror_save": "Enregistrer et activer",
-  "opds.form.address_path_needs": "Avec la clé dans le chemin, l’adresse porte '{apiKey}' à la place de la clé."
+  "opds.form.address_path_needs": "Avec la clé dans le chemin, l’adresse porte '{apiKey}' à la place de la clé.",
+  "onb.reader.summary_added": "{name} est ajouté.",
+  "readers.test.account": "Compte {account}",
+  "readers.test.do": "Tester la connexion",
+  "readers.test.ok": "La connexion fonctionne.",
+  "readers.test.version": "Version {version}"
 }
