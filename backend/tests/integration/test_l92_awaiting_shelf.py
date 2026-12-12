@@ -12,6 +12,7 @@ the step, at the service the route calls) files the waiting series at the next c
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -22,7 +23,7 @@ from shelfhold.export.application.precreate import precreate_shelves
 from shelfhold.export.application.shelves import ShelfService
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.ids import new_ulid
-from shelfhold.infrastructure.schema import export
+from shelfhold.infrastructure.schema import acquisition, export
 from shelfhold.ops.getting_started import getting_started
 from tests.follow_env import Bench, follow_bench
 
@@ -117,3 +118,116 @@ def test_linking_the_shelf_that_exists_files_the_series_at_the_next_cycle() -> N
             "JOIN edition e ON e.id = b.edition_id WHERE b.active = 1"
         )
         assert [row["shelf"] for row in filed] == [shelf_id]  # on « Manga », not on another one
+
+
+# -- what each source writes, and what a source that left leaves behind -------------------------
+
+
+async def _no_sub_sources() -> list[Any]:
+    return []
+
+
+async def _not_listed(ref: Any) -> list[Any]:
+    raise AssertionError(f"a series without a shelf is not listed ({ref.remote_id})")
+
+
+def _discovery(engine: Any, clock: Any, plugin: str, told: list[Any]) -> Any:
+    """A discovery of one source, as `follow.cycle` builds it: its key, its own emitter."""
+    from shelfhold.acquisition.application.discovery import SeriesDiscovery
+    from tests.null_tombstones import NONE_PURGED
+
+    def emit(_connection: Any, event: str, payload: dict[str, object]) -> None:
+        told.append((event, payload))
+
+    return SeriesDiscovery(engine, clock, plugin, NONE_PURGED, emit)
+
+
+def _refs(plugin: str, count: int) -> list[Any]:
+    from shelfhold_sdk.refs import SeriesRef
+
+    return [
+        SeriesRef(source_key=f"{plugin}:7001", remote_id=f"/{plugin}-{i}", title=f"{plugin} {i}")
+        for i in range(count)
+    ]
+
+
+@pytest.mark.req("EF-SRC-009", "EF-INT-023")
+def test_two_sources_never_erase_each_others_waiting_series() -> None:
+    """`follow.cycle` drives each source in turn: the rows of the one that is not running stay."""
+    with follow_bench(seeded=False) as bench:
+        told: dict[str, list[Any]] = {"suwayomi": [], "lncrawl": []}
+        for _ in range(3):  # three passages, one after the other
+            for plugin, count in (("suwayomi", 2), ("lncrawl", 3)):
+                found = asyncio.run(
+                    _discovery(bench.lib.engine, bench.clock, plugin, told[plugin]).run(
+                        _refs(plugin, count), _not_listed, _no_sub_sources
+                    )
+                )
+                assert found.created == 0 and found.awaiting_shelf == count
+            assert waiting(bench) == 5  # 2 + 3, whatever the source running
+        # the condition of each source is told once, not at every passage
+        told_events = [event for events in told.values() for event, _ in events]
+        assert told_events == ["series.awaiting_shelf", "series.awaiting_shelf"]
+        assert [payload for events in told.values() for _, payload in events] == [
+            {"count": 2},
+            {"count": 3},
+        ]
+
+
+@pytest.mark.req("ENF-UX-001", "EF-SRC-009")
+def test_a_source_switched_off_neither_counts_nor_holds_the_step() -> None:
+    """The rows of a source that is off are kept but not counted: the step can be settled."""
+    with follow_bench(seeded=False) as bench:
+        precreate_shelves(bench.lib.engine)
+        now = bench.clock.now()
+        with write_transaction(bench.lib.engine) as connection:
+            for plugin, count in (("suwayomi", 2), ("lncrawl", 3)):
+                for index in range(count):
+                    connection.execute(
+                        sa.insert(acquisition.follow_notice).values(
+                            kind="awaiting_shelf",
+                            key_hash=f"{plugin}:{index:064x}",
+                            subject="",
+                            told_at=now,
+                        )
+                    )
+        only_suwayomi = getting_started(
+            bench.lib.engine, keyring_exported=True, active_sources={"suwayomi"}
+        )
+        assert only_suwayomi["awaiting_shelf"] == 2
+        assert _steps(only_suwayomi)["shelves"]["state"] == "todo"
+        both = getting_started(
+            bench.lib.engine, keyring_exported=True, active_sources={"suwayomi", "lncrawl"}
+        )
+        assert both["awaiting_shelf"] == 5
+        off = getting_started(bench.lib.engine, keyring_exported=True, active_sources=set())
+        assert off["awaiting_shelf"] == 0
+        assert _steps(off)["shelves"]["state"] == "done"
+
+
+@pytest.mark.req("ENF-UX-001", "EF-SRC-009")
+def test_the_row_of_the_shape_before_this_lot_is_not_counted_and_leaves() -> None:
+    """An instance updated with one row for everything: it counts for none, and the first cycle
+    of a source removes it with its own."""
+    from shelfhold.acquisition.application.discovery import digest
+
+    with follow_bench(seeded=False) as bench:
+        with write_transaction(bench.lib.engine) as connection:
+            connection.execute(
+                sa.insert(acquisition.follow_notice).values(
+                    kind="awaiting_shelf",
+                    key_hash=digest("shelf"),
+                    subject="",
+                    told_at=bench.clock.now(),
+                )
+            )
+        assert getting_started(bench.lib.engine, keyring_exported=True)["awaiting_shelf"] == 0
+        bench.run()
+        keys = [
+            row["key_hash"]
+            for row in bench.rows(
+                "SELECT key_hash FROM follow_notice WHERE kind = 'awaiting_shelf'"
+            )
+        ]
+        assert digest("shelf") not in keys
+        assert len(keys) == 2  # the two series of the library, one row each

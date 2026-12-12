@@ -249,6 +249,18 @@
       </section>
     {/if}
 
+    {#if admin && awaiting > 0}
+      <!-- the series a source holds that no shelf can take: the band stays whatever the library
+           holds, and its way out is the shelves step (L92) -->
+      <div class="section awaiting-shelf">
+        <Alert tone="info" title={t('home.awaiting_shelf', { count: awaiting })} headingLevel={3}>
+          {#snippet actions()}
+            <Button href="/assistant/compte?step=shelves" variant="primary">{t('home.awaiting_shelf_action')}</Button>
+          {/snippet}
+        </Alert>
+      </div>
+    {/if}
+
     <section class="section recently-arrived" aria-labelledby="recent-title">
       <div class="section-head">
         <h2 id="recent-title">{t('home.recently_arrived')}</h2>
@@ -268,14 +280,7 @@
             <p>{t('home.empty_child_body')}</p>
             {#snippet actions()}<Button href="/chercher">{t('home.empty_child_action')}</Button>{/snippet}
           </EmptyState>
-        {:else if admin && awaiting > 0}
-          <!-- the library is empty because the series wait for a shelf: that is the way out -->
-          <Alert tone="info" title={t('home.awaiting_shelf', { count: awaiting })} headingLevel={3}>
-            {#snippet actions()}
-              <Button href="/assistant/compte?step=shelves" variant="primary">{t('home.awaiting_shelf_action')}</Button>
-            {/snippet}
-          </Alert>
-        {:else}
+        {:else if !admin || awaiting === 0}
           <EmptyState title={t('home.empty_library')} headingLevel={3} art={false}>
             {#snippet actions()}<Button href="/chercher" variant="primary">{t('home.add_first_book')}</Button>{/snippet}
           </EmptyState>

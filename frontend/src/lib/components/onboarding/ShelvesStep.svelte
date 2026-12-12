@@ -23,7 +23,16 @@
   import Ask from '#lib/ui/molecules/Ask.svelte';
   import { FAMILY_BY_DEFAULT, FOLLOWING_NAMES, SOURCE_NAMES } from '#lib/wizard.ts';
 
-  let { onnext, onskip }: { onnext: (summary: string) => void; onskip: () => void } = $props();
+  let {
+    onnext,
+    onskip,
+    target = null
+  }: {
+    onnext: (summary: string) => void;
+    onskip: () => void;
+    /** the reader the address names (`?target=`, the one Destinations sent), by id */
+    target?: string | null;
+  } = $props();
 
   let facts = $state<WizardStateOut | null>(null);
   let family = $state<string[]>([]);
@@ -33,9 +42,12 @@
   const headers = () => ({ 'X-CSRF-Token': csrfToken() });
 
   const held = $derived((facts?.shelves ?? []).filter((shelf) => shelf.created));
-  const reader = $derived((facts?.targets ?? [])[0] ?? null);
+  /** every reader the instance has: a Kavita, a Komga, a Kobo, a folder (#530) */
+  const readers = $derived(facts?.targets ?? []);
+  const reader = $derived(readers.find((one) => one.id === target) ?? readers[0] ?? null);
+  const adults = $derived(held.filter((shelf) => shelf.adult));
   /** an adult shelf no reader reads yet: what the series of a source may be filed on */
-  const free = $derived(held.filter((shelf) => shelf.adult && !shelf.linked));
+  const free = $derived(adults.filter((shelf) => !shelf.linked));
   const choice = $derived(picked ?? free[0]?.name ?? null);
   const waiting = $derived(facts?.awaiting_shelf ?? 0);
 
@@ -49,29 +61,57 @@
     })
   );
 
-  /** One click: the shelf that is there, as it stands, bound to the reader. */
-  const link = async (): Promise<void> => {
-    if (choice === null || reader === null) return;
-    const name = choice;
-    const ok = await guard.run(async () => {
+  /** One gesture: the shelf goes to the reader with the family choice, and the screen reads what
+   * the instance holds from now on. The folder under the shared one is the server's to derive
+   * from the name: `subpath` is left out, so « Bandes dessinées » finds « Bandes dessinees ». */
+  const bind = async (name: string, maxAge: string): Promise<boolean> => {
+    if (reader === null) return false;
+    return guard.run(async () => {
       await wizardShelf({
         headers: headers(),
-        body: { name, max_age: 'keep', target: reader.name, subpath: name },
+        body: { name, max_age: maxAge, target: reader.name },
         throwOnError: true
       });
       await wizardMarkFamily({ headers: headers(), body: { source_keys: family }, throwOnError: true });
-      // the screen shows what the instance holds now: the shelf is read, not assumed
-      const { data } = await wizardState({ throwOnError: true });
-      facts = data;
+      await reload();
     });
-    if (ok) onnext(t('onb.shelves.linked', { name }));
   };
 
-  /** No shelf yet: the ones the wizard proposes, and the family choice, in the same gesture. */
+  /** the screen shows what the instance holds now: the shelves are read, not assumed */
+  const reload = async (): Promise<void> => {
+    const { data } = await wizardState({ throwOnError: true });
+    facts = data;
+  };
+
+  /** One click: the shelf that is there, as it stands, bound to the reader. */
+  const link = async (): Promise<void> => {
+    if (choice === null) return;
+    const name = choice;
+    if (await bind(name, 'keep')) onnext(t('onb.shelves.linked', { name }));
+  };
+
+  /** No adult shelf, « Famille » alone: the series of a source may not go there (EF-EXP-050). */
+  const makeAdult = async (): Promise<void> => {
+    const name = t('onb.shelves.adult_name');
+    if (await bind(name, '18+')) onnext(t('onb.shelves.linked', { name }));
+  };
+
+  /** No shelf yet: the ones the wizard proposes, the family choice, and the link of the first
+   * adult one — the click of the fiche, which a fresh instance did not have (L92). */
   const make = async (): Promise<void> => {
     const ok = await guard.run(async () => {
       await precreate({ headers: headers(), body: { adopted: [] }, throwOnError: true });
       await wizardMarkFamily({ headers: headers(), body: { source_keys: family }, throwOnError: true });
+      await reload();
+      const first = held.find((shelf) => shelf.adult);
+      if (first !== undefined && reader !== null) {
+        await wizardShelf({
+          headers: headers(),
+          body: { name: first.name, max_age: 'keep', target: reader.name },
+          throwOnError: true
+        });
+        await reload();
+      }
     });
     if (ok) onnext(t('onb.shelves.summary', { count: held.length }));
   };
@@ -110,6 +150,7 @@
         {/if}
         {#if waiting > 0}
           <p class="waiting">{t('onb.shelves.waiting', { count: waiting })}</p>
+          <p class="hint">{t('onb.shelves.next_cycle')}</p>
         {/if}
       </div>
     {/if}
@@ -122,8 +163,10 @@
           <Radio bind:group={picked} value={option.name} label={option.name} />
         {/each}
       </fieldset>
-    {:else if held.length > 0}
+    {:else if adults.length > 0}
       <p class="hint">{t('onb.shelves.all_linked')}</p>
+    {:else if held.length > 0}
+      <p class="hint">{t('onb.shelves.no_adult')}</p>
     {/if}
     {#if facts.sources.length > 0}
       <fieldset class="family">
@@ -151,6 +194,10 @@
       {:else if reader !== null && choice !== null}
         <Button variant="primary" size="lg" icon="books" loading={guard.busy} onclick={link}>
           {t('onb.shelves.link', { name: choice })}
+        </Button>
+      {:else if reader !== null && adults.length === 0}
+        <Button variant="primary" size="lg" icon="books" loading={guard.busy} onclick={makeAdult}>
+          {t('onb.shelves.create_adult')}
         </Button>
       {:else}
         <Button

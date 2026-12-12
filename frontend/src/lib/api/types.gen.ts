@@ -9928,7 +9928,7 @@ export type WizardShelfMakeIn = {
     /**
      * Subpath
      */
-    subpath: string;
+    subpath?: string | null;
     /**
      * Target
      */

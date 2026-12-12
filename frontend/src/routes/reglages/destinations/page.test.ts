@@ -833,10 +833,25 @@ describe("Destinations : relier une étagère à un lecteur", () => {
     render(Page);
     expect(
       await screen.findByRole("link", { name: "Relier une étagère à Kavita" }),
-    ).toHaveAttribute("href", "/assistant/compte?step=shelves");
+    ).toHaveAttribute("href", "/assistant/compte?step=shelves&target=T1");
     expect(
       screen.getAllByRole("link", { name: "Ajouter un lecteur" })[0],
     ).toHaveAttribute("href", "/reglages/destinations/ajouter");
+  });
+
+  // req: EF-UX-001, EF-EXP-002
+  it("sends each reader its own address, so that two readers are not one", async () => {
+    list([], [
+      reader({ id: "T1", name: "kavita", kind: "kavita" }),
+      reader({ id: "T2", name: "salon", kind: "komga" }),
+    ]);
+    render(Page);
+    expect(
+      await screen.findByRole("link", { name: "Relier une étagère à Kavita" }),
+    ).toHaveAttribute("href", "/assistant/compte?step=shelves&target=T1");
+    expect(
+      screen.getByRole("link", { name: "Relier une étagère à salon" }),
+    ).toHaveAttribute("href", "/assistant/compte?step=shelves&target=T2");
   });
 
   // req: EF-UX-001

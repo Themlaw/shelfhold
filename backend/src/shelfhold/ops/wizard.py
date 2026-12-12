@@ -140,11 +140,18 @@ class WizardOps:
     # -- what the screens read -------------------------------------------------------------------
 
     def state(self) -> dict[str, Any]:
-        """The Kavita targets (name, address, expiry of the key: nothing secret) and the
+        """The readers of the instance (name, kind, expiry of the key: nothing secret) and the
         destinations with whether each is linked to a library and adopted. The shelves step reads
         the shelves the instance **holds** (their ceiling, whether a reader reads them), what each
-        source brings (`following`: the size of the library its last cycle listed) and how many
-        series wait for a shelf (L92)."""
+        source that is on brings (`following`: the size of the library its last cycle listed) and
+        how many of those series wait for a shelf (L92)."""
+        from shelfhold.ops.source_list import SourceListOps  # no import cycle at load time
+
+        working = {
+            str(s["key"])
+            for s in SourceListOps(self._comp).listed()
+            if s["state"] not in ("off", "not_loaded")
+        }
         target_table, d = export.export_target, export.shelf_destination
         with self._comp.engine.connect() as connection:
             targets = [
@@ -160,7 +167,7 @@ class WizardOps:
                         target_table.c.name,
                         target_table.c.kind,
                         target_table.c.config,
-                    ).where(target_table.c.kind == "kavita")
+                    ).order_by(target_table.c.name)
                 ).all()
             ]
             linked = {
@@ -196,11 +203,14 @@ class WizardOps:
                     sa.select(
                         acquisition.source_config.c.plugin_id,
                         acquisition.source_config.c.health,
-                    ).where(acquisition.source_config.c.health.is_not(None))
+                    ).where(
+                        acquisition.source_config.c.health.is_not(None),
+                        acquisition.source_config.c.plugin_id.in_(sorted(working)),
+                    )
                 )
                 if isinstance(r.health, dict) and isinstance(r.health.get("library"), int)
             }
-            awaiting_shelf = awaiting_shelf_count(connection)
+            awaiting_shelf = awaiting_shelf_count(connection, active_sources=working)
             family = set(
                 connection.execute(
                     sa.select(acquisition.source_config.c.plugin_id).where(

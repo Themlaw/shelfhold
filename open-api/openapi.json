@@ -16627,9 +16627,16 @@
             "type": "string"
           },
           "subpath": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$",
-            "title": "Subpath",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subpath"
           },
           "target": {
             "default": "kavita",
@@ -16641,8 +16648,7 @@
         },
         "required": [
           "name",
-          "max_age",
-          "subpath"
+          "max_age"
         ],
         "title": "WizardShelfMakeIn",
         "type": "object"
@@ -35127,7 +35133,7 @@
     },
     "/api/v1/setup/shelf": {
       "post": {
-        "description": "The shelf linked to Kavita, made as `shelfhold shelf create` makes it (same service):\nthe age ceiling and the family cap, the folder under a registered root, the Kavita library\nand the audit of who may read it. The guard is that of `POST /shelves` (the reserved\naction `shelf.max_age_rating`: an admin session, never a key).",
+        "description": "The shelf linked to the reader the screen names (`target`, its name; `kavita` when the\nscreen says nothing), made as `shelfhold shelf create` makes it (same service): the age\nceiling and the family cap, the folder under a registered root, the reader's library and\nthe audit of who may read it. The folder is `subpath` or, left out, the name made plain\n(`shelf_subpath`). The guard is that of `POST /shelves` (the reserved action\n`shelf.max_age_rating`: an admin session, never a key).",
         "operationId": "wizard_shelf",
         "requestBody": {
           "content": {

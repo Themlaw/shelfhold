@@ -356,7 +356,10 @@
             <ul class="entries" role="list">
               {#each unlinked as target (target.id)}
                 <li>
-                  <Button href="/assistant/compte?step=shelves" variant="primary">
+                  <Button
+                    href={`/assistant/compte?step=shelves&target=${encodeURIComponent(target.id)}`}
+                    variant="primary"
+                  >
                     {t('destinations.link_shelf', { reader: targetLabel(target) })}
                   </Button>
                 </li>

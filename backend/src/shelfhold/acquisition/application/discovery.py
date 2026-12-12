@@ -53,7 +53,7 @@ from shelfhold.infrastructure.ids import new_ulid
 from shelfhold.infrastructure.schema import acquisition, catalog, export
 from shelfhold.library.public import SeriesBindingRef, TombstoneGate
 
-__all__ = ["Discovery", "Notices", "SeriesDiscovery", "decline_pairing"]
+__all__ = ["LEGACY_SHELF_KEY", "Discovery", "Notices", "SeriesDiscovery", "decline_pairing"]
 
 log = structlog.get_logger(__name__)
 
@@ -71,6 +71,11 @@ BOUND_PREFIX = "b:"  # keys of the `tombstoned` notices of series that already h
 
 def digest(*parts: str) -> str:
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
+
+
+# The one `awaiting_shelf` row of the shape before L92 (a single row for every source): never
+# counted, and removed by the first cycle that writes the rows of a source.
+LEGACY_SHELF_KEY = digest("shelf")
 
 
 class Notices:
@@ -227,8 +232,9 @@ class SeriesDiscovery:
         ]
         todo = [r for r in todo if r not in unplaced]
         # one row per series held back: the screens say how many wait, and the row leaves with the
-        # series as soon as a shelf can take it
-        self._sync(buried, waiting, awaiting={self._digest(ref): "" for ref in unplaced})
+        # series as soon as a shelf can take it. The key carries the source: `follow.cycle` drives
+        # the sources one after the other, and a source only ever writes and removes its own rows.
+        self._sync(buried, waiting, awaiting={self._waiting_key(ref): "" for ref in unplaced})
         log.debug(
             "discovery.listed",
             library=len(library),
@@ -287,7 +293,9 @@ class SeriesDiscovery:
                 connection, "tombstoned", buried, own=lambda key: not key.startswith(BOUND_PREFIX)
             ):
                 self._emit(connection, "series.tombstoned_upstream", {"count": 1})
-            fresh = self._notices.sync(connection, "awaiting_shelf", awaiting)
+            fresh = self._notices.sync(
+                connection, "awaiting_shelf", awaiting, own=self._own_waiting
+            )
             if fresh:  # one row per series, one notice: the count says how many wait (L92)
                 self._emit(connection, "series.awaiting_shelf", {"count": len(fresh)})
             self._notices.sync(connection, "pending_pairing", waiting)
@@ -315,6 +323,16 @@ class SeriesDiscovery:
 
     def _digest(self, ref: SeriesRef) -> str:
         return digest(self._plugin_id, ref.source_key, ref.remote_id)
+
+    def _waiting_key(self, ref: SeriesRef) -> str:
+        """The key of this series' wait for a shelf: the source is part of it, so that the rows of
+        the sources that are not running are left alone."""
+        return f"{self._plugin_id}:{self._digest(ref)}"
+
+    def _own_waiting(self, key: str) -> bool:
+        """The rows of this source, and the one row of the shape before L92 (`digest("shelf")`),
+        which the first cycle of a source removes with its own."""
+        return key.startswith(f"{self._plugin_id}:") or key == LEGACY_SHELF_KEY
 
     def _known(self, connection: sa.Connection) -> set[tuple[str, str]]:
         """Series that have a binding, whatever its state: a removed one is reactivated, never

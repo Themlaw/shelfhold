@@ -94,7 +94,8 @@ class World:
     # -- what a source brings ----------------------------------------------------------------
     def seed_source(self, *, series: int, waiting: int) -> None:
         """Suwayomi with a library of `series` and `waiting` of its series held back, as the follow
-        cycle leaves them: the size in the source's health, one row per waiting series."""
+        cycle leaves them: the size in the source's health, one row per waiting series, whose key
+        names the source (`plugin:digest`, L92)."""
         now = self.inst.comp.clock.now()
         with write_transaction(self.inst.engine) as connection:
             connection.execute(
@@ -106,7 +107,7 @@ class World:
                 connection.execute(
                     sa.insert(acquisition.follow_notice).values(
                         kind="awaiting_shelf",
-                        key_hash=f"{index:064x}",
+                        key_hash=f"suwayomi:{index:064x}",
                         subject="",
                         told_at=now,
                     )
@@ -249,3 +250,92 @@ def test_needs_a_session_and_a_fresh_one(world: World, method: str, path: str, b
     stale = _call(world.api.client, method, path, body, _csrf(world, world.api.client))
     assert stale.status_code == 401 and stale.json()["code"] == "reauth_required"
     assert world.destinations() == []
+
+
+# -- every reader of the instance, not the first Kavita -------------------------------------------
+
+
+def _suwayomi_read_once(world: World) -> None:
+    """A source that ran one cycle: its own folder is known, so a folder reader may be added
+    beside it (the root guard refuses a root it cannot tell apart from an unread one)."""
+    downloads = world.inst.library.parent / "downloads"
+    downloads.mkdir(parents=True, exist_ok=True)
+    with write_transaction(world.inst.engine) as connection:
+        connection.execute(
+            sa.update(acquisition.source_config)
+            .where(acquisition.source_config.c.plugin_id == "suwayomi")
+            .values(health={"local_source": {"path": str(downloads)}})
+        )
+
+
+def _add_folder_reader(world: World) -> None:
+    """A reader that is not a Kavita: a folder the household's reader mounts."""
+    _suwayomi_read_once(world)
+    folder = world.inst.library.parent / "dossier"
+    folder.mkdir(parents=True, exist_ok=True)
+    world.inst.admin.target_add_native_folder(
+        name="dossier", path_map=[{"local": str(folder), "remote": "/dossier", "mode": "rw"}]
+    )
+
+
+@pytest.mark.req("EF-UX-001", "EF-EXP-002")
+def test_the_step_offers_every_reader_not_only_a_kavita(world: World) -> None:
+    """#530 adds Komga, Kobo and a folder to the journey: the shelves step must see them too."""
+    _add_folder_reader(world)
+    targets = world.state()["targets"]
+    assert [target["name"] for target in targets] == ["dossier", "kavita"]
+    assert [target["kind"] for target in targets] == ["native_folder", "kavita"]
+    assert all(target["key_expires_at"] is None for target in targets if target["kind"] != "kavita")
+
+
+@pytest.mark.req("EF-UX-001", "EF-EXP-002")
+def test_a_shelf_is_linked_to_the_reader_the_screen_names(world: World) -> None:
+    """The screen sends the reader it shows: the folder, here, not the Kavita of the instance."""
+    _add_folder_reader(world)
+    answer = world.shelf(target="dossier", subpath="Manga")
+    assert answer.status_code == 201, answer.text
+    with world.inst.engine.connect() as connection:
+        bound = (
+            connection.execute(
+                sa.select(export.export_target.c.name).select_from(
+                    export.shelf_destination.join(
+                        export.export_target,
+                        export.export_target.c.id == export.shelf_destination.c.target_id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert list(bound) == ["dossier"]
+
+
+# -- a name of the administrator's own words, a folder that is a path -----------------------------
+
+
+@pytest.mark.req("EF-UX-001", "ENF-SEC-004")
+def test_a_shelf_whose_name_has_an_accent_still_finds_its_folder(world: World) -> None:
+    """« Bandes dessinées » is a name, not a path: the server derives the folder from it."""
+    from shelfhold.export.application.shelves import ShelfService
+
+    ShelfService(world.inst.engine).create_shelf(
+        name="Bandes dessinées", phrase="Les BD", max_age_rating=None
+    )
+    answer = world.api.post(SHELF, json={"name": "Bandes dessinées", "max_age": "keep"})
+    assert answer.status_code == 201, answer.text
+    assert world.destinations() == [{"shelf": "Bandes dessinées", "subpath": "Bandes dessinees"}]
+
+
+# -- what a source that is switched off brings ----------------------------------------------------
+
+
+@pytest.mark.req("EF-SRC-009")
+def test_a_source_switched_off_brings_nothing_in_the_step(world: World) -> None:
+    world.seed_source(series=39, waiting=0)
+    assert world.state()["following"] == [{"key": "suwayomi", "series": 39}]
+    off = _call(
+        world.api.client, "PUT", "/api/v1/sources/suwayomi/active", {"active": False},
+        _csrf(world, world.api.client),
+    )  # fmt: skip
+    assert off.status_code == 200, off.text
+    assert world.state()["following"] == []

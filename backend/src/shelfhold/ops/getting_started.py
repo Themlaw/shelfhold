@@ -22,6 +22,7 @@ from typing import Any, Final, Literal
 import sqlalchemy as sa
 from sqlalchemy import Connection, Engine
 
+from shelfhold.acquisition.application.discovery import LEGACY_SHELF_KEY
 from shelfhold.infrastructure.db import write_transaction
 from shelfhold.infrastructure.schema import acquisition, export, identity, platform
 from shelfhold.ops.status import jurisdiction_report
@@ -107,15 +108,28 @@ def _count(connection: Connection, query: sa.Select[Any]) -> int:
     return int(connection.execute(query).scalar_one())
 
 
-def awaiting_shelf_count(connection: Connection) -> int:
+def awaiting_shelf_count(
+    connection: Connection, *, active_sources: Collection[str] | None = None
+) -> int:
     """The series the sources hold that no shelf can take yet: one row per series in
     `follow_notice`, written by the follow cycle (EF-SRC-009). Read here, and by the home band,
-    without asking the service anything."""
+    without asking the service anything.
+
+    The key of a row names its source (`plugin:digest`): a row of a source that is off is kept
+    but not counted, and the one row of the shape before L92 counts for none."""
     notice = acquisition.follow_notice
-    return _count(
-        connection,
-        sa.select(sa.func.count()).select_from(notice).where(notice.c.kind == "awaiting_shelf"),
+    query = (
+        sa.select(sa.func.count())
+        .select_from(notice)
+        .where(notice.c.kind == "awaiting_shelf", notice.c.key_hash != LEGACY_SHELF_KEY)
     )
+    if active_sources is not None:
+        query = query.where(
+            sa.or_(*(notice.c.key_hash.startswith(f"{source}:") for source in active_sources))
+            if active_sources
+            else sa.false()
+        )
+    return _count(connection, query)
 
 
 def _facts(
@@ -195,9 +209,9 @@ def getting_started(
     `state` is `done` (the instance holds it), `chosen` (the administrator said so), `later` (set
     aside) or `todo`. `remaining` counts the steps still `todo`: the number the menu shows.
     `awaiting_shelf` is the number of series a source holds that no shelf can take yet: the home
-    band says « N séries attendent une étagère » from it."""
+    band reads it to say how many series wait for a shelf."""
     with engine.connect() as connection:
-        awaiting_shelf = awaiting_shelf_count(connection)
+        awaiting_shelf = awaiting_shelf_count(connection, active_sources=active_sources)
         facts = _facts(
             connection,
             keyring_exported=keyring_exported,

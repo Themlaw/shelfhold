@@ -86,4 +86,6 @@ SHARDS: dict[str, tuple[str, ...]] = {
     "m6-kobo-sync": ("test_m6_journey_kobo_sync",),
     # R6 (L91): the assistant, the readers it connects and their shelf, on the bench's Kavita
     "r6-assistant": ("test_r6_journey_the_assistant_connects_a_reader_and_its_shelf",),
+    # M6 (L92): the shelves step of the journey, its one click and the series it files.
+    "l92-shelves": ("test_l92_the_shelves_step_files_the_series_on_the_shelf_it_links",),
 }

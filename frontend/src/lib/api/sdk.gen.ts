@@ -2338,10 +2338,12 @@ export const wizardProbe = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Wizard Shelf
  *
- * The shelf linked to Kavita, made as `shelfhold shelf create` makes it (same service):
- * the age ceiling and the family cap, the folder under a registered root, the Kavita library
- * and the audit of who may read it. The guard is that of `POST /shelves` (the reserved
- * action `shelf.max_age_rating`: an admin session, never a key).
+ * The shelf linked to the reader the screen names (`target`, its name; `kavita` when the
+ * screen says nothing), made as `shelfhold shelf create` makes it (same service): the age
+ * ceiling and the family cap, the folder under a registered root, the reader's library and
+ * the audit of who may read it. The folder is `subpath` or, left out, the name made plain
+ * (`shelf_subpath`). The guard is that of `POST /shelves` (the reserved action
+ * `shelf.max_age_rating`: an admin session, never a key).
  */
 export const wizardShelf = <ThrowOnError extends boolean = false>(options: Options<WizardShelfData, ThrowOnError>): RequestResult<WizardShelfResponses, WizardShelfErrors, ThrowOnError> => (options.client ?? client).post<WizardShelfResponses, WizardShelfErrors, ThrowOnError>({
     url: '/api/v1/setup/shelf',

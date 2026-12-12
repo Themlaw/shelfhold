@@ -103,6 +103,15 @@
     }
   }
 
+  /** The reader the address names (`?target=`, the one Destinations sent), if any. */
+  function askedTarget(): string | null {
+    try {
+      return page.url.searchParams.get('target');
+    } catch {
+      return null; // no router (a unit test): no reader named
+    }
+  }
+
   /** Where the journey starts: the step asked for in the address, else the first one waiting. */
   async function begin(): Promise<void> {
     await readStates();
@@ -248,7 +257,11 @@
         <AdoptionFlow embedded ondone={(summary) => complete('folder', summary)} />
         <div class="go go--start"><Button variant="ghost" onclick={() => complete('folder', t('onb.skipped'))}>{t('onb.skip')}</Button></div>
       {:else if current === 'shelves'}
-        <ShelvesStep onnext={(summary) => complete('shelves', summary)} onskip={() => skip('shelves')} />
+        <ShelvesStep
+          onnext={(summary) => complete('shelves', summary)}
+          onskip={() => skip('shelves')}
+          target={askedTarget()}
+        />
       {:else if current === 'keyring'}
         <KeyringStep onnext={(summary) => complete('keyring', summary)} onskip={() => skip('keyring')} />
       {:else if current === 'country'}
