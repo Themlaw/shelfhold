@@ -805,4 +805,62 @@ describe("Destinations", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retirer" })).toBeNull();
   });
+
+
+// L92: a reader that exists with no shelf bound to it is a reader to link, not a second reader to
+// add; and a reader whose name is only its kind (« kavita », the default the server gave) is named
+// once, not « kavita Kavita ».
+const reader = (over: Record<string, unknown> = {}) => ({
+  id: "T9",
+  name: "salon",
+  kind: "komga",
+  partitioning: "none",
+  url: null,
+  account: null,
+  key_expires_at: null,
+  waiting_state: null,
+  version: null,
+  roots: [],
+  shelves: [],
+  ...over,
 });
+
+describe("Destinations : relier une étagère à un lecteur", () => {
+  // req: EF-UX-001, EF-EXP-002
+  it("offers to link a shelf to a reader that holds none, beside adding another reader", async () => {
+    list([], [reader({ id: "T1", name: "kavita", kind: "kavita" })]);
+    render(Page);
+    expect(
+      await screen.findByRole("link", { name: "Relier une étagère à Kavita" }),
+    ).toHaveAttribute("href", "/assistant/compte?step=shelves");
+    expect(
+      screen.getByRole("link", { name: "Ajouter un lecteur" }),
+    ).toHaveAttribute("href", "/reglages/destinations/ajouter");
+  });
+
+  // req: EF-UX-001
+  it("says nothing of linking when the reader already holds a shelf", async () => {
+    list([destination()], [reader({ id: "T1", name: "kavita", kind: "kavita", shelves: ["Manga"] })]);
+    render(Page);
+    await screen.findByRole("link", { name: "Kavita" });
+    expect(screen.queryByRole("link", { name: /Relier une étagère/ })).toBeNull();
+  });
+
+  // req: EF-UX-001
+  it("does not repeat the kind of a reader whose name is already the kind", async () => {
+    list([], [reader({ id: "T1", name: "kavita", kind: "kavita", shelves: ["Manga"] })]);
+    render(Page);
+    const link = await screen.findByRole("link", { name: "Kavita" });
+    const row = link.closest("li") as HTMLElement;
+    expect(row.textContent?.replace(/\s+/g, " ").trim()).toBe("Kavita");
+  });
+
+  // req: EF-UX-001
+  it("keeps the kind of a reader whose name the administrator chose", async () => {
+    list([], [reader({ id: "T1", name: "Le salon", kind: "komga", shelves: ["Manga"] })]);
+    render(Page);
+    const link = await screen.findByRole("link", { name: "Le salon" });
+    expect((link.closest("li") as HTMLElement).textContent).toMatch(/Komga/);
+  });
+});
+

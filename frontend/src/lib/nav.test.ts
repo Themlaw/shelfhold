@@ -65,3 +65,22 @@ describe('« Mise en route » in the table of contents', () => {
     expect(places(4, 'member', FAMILY)).not.toContain('setup');
   });
 });
+
+describe('les étagères dans la navigation (L92)', () => {
+  const ADMIN = ['home', 'search', 'requests', 'approve', 'activity', 'settings'];
+  const places = (tabs = ADMIN, role: 'admin' | 'member' | 'child' = 'admin') =>
+    tableOfContents(tabs, role, false, 0).flatMap((group) => group.items);
+
+  // req: EF-UX-001, EF-EXP-002
+  it('are found from the table of contents, not only under Réglages › Étagères', () => {
+    expect(places()).toContainEqual(
+      expect.objectContaining({ id: 'shelves', href: '/reglages/etageres' })
+    );
+  });
+
+  // req: EF-USR-024
+  it('are offered to the administrator alone: a child has no door to them', () => {
+    expect(places(ADMIN, 'child').map((place) => place.id)).not.toContain('shelves');
+    expect(places(FAMILY, 'member').map((place) => place.id)).not.toContain('shelves');
+  });
+});
