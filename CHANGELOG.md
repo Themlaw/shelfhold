@@ -17,6 +17,18 @@ Versions renumérotées le 2026-12-03 : les anciennes 1.0 à 1.4-rc étaient des
 
 ## Non publié
 
+## 1.1.0-rc.4 - 2026-12-18
+
+Quatrième candidate de la 1.1.0 : les retours du premier essai de l'assistant de mise en route (lecteur, étagères, bibliothèque).
+
+Migration : non, réversible : oui.
+
+### Modifié
+
+- **Lecteur dans l'assistant** : la clé Kavita collée est gardée telle quelle ; l'échange identifiant + mot de passe crée une clé au nom unique. « Tester la connexion » pour Kavita et Komga (`POST /targets/{kavita,komga}/test`), sans rien enregistrer. L'assistant propose aussi Komga, Kobo et un simple dossier. Un dossier de destination absent ne donne plus de 500 : il est créé si le volume est monté, sinon 422 `target.root_missing` (L91).
+- **Étagères** : l'étape « Étagères » part des étagères existantes, dit combien de séries attendent et relie en un clic une étagère au lecteur ; elle n'est « Fait » que si rien n'attend. Bandeau d'accueil « N séries attendent une étagère ». Destinations : « Relier une étagère à <lecteur> », sans répéter le type quand il est le nom. Étagères dans la navigation (L92).
+- **Bibliothèque** : la vignette de la source sert de couverture en attendant celle d'un fournisseur ; les nouvelles Éditions sont enrichies en tâche de fond, avec « Compléter les infos » sur la fiche ; annonce quand des séries arrivent ; pagination « Afficher plus » sans rangée tronquée ; proposition de regrouper les séries sœurs (L93).
+
 ## 1.1.0-rc.3 - 2026-12-07
 
 Troisième candidate de la 1.1.0 : les sources repensées par type (plusieurs catalogues OPDS, interrupteurs, bibliothèques libres à régler), et un assistant de première installation d'un seul tenant, Kavita compris.
